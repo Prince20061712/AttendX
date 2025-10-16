@@ -1,0 +1,1217 @@
+const User = require('../models/User');
+const jwt = require('jsonwebtoken');
+const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
+
+// ===== ENHANCED SECURITY CONFIGURATION =====
+const SECURITY_CONFIG = {
+  // Rate limiting
+  MAX_LOGIN_ATTEMPTS: 5,
+  LOCKOUT_TIME: 15 * 60 * 1000, // 15 minutes
+  CLEANUP_INTERVAL: 60 * 60 * 1000, // 1 hour
+
+  // Password policies
+  PASSWORD_MIN_LENGTH: 8,
+  PASSWORD_MAX_LENGTH: 128,
+  PASSWORD_HISTORY_SIZE: 5,
+  PASSWORD_RESET_EXPIRY: 3600000, // 1 hour
+
+  // Token configuration
+  TOKEN_EXPIRY: process.env.JWT_EXPIRES_IN || '24h',
+  REFRESH_TOKEN_EXPIRY: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
+
+  // Face recognition
+  FACE_SIMILARITY_THRESHOLD: 0.7,
+  MAX_FACE_VERIFICATION_ATTEMPTS: 50
+};
+
+// ===== ENHANCED STORAGE SYSTEMS =====
+class EnhancedSecurityStore {
+  constructor() {
+    this.loginAttempts = new Map();
+    this.tokenBlacklist = new Map();
+    this.verificationAttempts = new Map();
+    this.startCleanupInterval();
+  }
+
+  recordLoginAttempt(email, ipAddress, success = false) {
+    const attempt = this.loginAttempts.get(email) || {
+      count: 0,
+      failedCount: 0,
+      lastAttempt: 0,
+      ip: ipAddress,
+      history: []
+    };
+
+    attempt.count += 1;
+    attempt.lastAttempt = Date.now();
+    attempt.ip = ipAddress;
+
+    if (!success) {
+      attempt.failedCount += 1;
+    }
+
+    attempt.history.unshift({
+      timestamp: new Date(),
+      ip: ipAddress,
+      success,
+      userAgent: 'unknown'
+    });
+
+    if (attempt.history.length > 10) {
+      attempt.history = attempt.history.slice(0, 10);
+    }
+
+    this.loginAttempts.set(email, attempt);
+    return attempt;
+  }
+
+  getLoginAttempts(email) {
+    return this.loginAttempts.get(email);
+  }
+
+  clearLoginAttempts(email) {
+    this.loginAttempts.delete(email);
+  }
+
+  isAccountLocked(email) {
+    const attempt = this.loginAttempts.get(email);
+    if (!attempt) return false;
+
+    return attempt.failedCount >= SECURITY_CONFIG.MAX_LOGIN_ATTEMPTS &&
+      Date.now() - attempt.lastAttempt < SECURITY_CONFIG.LOCKOUT_TIME;
+  }
+
+  addToBlacklist(token, expiry) {
+    this.tokenBlacklist.set(token, expiry);
+  }
+
+  isBlacklisted(token) {
+    const expiry = this.tokenBlacklist.get(token);
+    if (!expiry) return false;
+
+    if (expiry <= Date.now()) {
+      this.tokenBlacklist.delete(token);
+      return false;
+    }
+
+    return true;
+  }
+
+  startCleanupInterval() {
+    setInterval(() => {
+      this.cleanupExpiredData();
+    }, SECURITY_CONFIG.CLEANUP_INTERVAL);
+  }
+
+  cleanupExpiredData() {
+    const now = Date.now();
+
+    for (const [token, expiry] of this.tokenBlacklist.entries()) {
+      if (expiry <= now) {
+        this.tokenBlacklist.delete(token);
+      }
+    }
+
+    for (const [email, attempt] of this.loginAttempts.entries()) {
+      if (now - attempt.lastAttempt > SECURITY_CONFIG.LOCKOUT_TIME * 2) {
+        this.loginAttempts.delete(email);
+      }
+    }
+  }
+
+  getSecurityReport() {
+    return {
+      loginAttempts: this.loginAttempts.size,
+      blacklistedTokens: this.tokenBlacklist.size,
+      verificationAttempts: this.verificationAttempts.size
+    };
+  }
+}
+
+const securityStore = new EnhancedSecurityStore();
+
+// ===== ENHANCED UTILITY FUNCTIONS =====
+const generateSecureToken = (userId, role, deviceInfo = {}) => {
+  const payload = {
+    userId,
+    role,
+    type: 'access',
+    iss: 'smart-attendance-system',
+    sub: userId.toString(),
+    iat: Math.floor(Date.now() / 1000),
+    jti: crypto.randomBytes(16).toString('hex'),
+    device: deviceInfo.fingerprint || 'unknown',
+    version: '1.0'
+  };
+
+  return jwt.sign(
+    payload,
+    process.env.JWT_SECRET || 'fallback_secret_key_development',
+    {
+      expiresIn: SECURITY_CONFIG.TOKEN_EXPIRY,
+      algorithm: 'HS256'
+    }
+  );
+};
+
+const generateSecureRefreshToken = (userId, deviceInfo = {}) => {
+  const payload = {
+    userId,
+    type: 'refresh',
+    iss: 'smart-attendance-system',
+    sub: userId.toString(),
+    iat: Math.floor(Date.now() / 1000),
+    jti: crypto.randomBytes(16).toString('hex'),
+    device: deviceInfo.fingerprint || 'unknown',
+    version: '1.0'
+  };
+
+  return jwt.sign(
+    payload,
+    process.env.JWT_REFRESH_SECRET || 'fallback_refresh_secret_development',
+    {
+      expiresIn: SECURITY_CONFIG.REFRESH_TOKEN_EXPIRY,
+      algorithm: 'HS256'
+    }
+  );
+};
+
+const generateDeviceFingerprint = (req) => {
+  const ip = req.ip || req.connection.remoteAddress || 'unknown';
+  const userAgent = req.get('User-Agent') || 'unknown';
+  const acceptLanguage = req.get('Accept-Language') || 'unknown';
+  const accept = req.get('Accept') || 'unknown';
+
+  const fingerprintData = `${ip}-${userAgent}-${acceptLanguage}-${accept}`;
+  return crypto.createHash('sha256').update(fingerprintData).digest('hex').substring(0, 32);
+};
+
+const validatePasswordStrength = (password) => {
+  if (!password || typeof password !== 'string') {
+    return 'Password is required';
+  }
+
+  if (password.length < 6) {
+    return 'Password must be at least 6 characters long';
+  }
+  
+  if (password.length > 128) {
+    return 'Password must be less than 129 characters';
+  }
+
+  if (password.length < 8) {
+    return 'For better security, use at least 8 characters';
+  }
+
+  return null;
+};
+
+const validateEmail = (email) => {
+  if (!email || typeof email !== 'string') {
+    return 'Email is required';
+  }
+
+  const emailRegex = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
+
+  if (!emailRegex.test(email)) {
+    return 'Please enter a valid email address';
+  }
+
+  if (email.length > 254) {
+    return 'Email address is too long';
+  }
+
+  return null;
+};
+
+const validateLoginInput = (email, password, role) => {
+  const errors = [];
+
+  const emailError = validateEmail(email);
+  if (emailError) errors.push(emailError);
+
+  if (role !== 'student') {
+    if (!password || typeof password !== 'string') {
+      errors.push('Password is required');
+    } else if (password.length < 6) {
+      errors.push('Password must be at least 6 characters');
+    } else if (password.length > 128) {
+      errors.push('Password must be less than 129 characters');
+    }
+  }
+
+  const validRoles = ['student', 'faculty', 'admin'];
+  if (!role || !validRoles.includes(role)) {
+    errors.push('Valid role is required (student, faculty, admin)');
+  }
+
+  return errors;
+};
+
+const validateRegisterInput = (userData) => {
+  const errors = [];
+  const { fullName, email, password, role, rollNumber, phoneNumber, branch, semester } = userData;
+
+  if (!fullName || fullName.trim().length < 2) {
+    errors.push('Full name is required and must be at least 2 characters');
+  } else if (fullName.trim().length > 100) {
+    errors.push('Full name must be less than 100 characters');
+  }
+
+  const emailError = validateEmail(email);
+  if (emailError) errors.push(emailError);
+
+  if (!password) {
+    errors.push('Password is required');
+  } else {
+    const passwordError = validatePasswordStrength(password);
+    if (passwordError) errors.push(passwordError);
+  }
+
+  const validRoles = ['student', 'faculty', 'admin'];
+  if (!role || !validRoles.includes(role)) {
+    errors.push('Valid role is required (student, faculty, admin)');
+  }
+
+  if (role === 'student') {
+    if (!rollNumber) {
+      errors.push('Roll number is required for students');
+    } else if (rollNumber.length > 20) {
+      errors.push('Roll number must be less than 20 characters');
+    }
+
+    if (!branch) {
+      errors.push('Branch is required for students');
+    }
+
+    if (!semester) {
+      errors.push('Semester is required for students');
+    } else if (!/^[1-8]$/.test(semester.toString())) {
+      errors.push('Semester must be between 1 and 8');
+    }
+  }
+
+  if (phoneNumber && !/^\+?[\d\s\-()]{10,15}$/.test(phoneNumber)) {
+    errors.push('Phone number must be 10-15 digits with optional country code');
+  }
+
+  return errors;
+};
+
+// ===== ENHANCED AUTHENTICATION FUNCTIONS =====
+const login = async (req, res) => {
+  const startTime = Date.now();
+
+  try {
+    const { email, password, role, faceData } = req.body;
+
+    const sanitizedEmail = email?.toString().toLowerCase().trim();
+    const sanitizedRole = role?.toString().toLowerCase().trim();
+    const clientIP = req.ip || req.connection.remoteAddress || 'unknown';
+
+    console.log('🔐 Login attempt received:', {
+      email: sanitizedEmail?.substring(0, 8) + '...',
+      role: sanitizedRole,
+      ip: clientIP,
+      timestamp: new Date().toISOString(),
+      hasFaceData: !!faceData
+    });
+
+    const validationErrors = validateLoginInput(sanitizedEmail, password, sanitizedRole);
+    if (validationErrors.length > 0) {
+      console.log('❌ Login validation failed:', validationErrors);
+      return res.status(400).json({
+        success: false,
+        message: 'Validation failed',
+        errors: validationErrors,
+        timestamp: new Date().toISOString()
+      });
+    }
+
+    // Enhanced rate limiting with whitelist check
+    if (securityStore.isAccountLocked(sanitizedEmail)) {
+      const attempt = securityStore.getLoginAttempts(sanitizedEmail);
+      const timeLeft = Math.ceil((SECURITY_CONFIG.LOCKOUT_TIME - (Date.now() - attempt.lastAttempt)) / 60000);
+
+      console.log('🚫 Account locked due to too many failed attempts:', {
+        email: sanitizedEmail,
+        ip: clientIP,
+        timeLeft: `${timeLeft} minutes`
+      });
+
+      return res.status(429).json({
+        success: false,
+        message: `Account temporarily locked. Try again in ${timeLeft} minutes.`,
+        retryAfter: SECURITY_CONFIG.LOCKOUT_TIME,
+        lockedUntil: new Date(Date.now() + SECURITY_CONFIG.LOCKOUT_TIME).toISOString()
+      });
+    }
+
+    // Enhanced user lookup with whitelist fields
+    const user = await User.findOne({
+      email: sanitizedEmail,
+      role: sanitizedRole
+    }).select('+password +isActive +isVerified +isWhitelisted +isSystemAdmin +lastLogin +faceDescriptor +faceRegistered +loginCount +failedLoginAttempts +accountLockedUntil');
+
+    if (!user) {
+      securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
+      console.log('❌ User not found:', { email: sanitizedEmail, role: sanitizedRole });
+
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid email, password, or role',
+        suggestion: 'Please check your credentials and try again'
+      });
+    }
+
+    // Enhanced account status checks with whitelist logic
+    if (!user.isActive) {
+      console.log('🚫 Account deactivated:', user.email);
+      return res.status(401).json({
+        success: false,
+        message: 'Account is deactivated. Please contact administrator.',
+        accountStatus: 'deactivated'
+      });
+    }
+
+    // Check if user can login (whitelisted, system admin, or non-pending)
+    if (!user.canLogin()) {
+      console.log('🚫 Login denied - user not authorized:', user.email);
+      return res.status(403).json({
+        success: false,
+        message: 'Account not authorized. Please contact administrator.',
+        accountStatus: 'pending_authorization'
+      });
+    }
+
+    if (user.accountLockedUntil && user.accountLockedUntil > new Date()) {
+      const timeLeft = Math.ceil((user.accountLockedUntil - Date.now()) / 60000);
+      console.log('🚫 Account locked in database:', user.email);
+
+      return res.status(429).json({
+        success: false,
+        message: `Account locked. Try again in ${timeLeft} minutes.`,
+        accountStatus: 'locked'
+      });
+    }
+
+    console.log('🔍 User found:', {
+      email: user.email,
+      role: user.role,
+      isActive: user.isActive,
+      isWhitelisted: user.isWhitelisted,
+      isSystemAdmin: user.isSystemAdmin,
+      isPending: user.isPending,
+      isVerified: user.isVerified,
+      faceRegistered: user.faceRegistered,
+      hasPassword: !!user.password,
+      failedAttempts: user.failedLoginAttempts,
+      loginCount: user.loginCount
+    });
+
+    let isAuthenticated = false;
+    let authMethod = 'unknown';
+
+    // Enhanced role-specific authentication
+    if (sanitizedRole === 'student') {
+      authMethod = 'face_recognition';
+
+      if (!faceData) {
+        return res.status(400).json({
+          success: false,
+          message: 'Face data is required for student login',
+          authMethod: 'face_recognition'
+        });
+      }
+
+      if (!user.faceRegistered) {
+        return res.status(400).json({
+          success: false,
+          message: 'Face not registered. Please register your face first.',
+          authMethod: 'face_recognition'
+        });
+      }
+
+      try {
+        // Use the enhanced face comparison function
+        const faceResult = await compareFaces(user.faceDescriptor, faceData);
+        isAuthenticated = faceResult;
+
+        console.log('👤 Face authentication result:', {
+          success: faceResult,
+          threshold: SECURITY_CONFIG.FACE_SIMILARITY_THRESHOLD
+        });
+
+        if (!isAuthenticated) {
+          securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
+          console.log('❌ Face authentication failed for student:', user.email);
+
+          return res.status(401).json({
+            success: false,
+            message: 'Face authentication failed',
+            threshold: SECURITY_CONFIG.FACE_SIMILARITY_THRESHOLD
+          });
+        }
+      } catch (faceError) {
+        console.error('❌ Face verification error:', faceError);
+        securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
+
+        return res.status(500).json({
+          success: false,
+          message: 'Face verification system error'
+        });
+      }
+
+    } else {
+      authMethod = 'password';
+
+      if (!user.password) {
+        console.log('❌ User has no password set:', user.email);
+        securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
+
+        return res.status(401).json({
+          success: false,
+          message: 'Account not properly configured. Please contact administrator.'
+        });
+      }
+
+      console.log('🔑 Password comparison initiated:', {
+        inputLength: password?.length,
+        storedHashLength: user.password?.length,
+        isBcrypt: user.password?.startsWith('$2')
+      });
+
+      try {
+        const trimmedPassword = password.trim();
+        isAuthenticated = await user.comparePassword(trimmedPassword);
+
+        if (!isAuthenticated) {
+          securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
+          console.log('❌ Password authentication failed:', {
+            email: user.email,
+            attemptCount: user.failedLoginAttempts
+          });
+
+          return res.status(401).json({
+            success: false,
+            message: 'Invalid email, password, or role',
+            failedAttempts: user.failedLoginAttempts,
+            maxAttempts: SECURITY_CONFIG.MAX_LOGIN_ATTEMPTS
+          });
+        }
+      } catch (passwordError) {
+        console.error('❌ Password comparison error:', passwordError);
+        securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
+
+        return res.status(500).json({
+          success: false,
+          message: 'Authentication system error'
+        });
+      }
+    }
+
+    // Enhanced successful authentication handling
+    securityStore.clearLoginAttempts(sanitizedEmail);
+
+    const deviceFingerprint = generateDeviceFingerprint(req);
+    const token = generateSecureToken(user._id, user.role, { fingerprint: deviceFingerprint });
+    const refreshToken = generateSecureRefreshToken(user._id, { fingerprint: deviceFingerprint });
+
+    // Update user login stats
+    user.lastLogin = new Date();
+    user.loginCount = (user.loginCount || 0) + 1;
+    await user.save();
+
+    const userResponse = {
+      id: user._id,
+      email: user.email,
+      role: user.role,
+      profile: {
+        fullName: user.profile.fullName
+      },
+      lastLogin: user.lastLogin,
+      loginCount: user.loginCount,
+      faceRegistered: user.faceRegistered || false,
+      isVerified: user.isVerified,
+      isWhitelisted: user.isWhitelisted,
+      isSystemAdmin: user.isSystemAdmin,
+      accountStatus: user.accountStatus
+    };
+
+    const processingTime = Date.now() - startTime;
+    console.log('✅ Login successful:', {
+      email: user.email,
+      role: user.role,
+      authMethod: authMethod,
+      device: deviceFingerprint,
+      processingTime: `${processingTime}ms`
+    });
+
+    res.set({
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'X-Auth-Method': authMethod,
+      'X-Processing-Time': processingTime.toString(),
+      'X-Device-Fingerprint': deviceFingerprint
+    });
+
+    res.json({
+      success: true,
+      message: 'Login successful',
+      token,
+      refreshToken,
+      user: userResponse,
+      deviceFingerprint,
+      authMethod,
+      metadata: {
+        processingTime,
+        serverTime: new Date().toISOString(),
+        loginCount: user.loginCount
+      }
+    });
+
+  } catch (error) {
+    const processingTime = Date.now() - startTime;
+    console.error('❌ Login controller error:', {
+      error: error.message,
+      stack: error.stack,
+      email: req.body.email?.substring(0, 8) + '...',
+      ip: req.ip,
+      processingTime,
+      timestamp: new Date().toISOString()
+    });
+
+    const message = process.env.NODE_ENV === 'development'
+      ? `Login error: ${error.message}`
+      : 'Server error during authentication. Please try again.';
+
+    res.status(500).json({
+      success: false,
+      message,
+      processingTime
+    });
+  }
+};
+
+const register = async (req, res) => {
+  const startTime = Date.now();
+
+  try {
+    const { email, password, role, name, fullName, rollNumber, phoneNumber, branch, semester, dateOfBirth } = req.body;
+
+    // Use name if fullName is not provided (backward compatibility)
+    const userFullName = fullName || name;
+
+    console.log('📝 Registration attempt:', {
+      email: email?.substring(0, 8) + '...',
+      role,
+      ip: req.ip,
+      userAgent: req.get('User-Agent')?.substring(0, 50) + '...'
+    });
+
+    // Enhanced: Check if user is whitelisted (exists in database with isWhitelisted: true)
+    const whitelistedUser = await User.findOne({ 
+      email: email.toLowerCase(), 
+      isWhitelisted: true 
+    });
+
+    if (!whitelistedUser) {
+      return res.status(403).json({
+        success: false,
+        message: 'Registration not allowed. Please contact administrator to whitelist your email.'
+      });
+    }
+
+    // If user is whitelisted but already registered
+    if (whitelistedUser.password && !whitelistedUser.isPending) {
+      return res.status(400).json({
+        success: false,
+        message: 'User already registered. Please login instead.'
+      });
+    }
+
+    // Enhanced input validation
+    const validationData = {
+      fullName: userFullName,
+      email,
+      password,
+      role,
+      rollNumber,
+      phoneNumber,
+      branch,
+      semester
+    };
+
+    const validationErrors = validateRegisterInput(validationData);
+    if (validationErrors.length > 0) {
+      console.log('❌ Registration validation failed:', validationErrors);
+      return res.status(400).json({
+        success: false,
+        message: 'Validation failed',
+        errors: validationErrors,
+        timestamp: new Date().toISOString()
+      });
+    }
+
+    // Enhanced password hashing
+    const saltRounds = 12;
+    const hashedPassword = await bcrypt.hash(password, saltRounds);
+
+    // Complete the whitelisted user's registration
+    whitelistedUser.password = hashedPassword;
+    whitelistedUser.profile.fullName = userFullName.trim();
+    whitelistedUser.isActive = true;
+    whitelistedUser.isPending = false;
+
+    // Enhanced role-specific fields
+    if (role === 'student') {
+      whitelistedUser.profile.rollNumber = rollNumber.trim().toUpperCase();
+      whitelistedUser.profile.branch = branch.trim();
+      whitelistedUser.profile.semester = parseInt(semester);
+      whitelistedUser.profile.year = Math.ceil(parseInt(semester) / 2);
+    }
+
+    if (phoneNumber) {
+      whitelistedUser.profile.phoneNumber = phoneNumber.trim();
+    }
+
+    if (dateOfBirth) {
+      whitelistedUser.profile.dateOfBirth = new Date(dateOfBirth);
+    }
+
+    // Enhanced metadata
+    whitelistedUser.metadata = whitelistedUser.metadata || {};
+    whitelistedUser.metadata.registrationIp = req.ip;
+    whitelistedUser.metadata.registrationUserAgent = req.get('User-Agent') || 'unknown';
+    whitelistedUser.metadata.registrationCompleted = new Date();
+
+    await whitelistedUser.save();
+
+    // Enhanced token generation
+    const deviceFingerprint = generateDeviceFingerprint(req);
+    const token = generateSecureToken(whitelistedUser._id, whitelistedUser.role, { fingerprint: deviceFingerprint });
+    const refreshToken = generateSecureRefreshToken(whitelistedUser._id, { fingerprint: deviceFingerprint });
+
+    // Enhanced user response
+    const userResponse = {
+      id: whitelistedUser._id,
+      email: whitelistedUser.email,
+      role: whitelistedUser.role,
+      profile: {
+        fullName: whitelistedUser.profile.fullName,
+        phoneNumber: whitelistedUser.profile.phoneNumber,
+        dateOfBirth: whitelistedUser.profile.dateOfBirth
+      },
+      isActive: whitelistedUser.isActive,
+      isVerified: whitelistedUser.isVerified,
+      isWhitelisted: whitelistedUser.isWhitelisted,
+      createdAt: whitelistedUser.createdAt
+    };
+
+    if (role === 'student') {
+      userResponse.profile.rollNumber = whitelistedUser.profile.rollNumber;
+      userResponse.profile.branch = whitelistedUser.profile.branch;
+      userResponse.profile.semester = whitelistedUser.profile.semester;
+      userResponse.faceRegistered = whitelistedUser.faceRegistered || false;
+    }
+
+    const processingTime = Date.now() - startTime;
+    console.log('✅ User completed registration:', {
+      email: whitelistedUser.email,
+      role: whitelistedUser.role,
+      id: whitelistedUser._id,
+      processingTime: `${processingTime}ms`
+    });
+
+    res.set({
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'X-XSS-Protection': '1; mode=block',
+      'X-Processing-Time': processingTime.toString()
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Registration successful',
+      token,
+      refreshToken,
+      user: userResponse,
+      deviceFingerprint,
+      metadata: {
+        processingTime,
+        serverTime: new Date().toISOString()
+      }
+    });
+
+  } catch (error) {
+    const processingTime = Date.now() - startTime;
+    console.error('❌ Registration error:', {
+      error: error.message,
+      stack: error.stack,
+      email: req.body.email?.substring(0, 8) + '...',
+      ip: req.ip,
+      processingTime
+    });
+
+    if (error.code === 11000) {
+      const field = Object.keys(error.keyValue)[0];
+      const value = error.keyValue[field];
+      return res.status(409).json({
+        success: false,
+        message: `${field} '${value}' already exists`,
+        field: field,
+        value: value
+      });
+    }
+
+    if (error.name === 'ValidationError') {
+      const errors = Object.values(error.errors).map(err => ({
+        field: err.path,
+        message: err.message,
+        value: err.value
+      }));
+      return res.status(400).json({
+        success: false,
+        message: 'Validation failed',
+        errors: errors
+      });
+    }
+
+    const message = process.env.NODE_ENV === 'development'
+      ? `Registration error: ${error.message}`
+      : 'Server error during registration. Please try again.';
+
+    res.status(500).json({
+      success: false,
+      message,
+      processingTime
+    });
+  }
+};
+
+// ===== ENHANCED SUPPORTING FUNCTIONS =====
+const registerFace = async (req, res) => {
+  try {
+    const { faceData } = req.body;
+    const userId = req.userId;
+
+    if (!faceData) {
+      return res.status(400).json({
+        success: false,
+        message: 'Face data is required'
+      });
+    }
+
+    const user = await User.findById(userId);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+
+    if (user.role !== 'student') {
+      return res.status(403).json({
+        success: false,
+        message: 'Face registration is only available for students'
+      });
+    }
+
+    if (!Array.isArray(faceData) || faceData.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid face data format. Expected array of face descriptors.'
+      });
+    }
+
+    if (faceData.length < 128) {
+      return res.status(400).json({
+        success: false,
+        message: 'Face descriptor appears to be incomplete or invalid'
+      });
+    }
+
+    // Enhanced face registration
+    user.faceDescriptor = faceData;
+    user.faceRegistered = true;
+    user.faceRegistrationDate = new Date();
+    user.faceRegistrationCount = (user.faceRegistrationCount || 0) + 1;
+    await user.save();
+
+    console.log('✅ Face registered successfully:', {
+      userId: user._id,
+      email: user.email,
+      descriptorLength: faceData.length,
+      registrationCount: user.faceRegistrationCount
+    });
+
+    res.json({
+      success: true,
+      message: 'Face registered successfully',
+      data: {
+        faceRegistered: true,
+        registrationDate: user.faceRegistrationDate,
+        descriptorLength: faceData.length,
+        registrationCount: user.faceRegistrationCount
+      }
+    });
+
+  } catch (error) {
+    console.error('❌ Face registration error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Server error during face registration'
+    });
+  }
+};
+
+// Enhanced face comparison function
+const compareFaces = async (storedFace, incomingFace) => {
+  try {
+    if (!storedFace || !incomingFace) {
+      console.error('❌ Face data missing for comparison');
+      return false;
+    }
+
+    if (!Array.isArray(storedFace) || !Array.isArray(incomingFace)) {
+      console.error('❌ Invalid face data format for comparison');
+      return false;
+    }
+
+    if (storedFace.length !== incomingFace.length) {
+      console.error('❌ Face descriptor length mismatch for comparison');
+      return false;
+    }
+
+    // Simple similarity calculation
+    let sum = 0;
+    for (let i = 0; i < Math.min(storedFace.length, incomingFace.length); i++) {
+      sum += 1 - Math.abs(storedFace[i] - incomingFace[i]);
+    }
+
+    const similarity = sum / Math.min(storedFace.length, incomingFace.length);
+    const result = similarity >= SECURITY_CONFIG.FACE_SIMILARITY_THRESHOLD;
+
+    console.log(`🔍 Face comparison result: ${result ? 'MATCH' : 'NO_MATCH'} (similarity: ${similarity.toFixed(3)})`);
+
+    return result;
+
+  } catch (error) {
+    console.error('❌ Face comparison error:', error);
+    return false;
+  }
+};
+
+const verifyToken = async (req, res) => {
+  try {
+    const token = req.header('Authorization')?.replace('Bearer ', '');
+    const clientDeviceFingerprint = req.header('X-Device-Fingerprint');
+
+    if (!token) {
+      return res.status(401).json({
+        success: false,
+        message: 'Access token required'
+      });
+    }
+
+    if (securityStore.isBlacklisted(token)) {
+      return res.status(401).json({
+        success: false,
+        message: 'Token has been invalidated'
+      });
+    }
+
+    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback_secret_key_development');
+
+    let deviceValid = true;
+    if (clientDeviceFingerprint && decoded.device !== clientDeviceFingerprint) {
+      console.warn('⚠️ Device fingerprint mismatch:', {
+        expected: decoded.device,
+        received: clientDeviceFingerprint,
+        userId: decoded.userId
+      });
+      deviceValid = false;
+    }
+
+    const user = await User.findById(decoded.userId);
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+
+    if (!user.isActive) {
+      return res.status(401).json({
+        success: false,
+        message: 'User account is deactivated'
+      });
+    }
+
+    const userResponse = {
+      id: user._id,
+      email: user.email,
+      role: user.role,
+      profile: user.profile,
+      faceRegistered: user.faceRegistered,
+      lastLogin: user.lastLogin,
+      isVerified: user.isVerified,
+      isWhitelisted: user.isWhitelisted,
+      isSystemAdmin: user.isSystemAdmin
+    };
+
+    res.json({
+      success: true,
+      user: userResponse,
+      deviceValid,
+      tokenValid: true,
+      expiresAt: new Date(decoded.exp * 1000).toISOString()
+    });
+
+  } catch (error) {
+    console.error('❌ Token verification error:', error);
+
+    if (error.name === 'TokenExpiredError') {
+      return res.status(401).json({
+        success: false,
+        message: 'Token expired',
+        tokenValid: false,
+        error: 'EXPIRED_TOKEN'
+      });
+    }
+
+    if (error.name === 'JsonWebTokenError') {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid token',
+        tokenValid: false,
+        error: 'INVALID_TOKEN'
+      });
+    }
+
+    res.status(401).json({
+      success: false,
+      message: 'Token verification failed',
+      tokenValid: false
+    });
+  }
+};
+
+const logout = async (req, res) => {
+  try {
+    const token = req.header('Authorization')?.replace('Bearer ', '');
+    const refreshToken = req.body.refreshToken;
+
+    if (token) {
+      try {
+        const decoded = jwt.decode(token);
+        if (decoded && decoded.exp) {
+          const expiryTime = decoded.exp * 1000;
+          securityStore.addToBlacklist(token, expiryTime);
+        }
+      } catch (error) {
+        console.error('Error decoding token for blacklist:', error);
+      }
+    }
+
+    if (refreshToken) {
+      try {
+        const decoded = jwt.decode(refreshToken);
+        if (decoded && decoded.exp) {
+          const expiryTime = decoded.exp * 1000;
+          securityStore.addToBlacklist(refreshToken, expiryTime);
+        }
+      } catch (error) {
+        console.error('Error decoding refresh token for blacklist:', error);
+      }
+    }
+
+    if (req.userId) {
+      try {
+        await User.findByIdAndUpdate(req.userId, { lastLogout: new Date() });
+      } catch (error) {
+        console.error('Error updating last logout time:', error);
+      }
+    }
+
+    console.log('✅ Logout successful:', {
+      userId: req.userId,
+      tokensInvalidated: !!token + !!refreshToken
+    });
+
+    res.json({
+      success: true,
+      message: 'Logout successful',
+      tokensInvalidated: {
+        accessToken: !!token,
+        refreshToken: !!refreshToken
+      },
+      serverTime: new Date().toISOString()
+    });
+
+  } catch (error) {
+    console.error('❌ Logout error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Server error during logout'
+    });
+  }
+};
+
+const refreshToken = async (req, res) => {
+  try {
+    const { refreshToken } = req.body;
+
+    if (!refreshToken) {
+      return res.status(400).json({
+        success: false,
+        message: 'Refresh token is required'
+      });
+    }
+
+    const decoded = jwt.verify(
+      refreshToken,
+      process.env.JWT_REFRESH_SECRET || 'fallback_refresh_secret_development'
+    );
+
+    const user = await User.findById(decoded.userId);
+    if (!user || !user.isActive) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid refresh token'
+      });
+    }
+
+    const deviceFingerprint = generateDeviceFingerprint(req);
+    const newToken = generateSecureToken(user._id, user.role, { fingerprint: deviceFingerprint });
+    const newRefreshToken = generateSecureRefreshToken(user._id, { fingerprint: deviceFingerprint });
+
+    res.json({
+      success: true,
+      token: newToken,
+      refreshToken: newRefreshToken,
+      user: {
+        id: user._id,
+        email: user.email,
+        role: user.role,
+        profile: user.profile
+      }
+    });
+
+  } catch (error) {
+    console.error('Token refresh error:', error);
+    res.status(401).json({
+      success: false,
+      message: 'Invalid refresh token'
+    });
+  }
+};
+
+const resetUserPassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    const userId = req.userId;
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'Current password and new password are required'
+      });
+    }
+
+    if (currentPassword === newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'New password must be different from current password'
+      });
+    }
+
+    const user = await User.findById(userId).select('+password');
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+
+    const isCurrentPasswordValid = await user.comparePassword(currentPassword);
+    if (!isCurrentPasswordValid) {
+      return res.status(401).json({
+        success: false,
+        message: 'Current password is incorrect'
+      });
+    }
+
+    const passwordError = validatePasswordStrength(newPassword);
+    if (passwordError) {
+      return res.status(400).json({
+        success: false,
+        message: passwordError
+      });
+    }
+
+    user.password = newPassword;
+    await user.save();
+
+    console.log('✅ Password reset successful:', { userId: user._id, email: user.email });
+
+    res.json({
+      success: true,
+      message: 'Password reset successfully',
+      requiresReauth: true
+    });
+
+  } catch (error) {
+    console.error('❌ Password reset error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Server error during password reset'
+    });
+  }
+};
+
+const getSecurityReport = async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied. Admin role required.'
+      });
+    }
+
+    const report = {
+      securityStore: securityStore.getSecurityReport(),
+      timestamp: new Date().toISOString(),
+      uptime: process.uptime(),
+      memoryUsage: process.memoryUsage(),
+      environment: process.env.NODE_ENV
+    };
+
+    res.json({
+      success: true,
+      report
+    });
+
+  } catch (error) {
+    console.error('❌ Security report error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error generating security report'
+    });
+  }
+};
+
+module.exports = {
+  register,
+  login,
+  registerFace,
+  verifyFace: compareFaces,
+  verifyToken,
+  logout,
+  refreshToken,
+  resetUserPassword,
+  compareFaces,
+  getSecurityReport,
+  securityStore // Export for testing/monitoring
+};

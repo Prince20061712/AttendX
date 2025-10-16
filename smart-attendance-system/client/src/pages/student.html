@@ -1,0 +1,1556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Dashboard - Attendance System</title>
+    <style>
+        /* Reset and Base Styles */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: #f5f7fa;
+            color: #333;
+        }
+
+        /* Layout */
+        .student-page {
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        .student-content {
+            display: flex;
+            flex: 1;
+        }
+
+        .student-main {
+            flex: 1;
+            padding: 20px;
+            background-color: #f5f5f5;
+            overflow-y: auto;
+        }
+
+        /* Navbar */
+        .navbar {
+            background: #2c3e50;
+            color: white;
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .navbar-brand {
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+
+        .navbar-user {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .logout-btn {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .logout-btn:hover {
+            background: #c0392b;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 250px;
+            background: #34495e;
+            color: white;
+            padding: 20px 0;
+        }
+
+        .sidebar-item {
+            display: flex;
+            align-items: center;
+            padding: 12px 20px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .sidebar-item:hover {
+            background: #2c3e50;
+        }
+
+        .sidebar-item.active {
+            background: #3498db;
+        }
+
+        .sidebar-icon {
+            margin-right: 10px;
+            font-size: 1.2rem;
+        }
+
+        /* Dashboard */
+        .student-dashboard {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .dashboard-header {
+            margin-bottom: 30px;
+        }
+
+        .dashboard-header h2 {
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .dashboard-header p {
+            color: #666;
+            margin: 0;
+        }
+
+        .attendance-overview {
+            margin-bottom: 30px;
+        }
+
+        .overall-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .stat-card.main-stat {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .stat-icon {
+            font-size: 2.5rem;
+            width: 60px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+        }
+
+        .stat-info h3 {
+            font-size: 2rem;
+            margin: 0;
+        }
+
+        .stat-info h3.green { color: #27ae60; }
+        .stat-info h3.orange { color: #f39c12; }
+        .stat-info h3.red { color: #e74c3c; }
+        .stat-info h3.white { color: white; }
+
+        .stat-info p {
+            margin: 5px 0 0;
+            opacity: 0.9;
+        }
+
+        .subjects-grid {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+        }
+
+        .subjects-grid h3 {
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        .subjects-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .subject-card {
+            border: 1px solid #eee;
+            border-radius: 8px;
+            padding: 15px;
+            background: #f8f9fa;
+        }
+
+        .subject-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 15px;
+        }
+
+        .subject-header h4 {
+            color: #2c3e50;
+            margin: 0;
+        }
+
+        .subject-code {
+            background: #3498db;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+        }
+
+        .subject-stats {
+            margin-bottom: 15px;
+        }
+
+        .attendance-bar {
+            background: #ecf0f1;
+            height: 8px;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 8px;
+        }
+
+        .attendance-fill {
+            height: 100%;
+            transition: width 0.3s ease;
+        }
+
+        .attendance-fill.green { background: #27ae60; }
+        .attendance-fill.orange { background: #f39c12; }
+        .attendance-fill.red { background: #e74c3c; }
+
+        .attendance-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .attendance-percent {
+            font-weight: bold;
+        }
+
+        .attendance-percent.green { color: #27ae60; }
+        .attendance-percent.orange { color: #f39c12; }
+        .attendance-percent.red { color: #e74c3c; }
+
+        .attendance-count {
+            color: #7f8c8d;
+            font-size: 0.9rem;
+        }
+
+        .subject-details {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            font-size: 0.9rem;
+            color: #7f8c8d;
+        }
+
+        .quick-actions {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+        }
+
+        .quick-actions h3 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .action-buttons {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+
+        .action-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            border: 2px dashed #bdc3c7;
+            border-radius: 8px;
+            background: #f8f9fa;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .action-btn:hover {
+            border-color: #3498db;
+            background: #e3f2fd;
+        }
+
+        .btn-icon {
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+
+        .recent-attendance {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .recent-attendance h3 {
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        .attendance-timeline {
+            position: relative;
+        }
+
+        .timeline-item {
+            display: flex;
+            align-items: flex-start;
+            margin-bottom: 20px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #ecf0f1;
+        }
+
+        .timeline-item:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+
+        .timeline-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 15px;
+            margin-top: 5px;
+            flex-shrink: 0;
+        }
+
+        .timeline-dot.present { background: #27ae60; }
+        .timeline-dot.absent { background: #e74c3c; }
+
+        .timeline-content {
+            flex: 1;
+        }
+
+        .timeline-content h4 {
+            margin-bottom: 5px;
+            color: #2c3e50;
+        }
+
+        .timeline-content p {
+            color: #7f8c8d;
+            margin-bottom: 5px;
+        }
+
+        .timeline-date {
+            color: #95a5a6;
+            font-size: 0.9rem;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            margin-left: 10px;
+        }
+
+        .status-badge.present {
+            background: #d5f4e6;
+            color: #27ae60;
+        }
+
+        .status-badge.absent {
+            background: #fdeaea;
+            color: #e74c3c;
+        }
+
+        /* Profile Page */
+        .student-profile {
+            max-width: 800px;
+        }
+
+        .profile-header {
+            margin-bottom: 30px;
+        }
+
+        .profile-header h2 {
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .profile-header p {
+            color: #666;
+            margin: 0;
+        }
+
+        .message {
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+            background: #e3f2fd;
+            color: #1976d2;
+            border: 1px solid #bbdefb;
+        }
+
+        .profile-form {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .form-section {
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #ecf0f1;
+        }
+
+        .form-section:last-child {
+            border-bottom: none;
+        }
+
+        .form-section h3 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+            color: #333;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+
+        .readonly-field {
+            background: #f8f9fa;
+            color: #7f8c8d;
+        }
+
+        .save-btn {
+            background: #27ae60;
+            color: white;
+            padding: 12px 25px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1.1rem;
+        }
+
+        .save-btn:hover {
+            background: #219653;
+        }
+
+        /* Scan QR Page */
+        .scan-qr {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .scan-header {
+            margin-bottom: 30px;
+        }
+
+        .scan-header h2 {
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .scan-header p {
+            color: #666;
+            margin: 0;
+        }
+
+        .scan-message {
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+            background: #e3f2fd;
+            color: #1976d2;
+            border: 1px solid #bbdefb;
+        }
+
+        .face-verification, .qr-scanning, .scan-success {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .verification-card, .success-card {
+            max-width: 400px;
+            margin: 0 auto;
+        }
+
+        .verification-icon, .success-icon {
+            font-size: 4rem;
+            margin-bottom: 20px;
+        }
+
+        .verification-card h3, .success-card h3 {
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        .verification-card p, .success-card p {
+            color: #666;
+            margin-bottom: 20px;
+        }
+
+        .verify-btn, .scan-btn, .scan-again-btn {
+            background: #3498db;
+            color: white;
+            padding: 12px 25px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+
+        .verify-btn:hover, .scan-btn:hover, .scan-again-btn:hover {
+            background: #2980b9;
+        }
+
+        .scan-area {
+            margin-bottom: 20px;
+        }
+
+        .camera-frame {
+            width: 300px;
+            height: 300px;
+            border: 2px solid #3498db;
+            border-radius: 10px;
+            margin: 0 auto 20px;
+            position: relative;
+            overflow: hidden;
+            background: #f8f9fa;
+        }
+
+        .scan-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .scan-box {
+            width: 200px;
+            height: 200px;
+            border: 2px solid #27ae60;
+            border-radius: 5px;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { border-color: #27ae60; }
+            50% { border-color: #2ecc71; }
+            100% { border-color: #27ae60; }
+        }
+
+        .success-details {
+            text-align: left;
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+
+        .success-details p {
+            margin-bottom: 8px;
+        }
+
+        .scan-info {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .scan-info h4 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .scan-info ul {
+            list-style: none;
+            padding-left: 0;
+        }
+
+        .scan-info li {
+            margin-bottom: 10px;
+            padding: 8px;
+            background: #f8f9fa;
+            border-radius: 4px;
+        }
+
+        /* Attendance Sheet */
+        .attendance-sheet {
+            max-width: 1000px;
+        }
+
+        .sheet-header {
+            margin-bottom: 30px;
+        }
+
+        .sheet-header h2 {
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .sheet-header p {
+            color: #666;
+            margin: 0;
+        }
+
+        .sheet-filters {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .sheet-filters select {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+
+        .subjects-attendance {
+            display: grid;
+            gap: 20px;
+        }
+
+        .subject-attendance-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .subject-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .subject-header h3 {
+            color: #2c3e50;
+            margin: 0;
+        }
+
+        .attendance-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-weight: bold;
+        }
+
+        .attendance-badge.good {
+            background: #d5f4e6;
+            color: #27ae60;
+        }
+
+        .attendance-badge.warning {
+            background: #fef5e7;
+            color: #f39c12;
+        }
+
+        .attendance-badge.danger {
+            background: #fdeaea;
+            color: #e74c3c;
+        }
+
+        .subject-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 5px;
+        }
+
+        .stat .label {
+            color: #7f8c8d;
+        }
+
+        .stat .value {
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .attendance-timeline h4 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .timeline-list {
+            display: grid;
+            gap: 10px;
+        }
+
+        .timeline-record {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 5px;
+        }
+
+        .timeline-record.present {
+            border-left: 4px solid #27ae60;
+        }
+
+        .timeline-record.absent {
+            border-left: 4px solid #e74c3c;
+        }
+
+        .record-date, .record-time {
+            color: #7f8c8d;
+        }
+
+        .record-status.present {
+            color: #27ae60;
+        }
+
+        .record-status.absent {
+            color: #e74c3c;
+        }
+
+        /* Class Schedule */
+        .class-schedule {
+            max-width: 800px;
+        }
+
+        .schedule-header {
+            margin-bottom: 30px;
+        }
+
+        .schedule-header h2 {
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .schedule-header p {
+            color: #666;
+            margin: 0;
+        }
+
+        .schedule-filters {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .schedule-filters button {
+            padding: 10px 20px;
+            border: 1px solid #ddd;
+            background: white;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .schedule-filters button.active {
+            background: #3498db;
+            color: white;
+            border-color: #3498db;
+        }
+
+        .schedule-list {
+            display: grid;
+            gap: 15px;
+        }
+
+        .schedule-item {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .time-slot {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-width: 80px;
+        }
+
+        .start-time {
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .end-time {
+            color: #7f8c8d;
+            font-size: 0.9rem;
+        }
+
+        .class-info {
+            flex: 1;
+            margin: 0 20px;
+        }
+
+        .class-info h4 {
+            margin-bottom: 5px;
+            color: #2c3e50;
+        }
+
+        .class-info p {
+            color: #7f8c8d;
+            margin-bottom: 5px;
+        }
+
+        .class-type {
+            background: #ecf0f1;
+            color: #7f8c8d;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+        }
+
+        .class-actions {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 10px;
+        }
+
+        .live-indicator {
+            color: #e74c3c;
+            font-weight: bold;
+        }
+
+        .scan-btn {
+            background: #27ae60;
+            color: white;
+            padding: 5px 10px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .no-schedule {
+            background: white;
+            padding: 40px;
+            text-align: center;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Loading Spinner */
+        .loading-spinner {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 200px;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            border-left-color: #3498db;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            .student-content {
+                flex-direction: column;
+            }
+            
+            .sidebar {
+                width: 100%;
+            }
+            
+            .overall-stats {
+                grid-template-columns: 1fr;
+            }
+            
+            .subjects-list {
+                grid-template-columns: 1fr;
+            }
+            
+            .action-buttons {
+                grid-template-columns: 1fr;
+            }
+            
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .schedule-item {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 15px;
+            }
+            
+            .class-actions {
+                align-items: flex-start;
+                flex-direction: row;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script>
+        // Mock data for demonstration
+        const mockDashboardData = {
+            overallAttendance: 85,
+            totalLectures: 120,
+            attendedLectures: 102,
+            missedLectures: 18,
+            subjects: [
+                {
+                    name: "Data Structures",
+                    code: "CS201",
+                    attendance: 92,
+                    attended: 23,
+                    total: 25,
+                    faculty: "Dr. Smith",
+                    semester: 3
+                },
+                {
+                    name: "Algorithms",
+                    code: "CS202",
+                    attendance: 78,
+                    attended: 19,
+                    total: 24,
+                    faculty: "Prof. Johnson",
+                    semester: 3
+                },
+                {
+                    name: "Database Systems",
+                    code: "CS203",
+                    attendance: 88,
+                    attended: 22,
+                    total: 25,
+                    faculty: "Dr. Williams",
+                    semester: 3
+                },
+                {
+                    name: "Operating Systems",
+                    code: "CS204",
+                    attendance: 65,
+                    attended: 16,
+                    total: 24,
+                    faculty: "Prof. Brown",
+                    semester: 4
+                }
+            ],
+            recentAttendance: [
+                {
+                    subject: "Data Structures",
+                    faculty: "Dr. Smith",
+                    date: "Today, 10:00 AM",
+                    status: "present"
+                },
+                {
+                    subject: "Algorithms",
+                    faculty: "Prof. Johnson",
+                    date: "Yesterday, 11:30 AM",
+                    status: "present"
+                },
+                {
+                    subject: "Database Systems",
+                    faculty: "Dr. Williams",
+                    date: "Yesterday, 02:00 PM",
+                    status: "absent"
+                }
+            ]
+        };
+
+        const mockProfileData = {
+            fullName: "John Doe",
+            rollNumber: "2021CS001",
+            dob: "2002-05-15",
+            phoneNumber: "+91 9876543210",
+            email: "john.doe@student.edu",
+            year: 2,
+            semester: 3,
+            branch: "computer-science",
+            address: "123 University Avenue, Campus Town",
+            emergencyContact: "+91 9123456789"
+        };
+
+        const mockAttendanceSheet = [
+            {
+                name: "Data Structures",
+                code: "CS201",
+                percentage: 92,
+                totalLectures: 25,
+                attended: 23,
+                missed: 2,
+                faculty: "Dr. Smith",
+                recentRecords: [
+                    { date: "2023-10-15", time: "10:00 AM", status: "present" },
+                    { date: "2023-10-12", time: "10:00 AM", status: "present" },
+                    { date: "2023-10-10", time: "10:00 AM", status: "absent" }
+                ]
+            }
+        ];
+
+        const mockSchedule = [
+            {
+                subject: "Data Structures",
+                faculty: "Dr. Smith",
+                startTime: "10:00",
+                endTime: "11:00",
+                room: "CS-101",
+                type: "Lecture",
+                isLive: true,
+                hasQR: true
+            },
+            {
+                subject: "Algorithms",
+                faculty: "Prof. Johnson",
+                startTime: "11:30",
+                endTime: "12:30",
+                room: "CS-102",
+                type: "Tutorial",
+                isLive: false,
+                hasQR: false
+            }
+        ];
+
+        // Simple state management
+        let currentTab = 'dashboard';
+        let currentUser = { name: 'John Doe', email: 'john.doe@student.edu' };
+
+        // Navigation functions
+        function navigateTo(tab) {
+            currentTab = tab;
+            render();
+        }
+
+        function logout() {
+            alert('Logging out...');
+        }
+
+        // Components
+        function Navbar() {
+            return `
+                <div class="navbar">
+                    <div class="navbar-brand">Student Portal</div>
+                    <div class="navbar-user">
+                        <span>Welcome, ${currentUser.name}</span>
+                        <button class="logout-btn" onclick="logout()">Logout</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function Sidebar() {
+            const sidebarItems = [
+                { id: 'dashboard', label: 'Dashboard', icon: '📊' },
+                { id: 'profile', label: 'My Profile', icon: '👤' },
+                { id: 'scan-qr', label: 'Scan QR Code', icon: '📱' },
+                { id: 'attendance-sheet', label: 'Attendance Sheet', icon: '📋' },
+                { id: 'schedule', label: 'Class Schedule', icon: '📅' }
+            ];
+
+            return `
+                <div class="sidebar">
+                    ${sidebarItems.map(item => `
+                        <div class="sidebar-item ${currentTab === item.id ? 'active' : ''}" 
+                             onclick="navigateTo('${item.id}')">
+                            <span class="sidebar-icon">${item.icon}</span>
+                            <span>${item.label}</span>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function LoadingSpinner() {
+            return `
+                <div class="loading-spinner">
+                    <div class="spinner"></div>
+                </div>
+            `;
+        }
+
+        // Student Dashboard Component
+        function StudentDashboard() {
+            const getAttendanceColor = (percentage) => {
+                if (percentage >= 75) return 'green';
+                if (percentage >= 60) return 'orange';
+                return 'red';
+            };
+
+            return `
+                <div class="student-dashboard">
+                    <div class="dashboard-header">
+                        <h2>Student Dashboard</h2>
+                        <p>Welcome back! Here's your attendance overview</p>
+                    </div>
+
+                    <div class="attendance-overview">
+                        <div class="overall-stats">
+                            <div class="stat-card main-stat">
+                                <div class="stat-icon">📊</div>
+                                <div class="stat-info">
+                                    <h3 class="white">
+                                        ${mockDashboardData.overallAttendance}%
+                                    </h3>
+                                    <p>Overall Attendance</p>
+                                </div>
+                            </div>
+
+                            <div class="stat-card">
+                                <div class="stat-icon">📅</div>
+                                <div class="stat-info">
+                                    <h3>${mockDashboardData.totalLectures}</h3>
+                                    <p>Total Lectures</p>
+                                </div>
+                            </div>
+
+                            <div class="stat-card">
+                                <div class="stat-icon">✅</div>
+                                <div class="stat-info">
+                                    <h3>${mockDashboardData.attendedLectures}</h3>
+                                    <p>Attended</p>
+                                </div>
+                            </div>
+
+                            <div class="stat-card">
+                                <div class="stat-icon">❌</div>
+                                <div class="stat-info">
+                                    <h3>${mockDashboardData.missedLectures}</h3>
+                                    <p>Missed</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="subjects-grid">
+                        <h3>Subject-wise Attendance</h3>
+                        <div class="subjects-list">
+                            ${mockDashboardData.subjects.map(subject => `
+                                <div class="subject-card">
+                                    <div class="subject-header">
+                                        <h4>${subject.name}</h4>
+                                        <span class="subject-code">${subject.code}</span>
+                                    </div>
+                                    <div class="subject-stats">
+                                        <div class="attendance-bar">
+                                            <div 
+                                                class="attendance-fill ${getAttendanceColor(subject.attendance)}"
+                                                style="width: ${subject.attendance}%"
+                                            ></div>
+                                        </div>
+                                        <div class="attendance-info">
+                                            <span class="attendance-percent ${getAttendanceColor(subject.attendance)}">
+                                                ${subject.attendance}%
+                                            </span>
+                                            <span class="attendance-count">
+                                                ${subject.attended}/${subject.total}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="subject-details">
+                                        <span>Faculty: ${subject.faculty}</span>
+                                        <span>Semester: ${subject.semester}</span>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <div class="quick-actions">
+                        <h3>Quick Actions</h3>
+                        <div class="action-buttons">
+                            <button class="action-btn" onclick="navigateTo('scan-qr')">
+                                <span class="btn-icon">📱</span>
+                                Scan QR Code
+                            </button>
+                            <button class="action-btn" onclick="navigateTo('attendance-sheet')">
+                                <span class="btn-icon">📋</span>
+                                View Full Sheet
+                            </button>
+                            <button class="action-btn" onclick="navigateTo('schedule')">
+                                <span class="btn-icon">📅</span>
+                                Today's Schedule
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="recent-attendance">
+                        <h3>Recent Attendance</h3>
+                        <div class="attendance-timeline">
+                            ${mockDashboardData.recentAttendance.map(record => `
+                                <div class="timeline-item">
+                                    <div class="timeline-dot ${record.status}"></div>
+                                    <div class="timeline-content">
+                                        <h4>${record.subject}</h4>
+                                        <p>${record.faculty}</p>
+                                        <span class="timeline-date">${record.date}</span>
+                                        <span class="status-badge ${record.status}">
+                                            ${record.status === 'present' ? 'Present' : 'Absent'}
+                                        </span>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Student Profile Component
+        function StudentProfile() {
+            return `
+                <div class="student-profile">
+                    <div class="profile-header">
+                        <h2>My Profile</h2>
+                        <p>Manage your personal and academic information</p>
+                    </div>
+
+                    <div class="message">Profile updated successfully!</div>
+
+                    <form class="profile-form">
+                        <div class="form-section">
+                            <h3>Personal Information</h3>
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Full Name</label>
+                                    <input type="text" value="${mockProfileData.fullName}" readonly class="readonly-field">
+                                </div>
+
+                                <div class="form-group">
+                                    <label>Roll Number</label>
+                                    <input type="text" value="${mockProfileData.rollNumber}" readonly class="readonly-field">
+                                </div>
+
+                                <div class="form-group">
+                                    <label>Date of Birth</label>
+                                    <input type="date" value="${mockProfileData.dob}" readonly class="readonly-field">
+                                </div>
+
+                                <div class="form-group">
+                                    <label>Phone Number</label>
+                                    <input type="tel" value="${mockProfileData.phoneNumber}" readonly class="readonly-field">
+                                </div>
+
+                                <div class="form-group">
+                                    <label>Email Address</label>
+                                    <input type="email" value="${mockProfileData.email}" readonly class="readonly-field">
+                                </div>
+
+                                <div class="form-group">
+                                    <label>Emergency Contact</label>
+                                    <input type="tel" value="${mockProfileData.emergencyContact}" readonly class="readonly-field">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-section">
+                            <h3>Academic Information</h3>
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Current Year</label>
+                                    <select>
+                                        <option value="1">1 Year</option>
+                                        <option value="2" selected>2 Year</option>
+                                        <option value="3">3 Year</option>
+                                        <option value="4">4 Year</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group">
+                                    <label>Current Semester</label>
+                                    <select>
+                                        <option value="1">Semester 1</option>
+                                        <option value="2">Semester 2</option>
+                                        <option value="3" selected>Semester 3</option>
+                                        <option value="4">Semester 4</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group">
+                                    <label>Branch</label>
+                                    <select>
+                                        <option value="computer-science" selected>Computer Science</option>
+                                        <option value="data-science">Data Science</option>
+                                        <option value="ai-ml">AI & ML</option>
+                                        <option value="information-technology">Information Technology</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-section">
+                            <h3>Address Information</h3>
+                            <div class="form-group">
+                                <label>Address</label>
+                                <textarea rows="3" readonly class="readonly-field">${mockProfileData.address}</textarea>
+                            </div>
+                        </div>
+
+                        <button type="button" class="save-btn">Save Profile</button>
+                    </form>
+                </div>
+            `;
+        }
+
+        // Scan QR Component
+        function ScanQRComponent() {
+            return `
+                <div class="scan-qr">
+                    <div class="scan-header">
+                        <h2>Scan QR Code</h2>
+                        <p>Verify your identity and scan the QR code to mark attendance</p>
+                    </div>
+
+                    <div class="scan-message">Face verified! Now scan the QR code</div>
+
+                    <div class="qr-scanning">
+                        <div class="scan-area">
+                            <div class="camera-frame">
+                                <div class="scan-overlay">
+                                    <div class="scan-box"></div>
+                                </div>
+                            </div>
+                            <p>Position the QR code within the frame</p>
+                        </div>
+                        <button class="scan-btn">Start QR Scan</button>
+                    </div>
+
+                    <div class="scan-info">
+                        <h4>Important Guidelines:</h4>
+                        <ul>
+                            <li>📱 Face verification is required for every QR scan</li>
+                            <li>📍 You must be within 25 meters of the QR code</li>
+                            <li>⏰ QR codes are time-limited and refresh frequently</li>
+                            <li>🚫 Proxy scanning is strictly prohibited</li>
+                            <li>⚡ Ensure good lighting for face verification</li>
+                        </ul>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Attendance Sheet Component
+        function AttendanceSheetComponent() {
+            const getAttendanceColor = (percentage) => {
+                if (percentage >= 75) return 'good';
+                if (percentage >= 60) return 'warning';
+                return 'danger';
+            };
+
+            return `
+                <div class="attendance-sheet">
+                    <div class="sheet-header">
+                        <h2>Attendance Sheet</h2>
+                        <p>View your detailed attendance records</p>
+                    </div>
+
+                    <div class="sheet-filters">
+                        <select>
+                            <option value="">All Semesters</option>
+                            <option value="3" selected>Semester 3</option>
+                            <option value="4">Semester 4</option>
+                        </select>
+
+                        <select>
+                            <option value="">All Subjects</option>
+                            <option value="cs201">Data Structures</option>
+                        </select>
+                    </div>
+
+                    <div class="subjects-attendance">
+                        ${mockAttendanceSheet.map(subject => `
+                            <div class="subject-attendance-card">
+                                <div class="subject-header">
+                                    <h3>${subject.name}</h3>
+                                    <span class="subject-code">${subject.code}</span>
+                                    <span class="attendance-badge ${getAttendanceColor(subject.percentage)}">
+                                        ${subject.percentage}%
+                                    </span>
+                                </div>
+
+                                <div class="subject-stats">
+                                    <div class="stat">
+                                        <span class="label">Total Lectures:</span>
+                                        <span class="value">${subject.totalLectures}</span>
+                                    </div>
+                                    <div class="stat">
+                                        <span class="label">Attended:</span>
+                                        <span class="value">${subject.attended}</span>
+                                    </div>
+                                    <div class="stat">
+                                        <span class="label">Missed:</span>
+                                        <span class="value">${subject.missed}</span>
+                                    </div>
+                                    <div class="stat">
+                                        <span class="label">Faculty:</span>
+                                        <span class="value">${subject.faculty}</span>
+                                    </div>
+                                </div>
+
+                                <div class="attendance-timeline">
+                                    <h4>Recent Records</h4>
+                                    <div class="timeline-list">
+                                        ${subject.recentRecords.map(record => `
+                                            <div class="timeline-record ${record.status}">
+                                                <span class="record-date">${record.date}</span>
+                                                <span class="record-time">${record.time}</span>
+                                                <span class="record-status ${record.status}">
+                                                    ${record.status === 'present' ? '✅' : '❌'}
+                                                </span>
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        // Class Schedule Component
+        function ClassScheduleComponent() {
+            return `
+                <div class="class-schedule">
+                    <div class="schedule-header">
+                        <h2>Class Schedule</h2>
+                        <p>Your upcoming classes and lectures</p>
+                    </div>
+
+                    <div class="schedule-filters">
+                        <button class="active">Today</button>
+                        <button>Tomorrow</button>
+                        <button>This Week</button>
+                    </div>
+
+                    <div class="schedule-list">
+                        ${mockSchedule.map(classItem => `
+                            <div class="schedule-item">
+                                <div class="time-slot">
+                                    <span class="start-time">${classItem.startTime}</span>
+                                    <span class="end-time">${classItem.endTime}</span>
+                                </div>
+                                <div class="class-info">
+                                    <h4>${classItem.subject}</h4>
+                                    <p>Faculty: ${classItem.faculty}</p>
+                                    <p>Room: ${classItem.room}</p>
+                                    <span class="class-type">${classItem.type}</span>
+                                </div>
+                                <div class="class-actions">
+                                    ${classItem.isLive ? '<span class="live-indicator">🔴 Live</span>' : ''}
+                                    ${classItem.hasQR ? '<button class="scan-btn">Scan QR</button>' : ''}
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        // Main render function
+        function render() {
+            let content;
+            
+            switch(currentTab) {
+                case 'dashboard':
+                    content = StudentDashboard();
+                    break;
+                case 'profile':
+                    content = StudentProfile();
+                    break;
+                case 'scan-qr':
+                    content = ScanQRComponent();
+                    break;
+                case 'attendance-sheet':
+                    content = AttendanceSheetComponent();
+                    break;
+                case 'schedule':
+                    content = ClassScheduleComponent();
+                    break;
+                default:
+                    content = StudentDashboard();
+            }
+
+            document.getElementById('root').innerHTML = `
+                <div class="student-page">
+                    ${Navbar()}
+                    <div class="student-content">
+                        ${Sidebar()}
+                        <main class="student-main">
+                            ${content}
+                        </main>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Initial render
+        render();
+    </script>
+</body>
+</html>
