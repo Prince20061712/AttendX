@@ -30,7 +30,7 @@ const connectDatabase = async () => {
 // ==================== ADMIN SEEDING ====================
 const seedAdmin = async () => {
   try {
-    // Try to import the seedAdmin functionnnnh
+    // Try to import the seedAdmin functionnnn
   
     let seedAdminFunction;
     try {
