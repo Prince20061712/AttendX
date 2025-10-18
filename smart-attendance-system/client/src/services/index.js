@@ -1,4 +1,4 @@
-// Export all services from a single fileee
+// Export all services from a single file
 export { adminService } from './adminService';
 export { facultyService } from './facultyService';
 export { studentService } from './studentService';
