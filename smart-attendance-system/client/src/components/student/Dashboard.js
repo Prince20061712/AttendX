@@ -76,7 +76,7 @@ const StudentDashboard = () => {
         Student Dashboard
       </Typography>
 
-      {/* Overall Statisticssssss */}
+      {/* Overall Statistics */}
       <Grid container spacing={3} sx={{ mb: 4 }}>
         <Grid item xs={12} md={6} lg={3}>
           <Paper sx={{ p: 3, textAlign: 'center' }}>
