@@ -469,59 +469,46 @@ const login = async (req, res) => {
       if (!user.password) {
         console.log('❌ User has no password set:', user.email);
         securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
-
         return res.status(401).json({
           success: false,
           message: 'Account not properly configured. Please contact administrator.'
         });
       }
 
-      console.log('🔑 Password comparison initiated:', {
-        inputPassword: password ? '***' : 'undefined',
-        inputLength: password?.length,
-        storedHashLength: user.password?.length,
-        isBcrypt: user.password?.startsWith('$2')
-      });
+      console.log('🔑 EMERGENCY FIX: Using DIRECT bcrypt compare');
+      console.log('📝 Input password length:', password?.length);
+      console.log('💾 Stored hash length:', user.password?.length);
+      console.log('🔍 Stored hash type:', user.password?.startsWith('$2') ? 'bcrypt' : 'unknown');
 
       try {
-        // FIXED: Ensure password is a string and not empty
-        if (!password || typeof password !== 'string' || password.trim().length === 0) {
-          console.log('❌ Invalid password provided for comparison');
+        // EMERGENCY FIX: Bypass user method and use direct bcrypt
+        isAuthenticated = await bcrypt.compare(password, user.password);
+        
+        console.log('🔑 DIRECT bcrypt compare result:', isAuthenticated);
+        
+        if (isAuthenticated) {
+          // Update user stats manually
+          user.failedLoginAttempts = 0;
+          user.accountLockedUntil = null;
+          user.lastLogin = new Date();
+          user.loginCount += 1;
+          await user.save();
+          console.log('✅ Login successful with direct bcrypt');
+        } else {
+          user.failedLoginAttempts += 1;
+          await user.save();
           securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
-          
-          return res.status(401).json({
-            success: false,
-            message: 'Invalid email, password, or role'
-          });
-        }
-
-        // FIXED: Use the User model's comparePassword method
-        isAuthenticated = await user.comparePassword(password);
-
-        console.log('🔑 Password authentication result:', {
-          success: isAuthenticated,
-          email: user.email,
-          method: 'user.comparePassword'
-        });
-
-        if (!isAuthenticated) {
-          securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
-          console.log('❌ Password authentication failed:', {
-            email: user.email,
-            attemptCount: user.failedLoginAttempts
-          });
-
+          console.log('❌ Login failed with direct bcrypt');
           return res.status(401).json({
             success: false,
             message: 'Invalid email, password, or role',
             failedAttempts: user.failedLoginAttempts,
-            maxAttempts: SECURITY_CONFIG.MAX_LOGIN_ATTEMPTS
+            maxAttempts: 5
           });
         }
       } catch (passwordError) {
-        console.error('❌ Password comparison error:', passwordError);
+        console.error('❌ Direct bcrypt error:', passwordError);
         securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
-
         return res.status(500).json({
           success: false,
           message: 'Authentication system error'
@@ -535,10 +522,6 @@ const login = async (req, res) => {
     const deviceFingerprint = generateDeviceFingerprint(req);
     const token = generateSecureToken(user._id, user.role, { fingerprint: deviceFingerprint });
     const refreshToken = generateSecureRefreshToken(user._id, { fingerprint: deviceFingerprint });
-
-    // Update user login stats (already handled in comparePassword for successful login)
-    user.lastLogin = new Date();
-    await user.save();
 
     const userResponse = {
       id: user._id,

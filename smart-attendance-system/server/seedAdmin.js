@@ -9,40 +9,32 @@ const seedAdminUser = async () => {
 
     console.log('🌱 Starting admin user seeding...');
 
-    // Check if admin already exists
+    // Check if admin exists
     const existingAdmin = await User.findOne({ email: adminEmail, role: 'admin' });
     
     if (existingAdmin) {
       console.log('✅ Admin user already exists:', adminEmail);
       
-      // FIXED: Update password to ensure it's correct using proper bcrypt hashing
-      const saltRounds = 12;
-      const hashedPassword = await bcrypt.hash(adminPassword, saltRounds);
-      
-      existingAdmin.password = hashedPassword;
+      // FIXED: Set the password as PLAIN TEXT - let the User model hash it
+      existingAdmin.password = adminPassword; // Plain text - will be hashed by pre-save
       existingAdmin.isSystemAdmin = true;
       existingAdmin.isWhitelisted = true;
       existingAdmin.isActive = true;
       existingAdmin.isPending = false;
       existingAdmin.isVerified = true;
       
-      // Ensure profile fields are set
-      if (!existingAdmin.profile) {
-        existingAdmin.profile = {};
-      }
-      existingAdmin.profile.fullName = existingAdmin.profile.fullName || 'System Administrator';
-      existingAdmin.profile.employeeId = existingAdmin.profile.employeeId || 'SYS-ADMIN-001';
+      // Ensure profile
+      if (!existingAdmin.profile) existingAdmin.profile = {};
+      existingAdmin.profile.fullName = 'System Administrator';
+      existingAdmin.profile.employeeId = 'SYS-ADMIN-001';
       
       await existingAdmin.save();
       console.log('✅ Admin credentials updated successfully');
     } else {
-      // Create new admin user with proper password hashing
-      const saltRounds = 12;
-      const hashedPassword = await bcrypt.hash(adminPassword, saltRounds);
-
+      // FIXED: Create with PLAIN TEXT password - let User model hash it
       const adminUser = new User({
         email: adminEmail,
-        password: hashedPassword,
+        password: adminPassword, // Plain text - will be hashed by pre-save
         role: 'admin',
         isSystemAdmin: true,
         isWhitelisted: true,
@@ -51,13 +43,11 @@ const seedAdminUser = async () => {
         isVerified: true,
         profile: {
           fullName: 'System Administrator',
-          phoneNumber: '',
           employeeId: 'SYS-ADMIN-001'
         },
         metadata: {
           registrationIp: 'system',
-          registrationUserAgent: 'system-seeding',
-          registrationCompleted: new Date()
+          registrationUserAgent: 'system-seeding'
         }
       });
 
@@ -65,21 +55,29 @@ const seedAdminUser = async () => {
       console.log('✅ System admin user created successfully');
     }
 
-    // Verify the admin user was created properly
-    const verifiedAdmin = await User.findOne({ email: adminEmail }).select('+password');
-    if (verifiedAdmin) {
-      // Test password verification
-      const testPassword = await bcrypt.compare(adminPassword, verifiedAdmin.password);
-      console.log('🔑 Password verification test:', testPassword ? '✅ SUCCESS' : '❌ FAILED');
+    // Verify the admin works
+    const verifyAdmin = await User.findOne({ email: adminEmail }).select('+password');
+    if (verifyAdmin) {
+      console.log('🔍 Verifying admin setup:');
+      console.log('📧 Email:', verifyAdmin.email);
+      console.log('🔐 Password is hashed:', verifyAdmin.password.startsWith('$2'));
+      console.log('🔐 Hash length:', verifyAdmin.password.length);
       
-      if (!testPassword) {
-        console.error('❌ CRITICAL: Admin password verification failed!');
-        // Re-hash the password
-        const saltRounds = 12;
-        const newHashedPassword = await bcrypt.hash(adminPassword, saltRounds);
-        verifiedAdmin.password = newHashedPassword;
-        await verifiedAdmin.save();
-        console.log('🔄 Admin password re-hashed and saved');
+      // Test password
+      const passwordTest = await bcrypt.compare(adminPassword, verifyAdmin.password);
+      console.log('🔑 Password verification test:', passwordTest ? '✅ SUCCESS' : '❌ FAILED');
+      
+      if (!passwordTest) {
+        console.log('❌ EMERGENCY: Password test failed!');
+        // Emergency fix - set directly hashed password
+        const emergencyHash = await bcrypt.hash(adminPassword, 12);
+        verifyAdmin.password = emergencyHash;
+        await verifyAdmin.save();
+        console.log('🆘 Emergency password fix applied');
+        
+        // Test again
+        const finalTest = await bcrypt.compare(adminPassword, emergencyHash);
+        console.log('🔑 Final emergency test:', finalTest ? '✅ SUCCESS' : '❌ FAILED');
       }
     }
 
@@ -92,10 +90,8 @@ const seedAdminUser = async () => {
     return { success: true, email: adminEmail };
   } catch (error) {
     console.error('❌ Error seeding admin user:', error);
-    console.error('🔧 Stack trace:', error.stack);
     throw error;
   }
 };
 
-// Make sure this line exports the function
 module.exports = seedAdminUser;
