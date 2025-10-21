@@ -4,7 +4,6 @@ const bcrypt = require('bcryptjs');
 
 const seedAdminUser = async () => {
   try {
-    // Your existing seedAdmin code here...
     const adminEmail = 'princegupta09372@gmail.com';
     const adminPassword = 'Admin123@';
 
@@ -21,6 +20,7 @@ const seedAdminUser = async () => {
       existingAdmin.isSystemAdmin = true;
       existingAdmin.isWhitelisted = true;
       existingAdmin.isActive = true;
+      existingAdmin.isPending = false;
       
       await existingAdmin.save();
       console.log('✅ Admin credentials updated');
@@ -36,6 +36,7 @@ const seedAdminUser = async () => {
         isSystemAdmin: true,
         isWhitelisted: true,
         isActive: true,
+        isPending: false,
         profile: {
           fullName: 'System Administrator',
           phoneNumber: '',

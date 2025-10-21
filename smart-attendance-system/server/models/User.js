@@ -184,12 +184,31 @@ const userSchema = new mongoose.Schema({
   },
   accountLockedUntil: Date,
 
+  // Face recognition fields
+  faceDescriptor: {
+    type: [Number],
+    select: false
+  },
+  faceRegistered: {
+    type: Boolean,
+    default: false
+  },
+  faceRegistrationDate: Date,
+  faceRegistrationCount: {
+    type: Number,
+    default: 0
+  },
+
   // Metadata fields
   metadata: {
     registrationIp: String,
     registrationUserAgent: String,
-    lastActive: Date
-  }
+    lastActive: Date,
+    registrationCompleted: Date
+  },
+
+  // Logout tracking
+  lastLogout: Date
 }, {
   timestamps: true,
   toJSON: {
@@ -198,6 +217,7 @@ const userSchema = new mongoose.Schema({
       // Remove sensitive fields
       delete ret.password;
       delete ret.invitationToken;
+      delete ret.faceDescriptor;
       delete ret.__v;
       return ret;
     }
@@ -308,29 +328,43 @@ userSchema.pre('validate', function(next) {
 // ===== ENHANCED INSTANCE METHODS =====
 userSchema.methods.comparePassword = async function(candidatePassword) {
   if (!this.password) {
+    console.log('❌ No password set for user:', this.email);
     return false;
   }
   
   try {
+    // FIXED: Use bcrypt.compare directly with the raw candidate password
+    // No trimming needed as bcrypt handles the exact comparison
     const isMatch = await bcrypt.compare(candidatePassword, this.password);
+    
+    console.log('🔑 comparePassword method result:', {
+      email: this.email,
+      isMatch: isMatch,
+      candidateLength: candidatePassword.length,
+      storedHashLength: this.password.length
+    });
     
     if (!isMatch) {
       this.failedLoginAttempts += 1;
       if (this.failedLoginAttempts >= 5) {
-        this.accountLockedUntil = new Date(Date.now() + 15 * 60 * 1000);
+        this.accountLockedUntil = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
       }
+      console.log(`❌ Password mismatch for ${this.email}. Failed attempts: ${this.failedLoginAttempts}`);
     } else {
+      // Reset failed attempts and update login stats on successful login
       this.failedLoginAttempts = 0;
       this.accountLockedUntil = null;
       this.lastLogin = new Date();
       this.loginCount += 1;
+      console.log(`✅ Password match for ${this.email}. Login count: ${this.loginCount}`);
     }
     
+    // Save the user document to persist the login stats
     await this.save();
     return isMatch;
     
   } catch (error) {
-    console.error('Password comparison error:', error);
+    console.error('❌ Password comparison error in comparePassword method:', error);
     return false;
   }
 };

@@ -477,14 +477,21 @@ const login = async (req, res) => {
       }
 
       console.log('🔑 Password comparison initiated:', {
+        inputPassword: password,
         inputLength: password?.length,
         storedHashLength: user.password?.length,
         isBcrypt: user.password?.startsWith('$2')
       });
 
       try {
-        const trimmedPassword = password.trim();
-        isAuthenticated = await user.comparePassword(trimmedPassword);
+        // FIXED: Use the User model's comparePassword method which handles the bcrypt comparison
+        // and also updates failed attempts and login stats
+        isAuthenticated = await user.comparePassword(password);
+
+        console.log('🔑 Password comparison result:', {
+          success: isAuthenticated,
+          email: user.email
+        });
 
         if (!isAuthenticated) {
           securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
@@ -518,9 +525,8 @@ const login = async (req, res) => {
     const token = generateSecureToken(user._id, user.role, { fingerprint: deviceFingerprint });
     const refreshToken = generateSecureRefreshToken(user._id, { fingerprint: deviceFingerprint });
 
-    // Update user login stats
+    // Update user login stats (already handled in comparePassword for successful login)
     user.lastLogin = new Date();
-    user.loginCount = (user.loginCount || 0) + 1;
     await user.save();
 
     const userResponse = {
