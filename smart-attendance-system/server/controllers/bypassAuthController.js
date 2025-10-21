@@ -14,8 +14,8 @@ const bypassLogin = async (req, res) => {
     if (!user) {
       console.log('⚠️ User not found, creating temporary user...');
       
-      // Create temporary user
-      user = new User({
+      // Create temporary user with appropriate fields
+      const userData = {
         email,
         role,
         isSystemAdmin: role === 'admin',
@@ -33,8 +33,21 @@ const bypassLogin = async (req, res) => {
           registrationIp: 'bypass-system',
           registrationUserAgent: 'development-bypass'
         }
-      });
+      };
 
+      // Add password only for admin and faculty (not required for students)
+      if (role === 'admin' || role === 'faculty') {
+        userData.password = 'Bypass123!'; // Simple password that will be hashed
+      }
+
+      // Add student-specific fields
+      if (role === 'student') {
+        userData.profile.rollNumber = 'STU-BYPASS-001';
+        userData.profile.branch = 'Computer Science';
+        userData.profile.semester = 3;
+      }
+
+      user = new User(userData);
       await user.save();
       console.log('✅ Temporary user created:', email);
     }
@@ -71,7 +84,8 @@ const bypassLogin = async (req, res) => {
         role: user.role,
         profile: user.profile,
         isSystemAdmin: user.isSystemAdmin,
-        isWhitelisted: user.isWhitelisted
+        isWhitelisted: user.isWhitelisted,
+        faceRegistered: user.faceRegistered || false
       }
     });
 
@@ -79,7 +93,7 @@ const bypassLogin = async (req, res) => {
     console.error('❌ Bypass login error:', error);
     res.status(500).json({
       success: false,
-      message: 'Bypass authentication failed'
+      message: 'Bypass authentication failed: ' + error.message
     });
   }
 };
@@ -98,6 +112,7 @@ const quickAdminAccess = async (req, res) => {
       console.log('👑 Creating quick admin user...');
       admin = new User({
         email: adminEmail,
+        password: 'Admin123@', // Will be hashed by pre-save
         role: 'admin',
         isSystemAdmin: true,
         isWhitelisted: true,
@@ -156,20 +171,45 @@ const quickAdminAccess = async (req, res) => {
   }
 };
 
-// Direct token generation for testing
+// Direct token generation for testing (no database operations)
 const generateTestToken = (req, res) => {
   try {
     const { role = 'admin' } = req.query;
     
-    const testUser = {
-      _id: '64abc123def456789012345',
-      email: 'princegupta09372@gmail.com',
-      role: role,
-      profile: {
-        fullName: role === 'admin' ? 'System Administrator' : 
-                 role === 'faculty' ? 'Faculty Member' : 'Student User'
+    const testUsers = {
+      admin: {
+        _id: '64abc123def456789012345',
+        email: 'admin@test.com',
+        role: 'admin',
+        profile: { fullName: 'System Administrator' },
+        isSystemAdmin: true,
+        isWhitelisted: true
+      },
+      faculty: {
+        _id: '64abc123def456789012346',
+        email: 'faculty@test.com',
+        role: 'faculty',
+        profile: { fullName: 'Faculty Member' },
+        isSystemAdmin: false,
+        isWhitelisted: true
+      },
+      student: {
+        _id: '64abc123def456789012347',
+        email: 'student@test.com',
+        role: 'student',
+        profile: { 
+          fullName: 'Student User',
+          rollNumber: 'STU001',
+          branch: 'Computer Science',
+          semester: 3
+        },
+        isSystemAdmin: false,
+        isWhitelisted: true,
+        faceRegistered: false
       }
     };
+
+    const testUser = testUsers[role] || testUsers.admin;
 
     const token = jwt.sign(
       { 
@@ -181,6 +221,8 @@ const generateTestToken = (req, res) => {
       { expiresIn: '24h' }
     );
 
+    console.log(`✅ Test token generated for ${role}`);
+
     res.json({
       success: true,
       message: `Test token generated for ${role}`,
@@ -190,8 +232,9 @@ const generateTestToken = (req, res) => {
         email: testUser.email,
         role: testUser.role,
         profile: testUser.profile,
-        isSystemAdmin: role === 'admin',
-        isWhitelisted: true
+        isSystemAdmin: testUser.isSystemAdmin,
+        isWhitelisted: testUser.isWhitelisted,
+        faceRegistered: testUser.faceRegistered || false
       }
     });
 
@@ -204,8 +247,82 @@ const generateTestToken = (req, res) => {
   }
 };
 
+// Quick access to all roles
+const quickRoleAccess = async (req, res) => {
+  try {
+    const { role = 'admin' } = req.params;
+    const email = `${role}@test.com`;
+    
+    console.log(`👑 QUICK ${role.toUpperCase()} ACCESS REQUESTED`);
+    
+    // Use test token generation for instant access
+    const testUsers = {
+      admin: {
+        _id: '64abc123def456789012345',
+        email: 'admin@test.com',
+        role: 'admin',
+        profile: { fullName: 'System Administrator' },
+        isSystemAdmin: true,
+        isWhitelisted: true
+      },
+      faculty: {
+        _id: '64abc123def456789012346', 
+        email: 'faculty@test.com',
+        role: 'faculty',
+        profile: { fullName: 'Faculty Member' },
+        isSystemAdmin: false,
+        isWhitelisted: true
+      },
+      student: {
+        _id: '64abc123def456789012347',
+        email: 'student@test.com', 
+        role: 'student',
+        profile: { 
+          fullName: 'Student User',
+          rollNumber: 'STU001',
+          branch: 'Computer Science',
+          semester: 3
+        },
+        isSystemAdmin: false,
+        isWhitelisted: true,
+        faceRegistered: false
+      }
+    };
+
+    const testUser = testUsers[role] || testUsers.admin;
+
+    const token = jwt.sign(
+      { 
+        userId: testUser._id, 
+        email: testUser.email, 
+        role: testUser.role 
+      },
+      process.env.JWT_SECRET || 'fallback_secret_key_development',
+      { expiresIn: '24h' }
+    );
+
+    console.log(`👑 QUICK ${role.toUpperCase()} ACCESS GRANTED`);
+
+    res.json({
+      success: true,
+      message: `Quick ${role} access granted`,
+      token,
+      user: testUser,
+      redirect: `http://localhost:3000/${role}?token=${token}`
+    });
+
+  } catch (error) {
+    console.error(`❌ Quick ${role} access error:`, error);
+    res.status(500).json({
+      success: false,
+      message: `Quick ${role} access failed`
+    });
+  }
+};
+
 module.exports = {
   bypassLogin,
   quickAdminAccess,
-  generateTestToken
+  generateTestToken,
+  quickRoleAccess
 };

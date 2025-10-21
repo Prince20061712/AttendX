@@ -1,3 +1,4 @@
+// client/src/App.js
 import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import './App.css';
@@ -9,8 +10,6 @@ import FacultyPage from './pages/FacultyPage';
 import StudentPage from './pages/StudentPage';
 import authService from './services/auth';
 import { LoadingSpinner } from './components/common/LoadingSpinner';
-
-
 
 // Route protection component
 const ProtectedRoute = ({ children, requiredRole }) => {
@@ -26,10 +25,9 @@ const ProtectedRoute = ({ children, requiredRole }) => {
           return;
         }
 
-        const response = await authService.verifyToken();
-        const userData = response.user;
+        const user = authService.getCurrentUser();
         
-        if (requiredRole && userData.role !== requiredRole) {
+        if (requiredRole && user.role !== requiredRole) {
           setIsAuthorized(false);
         } else {
           setIsAuthorized(true);
@@ -58,10 +56,11 @@ const ProtectedRoute = ({ children, requiredRole }) => {
   return isAuthorized ? children : <Navigate to="/login" replace />;
 };
 
-// Public route component
+// Public route component (redirect to dashboard if already logged in)
 const PublicRoute = ({ children }) => {
   const [authChecked, setAuthChecked] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [user, setUser] = useState(null);
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -72,7 +71,8 @@ const PublicRoute = ({ children }) => {
           return;
         }
 
-        await authService.verifyToken();
+        const userData = authService.getCurrentUser();
+        setUser(userData);
         setIsAuthenticated(true);
       } catch (error) {
         setIsAuthenticated(false);
@@ -93,7 +93,7 @@ const PublicRoute = ({ children }) => {
     );
   }
 
-  return isAuthenticated ? <Navigate to="/dashboard" replace /> : children;
+  return isAuthenticated ? <Navigate to={`/${user.role}`} replace /> : children;
 };
 
 function App() {
@@ -104,8 +104,8 @@ function App() {
     const initializeApp = async () => {
       try {
         if (authService.isAuthenticated()) {
-          const response = await authService.verifyToken();
-          setUser(response.user);
+          const userData = authService.getCurrentUser();
+          setUser(userData);
         }
       } catch (error) {
         console.error('App initialization failed:', error);
@@ -120,6 +120,7 @@ function App() {
 
   const handleLogin = (userData) => {
     setUser(userData);
+    // The redirect will happen automatically through the routing
   };
 
   const handleLogout = async () => {
@@ -129,6 +130,7 @@ function App() {
       console.error('Logout error:', error);
     } finally {
       setUser(null);
+      window.location.href = '/login';
     }
   };
 
@@ -145,7 +147,7 @@ function App() {
     <Router>
       <div className="App">
         <Routes>
-          {/* Public Routes */}
+          {/* Public Route - Show login page by default */}
           <Route 
             path="/login" 
             element={
@@ -155,7 +157,7 @@ function App() {
             } 
           />
 
-          {/* Protected Routes */}
+          {/* Protected Admin Route */}
           <Route 
             path="/admin/*" 
             element={
@@ -165,6 +167,7 @@ function App() {
             } 
           />
 
+          {/* Protected Faculty Route */}
           <Route 
             path="/faculty/*" 
             element={
@@ -174,6 +177,7 @@ function App() {
             } 
           />
 
+          {/* Protected Student Route */}
           <Route 
             path="/student/*" 
             element={
@@ -195,11 +199,11 @@ function App() {
             } 
           />
 
-          {/* Default Route */}
+          {/* Default Route - Redirect to login */}
           <Route 
             path="/" 
             element={
-              <Navigate to={user ? `/dashboard` : '/login'} replace />
+              <Navigate to="/login" replace />
             } 
           />
 

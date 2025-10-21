@@ -1,3 +1,4 @@
+// client/src/services/auth.js
 import api from './api';
 
 const API_ENDPOINTS = {
@@ -14,7 +15,7 @@ const STORAGE_KEYS = {
   USER: 'smart_attendance_user',
 };
 
-// Simplified auth service
+// Enhanced auth service
 export const login = async (credentials) => {
   try {
     console.log('🔐 Starting login process...');
@@ -179,6 +180,93 @@ export const getToken = () => {
   return localStorage.getItem(STORAGE_KEYS.TOKEN);
 };
 
+export const verifyToken = async () => {
+  try {
+    const token = getToken();
+    if (!token) {
+      return { success: false, message: 'No token found' };
+    }
+
+    const response = await api.get(API_ENDPOINTS.VERIFY);
+    return response.data;
+  } catch (error) {
+    console.error('Token verification failed:', error);
+    
+    // If token is invalid, clear auth data
+    if (error.response?.status === 401) {
+      clearAuth();
+    }
+    
+    return { 
+      success: false, 
+      message: error.response?.data?.message || 'Token verification failed' 
+    };
+  }
+};
+
+export const refreshToken = async () => {
+  try {
+    const refreshToken = localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
+    if (!refreshToken) {
+      throw new Error('No refresh token available');
+    }
+
+    const response = await api.post(API_ENDPOINTS.REFRESH_TOKEN, {
+      refreshToken
+    });
+
+    if (response.data.success) {
+      const { token, refreshToken: newRefreshToken } = response.data;
+      
+      localStorage.setItem(STORAGE_KEYS.TOKEN, token);
+      if (newRefreshToken) {
+        localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, newRefreshToken);
+      }
+      
+      api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+      
+      return response.data;
+    } else {
+      throw new Error(response.data.message || 'Token refresh failed');
+    }
+  } catch (error) {
+    console.error('Token refresh failed:', error);
+    
+    // If refresh fails, clear auth data
+    clearAuth();
+    
+    throw new Error(error.response?.data?.message || 'Token refresh failed');
+  }
+};
+
+// Token interceptor to handle automatic refresh
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const originalRequest = error.config;
+
+    // If error is 401 and we haven't tried to refresh yet
+    if (error.response?.status === 401 && !originalRequest._retry) {
+      originalRequest._retry = true;
+
+      try {
+        await refreshToken();
+        
+        // Retry the original request with new token
+        originalRequest.headers['Authorization'] = `Bearer ${getToken()}`;
+        return api(originalRequest);
+      } catch (refreshError) {
+        // If refresh fails, redirect to login
+        clearAuth();
+        window.location.href = '/login';
+        return Promise.reject(refreshError);
+      }
+    }
+
+    return Promise.reject(error);
+  }
+);
+
 // Initialize auth header if token exists
 const token = getToken();
 if (token) {
@@ -193,6 +281,8 @@ const authService = {
   isAuthenticated,
   getCurrentUser,
   getToken,
+  verifyToken,
+  refreshToken,
 };
 
 export default authService;

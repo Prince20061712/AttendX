@@ -1,28 +1,34 @@
-.App {
-  text-align: center;
-}
-
+/* client/src/App.css */
 .app-loading {
   display: flex;
   flex-direction: column;
-  align-items: center;
   justify-content: center;
-  min-height: 100vh;
+  align-items: center;
+  height: 100vh;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: white;
 }
 
+.app-loading p {
+  margin-top: 20px;
+  font-size: 18px;
+}
+
 .not-found {
-  padding: 50px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
   text-align: center;
 }
 
-.not-found button {
-  margin-top: 20px;
-  padding: 10px 20px;
-  background-color: #667eea;
-  color: white;
-  border: none;
-  border-radius: 5px;
-  cursor: pointer;
+.not-found h2 {
+  color: #dc3545;
+  margin-bottom: 10px;
+}
+
+.not-found p {
+  color: #6c757d;
+  margin-bottom: 20px;
 }
