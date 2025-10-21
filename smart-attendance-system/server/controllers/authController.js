@@ -477,20 +477,31 @@ const login = async (req, res) => {
       }
 
       console.log('🔑 Password comparison initiated:', {
-        inputPassword: password,
+        inputPassword: password ? '***' : 'undefined',
         inputLength: password?.length,
         storedHashLength: user.password?.length,
         isBcrypt: user.password?.startsWith('$2')
       });
 
       try {
-        // FIXED: Use the User model's comparePassword method which handles the bcrypt comparison
-        // and also updates failed attempts and login stats
+        // FIXED: Ensure password is a string and not empty
+        if (!password || typeof password !== 'string' || password.trim().length === 0) {
+          console.log('❌ Invalid password provided for comparison');
+          securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
+          
+          return res.status(401).json({
+            success: false,
+            message: 'Invalid email, password, or role'
+          });
+        }
+
+        // FIXED: Use the User model's comparePassword method
         isAuthenticated = await user.comparePassword(password);
 
-        console.log('🔑 Password comparison result:', {
+        console.log('🔑 Password authentication result:', {
           success: isAuthenticated,
-          email: user.email
+          email: user.email,
+          method: 'user.comparePassword'
         });
 
         if (!isAuthenticated) {

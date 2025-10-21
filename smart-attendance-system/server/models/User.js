@@ -325,29 +325,47 @@ userSchema.pre('validate', function(next) {
   next();
 });
 
-// ===== ENHANCED INSTANCE METHODS =====
+// ===== FIXED PASSWORD COMPARISON METHOD =====
 userSchema.methods.comparePassword = async function(candidatePassword) {
   if (!this.password) {
     console.log('❌ No password set for user:', this.email);
     return false;
   }
   
+  // FIXED: Check if candidatePassword is provided and is a string
+  if (!candidatePassword || typeof candidatePassword !== 'string') {
+    console.log('❌ Invalid candidate password:', {
+      email: this.email,
+      candidateType: typeof candidatePassword,
+      candidateLength: candidatePassword?.length
+    });
+    return false;
+  }
+  
   try {
-    // FIXED: Use bcrypt.compare directly with the raw candidate password
-    // No trimming needed as bcrypt handles the exact comparison
+    console.log('🔑 Starting password comparison for:', this.email);
+    console.log('📝 Password details:', {
+      candidateLength: candidatePassword.length,
+      storedHashLength: this.password.length,
+      isBcryptHash: this.password.startsWith('$2')
+    });
+    
+    // FIXED: Use bcrypt.compare with the exact candidate password (no trimming)
     const isMatch = await bcrypt.compare(candidatePassword, this.password);
     
-    console.log('🔑 comparePassword method result:', {
+    console.log('✅ Password comparison result:', {
       email: this.email,
       isMatch: isMatch,
       candidateLength: candidatePassword.length,
       storedHashLength: this.password.length
     });
     
+    // Update login statistics
     if (!isMatch) {
       this.failedLoginAttempts += 1;
       if (this.failedLoginAttempts >= 5) {
         this.accountLockedUntil = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+        console.log(`🔒 Account locked for ${this.email} due to too many failed attempts`);
       }
       console.log(`❌ Password mismatch for ${this.email}. Failed attempts: ${this.failedLoginAttempts}`);
     } else {
