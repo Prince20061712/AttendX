@@ -11,29 +11,45 @@ import StudentPage from './pages/StudentPage';
 import authService from './services/auth';
 import { LoadingSpinner } from './components/common/LoadingSpinner';
 
-// Route protection component
+// Enhanced Route protection component
 const ProtectedRoute = ({ children, requiredRole }) => {
   const [authChecked, setAuthChecked] = useState(false);
   const [isAuthorized, setIsAuthorized] = useState(false);
+  const [user, setUser] = useState(null);
 
   useEffect(() => {
     const checkAuth = async () => {
       try {
+        console.log('🛡️ Checking authentication for route:', requiredRole);
+        
         if (!authService.isAuthenticated()) {
+          console.log('❌ No authentication token found');
           setIsAuthorized(false);
           setAuthChecked(true);
           return;
         }
 
-        const user = authService.getCurrentUser();
+        const userData = authService.getCurrentUser();
+        console.log('👤 Current user:', userData);
         
-        if (requiredRole && user.role !== requiredRole) {
+        if (!userData) {
+          console.log('❌ No user data found');
+          setIsAuthorized(false);
+          setAuthChecked(true);
+          return;
+        }
+
+        setUser(userData);
+
+        if (requiredRole && userData.role !== requiredRole) {
+          console.log(`❌ Role mismatch. Required: ${requiredRole}, User: ${userData.role}`);
           setIsAuthorized(false);
         } else {
+          console.log('✅ Authorization successful');
           setIsAuthorized(true);
         }
       } catch (error) {
-        console.error('Auth check failed:', error);
+        console.error('🔐 Auth check failed:', error);
         authService.clearAuth();
         setIsAuthorized(false);
       } finally {
@@ -53,10 +69,15 @@ const ProtectedRoute = ({ children, requiredRole }) => {
     );
   }
 
-  return isAuthorized ? children : <Navigate to="/login" replace />;
+  if (!isAuthorized) {
+    console.log('🚫 Redirecting to login from ProtectedRoute');
+    return <Navigate to="/login" replace />;
+  }
+
+  return React.cloneElement(children, { user });
 };
 
-// Public route component (redirect to dashboard if already logged in)
+// Enhanced Public route component
 const PublicRoute = ({ children }) => {
   const [authChecked, setAuthChecked] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -65,16 +86,26 @@ const PublicRoute = ({ children }) => {
   useEffect(() => {
     const checkAuth = async () => {
       try {
+        console.log('🔍 Checking if user is already authenticated...');
+        
         if (!authService.isAuthenticated()) {
+          console.log('✅ No existing authentication');
           setIsAuthenticated(false);
           setAuthChecked(true);
           return;
         }
 
         const userData = authService.getCurrentUser();
-        setUser(userData);
-        setIsAuthenticated(true);
+        console.log('👤 Found authenticated user:', userData);
+        
+        if (userData) {
+          setUser(userData);
+          setIsAuthenticated(true);
+        } else {
+          setIsAuthenticated(false);
+        }
       } catch (error) {
+        console.error('❌ Public route auth check failed:', error);
         setIsAuthenticated(false);
       } finally {
         setAuthChecked(true);
@@ -88,12 +119,17 @@ const PublicRoute = ({ children }) => {
     return (
       <div className="app-loading">
         <LoadingSpinner size="large" />
-        <p>Checking authentication...</p>
+        <p>Checking session...</p>
       </div>
     );
   }
 
-  return isAuthenticated ? <Navigate to={`/${user.role}`} replace /> : children;
+  if (isAuthenticated && user) {
+    console.log(`🔄 Redirecting authenticated ${user.role} to dashboard`);
+    return <Navigate to={`/${user.role}/dashboard`} replace />;
+  }
+
+  return children;
 };
 
 function App() {
@@ -103,12 +139,17 @@ function App() {
   useEffect(() => {
     const initializeApp = async () => {
       try {
+        console.log('🚀 Initializing application...');
+        
         if (authService.isAuthenticated()) {
           const userData = authService.getCurrentUser();
+          console.log('👤 App initialized with user:', userData);
           setUser(userData);
+        } else {
+          console.log('👤 No user found on app initialization');
         }
       } catch (error) {
-        console.error('App initialization failed:', error);
+        console.error('❌ App initialization failed:', error);
         authService.clearAuth();
       } finally {
         setLoading(false);
@@ -119,15 +160,16 @@ function App() {
   }, []);
 
   const handleLogin = (userData) => {
+    console.log('✅ Login successful in App:', userData);
     setUser(userData);
-    // The redirect will happen automatically through the routing
   };
 
   const handleLogout = async () => {
     try {
+      console.log('👋 Logging out...');
       await authService.logout();
     } catch (error) {
-      console.error('Logout error:', error);
+      console.error('❌ Logout error:', error);
     } finally {
       setUser(null);
       window.location.href = '/login';
@@ -147,7 +189,7 @@ function App() {
     <Router>
       <div className="App">
         <Routes>
-          {/* Public Route - Show login page by default */}
+          {/* Public Route - Login Page */}
           <Route 
             path="/login" 
             element={
@@ -157,7 +199,7 @@ function App() {
             } 
           />
 
-          {/* Protected Admin Route */}
+          {/* Protected Admin Routes */}
           <Route 
             path="/admin/*" 
             element={
@@ -167,7 +209,7 @@ function App() {
             } 
           />
 
-          {/* Protected Faculty Route */}
+          {/* Protected Faculty Routes */}
           <Route 
             path="/faculty/*" 
             element={
@@ -177,7 +219,7 @@ function App() {
             } 
           />
 
-          {/* Protected Student Route */}
+          {/* Protected Student Routes */}
           <Route 
             path="/student/*" 
             element={
@@ -187,34 +229,62 @@ function App() {
             } 
           />
 
-          {/* Dashboard redirect based on role */}
+          {/* Quick Access Routes */}
           <Route 
             path="/dashboard" 
             element={
               user ? (
-                <Navigate to={`/${user.role}`} replace />
+                <Navigate to={`/${user.role}/dashboard`} replace />
               ) : (
                 <Navigate to="/login" replace />
               )
             } 
           />
 
-          {/* Default Route - Redirect to login */}
+          {/* Role-based quick redirects */}
+          <Route 
+            path="/admin" 
+            element={<Navigate to="/admin/dashboard" replace />} 
+          />
+          <Route 
+            path="/faculty" 
+            element={<Navigate to="/faculty/dashboard" replace />} 
+          />
+          <Route 
+            path="/student" 
+            element={<Navigate to="/student/dashboard" replace />} 
+          />
+
+          {/* Default Route */}
           <Route 
             path="/" 
-            element={
-              <Navigate to="/login" replace />
-            } 
+            element={<Navigate to="/login" replace />} 
           />
 
           {/* 404 Page */}
           <Route 
             path="*" 
             element={
-              <div className="not-found">
+              <div className="not-found" style={{ 
+                padding: '50px', 
+                textAlign: 'center',
+                fontFamily: 'Arial, sans-serif'
+              }}>
                 <h2>404 - Page Not Found</h2>
                 <p>The page you're looking for doesn't exist.</p>
-                <Navigate to="/" replace />
+                <button 
+                  onClick={() => window.location.href = '/'}
+                  style={{
+                    padding: '10px 20px',
+                    backgroundColor: '#1976d2',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '5px',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Go to Login
+                </button>
               </div>
             } 
           />

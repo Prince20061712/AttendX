@@ -107,23 +107,58 @@ export const adminService = {
     }
   },
 
+  // ✅ FIXED: Properly defined addUser method
   async addUser(userData) {
     try {
-      const response = await api.post('/api/admin/users', userData);
+      console.log('📝 Adding user with data:', userData);
+      
+      // Format the data based on role
+      const formattedData = {
+        name: userData.name,
+        email: userData.email,
+        role: userData.role,
+        password: userData.password || 'defaultPassword123', // Provide a default password
+        department: userData.department || userData.branch
+      };
+
+      // Add role-specific fields
+      if (userData.role === 'student') {
+        formattedData.studentId = userData.studentId;
+        formattedData.year = userData.year;
+      } else if (userData.role === 'faculty') {
+        formattedData.facultyId = userData.facultyId || `FAC${Date.now()}`;
+      }
+
+      const response = await api.post('/api/admin/users', formattedData);
+      console.log('✅ User added successfully:', response.data);
       return response.data;
     } catch (error) {
-      console.error('Failed to add user:', error);
-      throw new Error(error.response?.data?.message || 'Failed to add user');
+      console.error('❌ Failed to add user:', error);
+      throw error;
     }
   },
 
-  async addBulkUsers(usersData) {
+  // ✅ FIXED: Properly defined addBulkUsers method
+  async addBulkUsers(bulkData) {
     try {
-      const response = await api.post('/api/admin/users/bulk', usersData);
+      console.log('📝 Adding bulk users:', bulkData);
+      
+      const formattedData = bulkData.users.map(user => ({
+        email: user.email,
+        role: user.role,
+        name: user.email.split('@')[0], // Generate name from email
+        password: 'defaultPassword123',
+        department: user.department || 'Computer Science' // Use provided department or default
+      }));
+
+      const response = await api.post('/api/admin/users/bulk', {
+        users: formattedData,
+        role: bulkData.role
+      });
       return response.data;
     } catch (error) {
       console.error('Failed to add bulk users:', error);
-      throw new Error(error.response?.data?.message || 'Failed to add bulk users');
+      throw error;
     }
   },
 
@@ -171,6 +206,49 @@ export const adminService = {
     } catch (error) {
       console.error('Failed to fetch dashboard stats:', error);
       return mockDashboardData;
+    }
+  },
+
+  // Additional user management methods
+  async updateUser(userId, userData) {
+    try {
+      const response = await api.put(`/api/admin/users/${userId}`, userData);
+      return response.data;
+    } catch (error) {
+      console.error('Failed to update user:', error);
+      throw new Error(error.response?.data?.message || 'Failed to update user');
+    }
+  },
+
+  async deleteUser(userId) {
+    try {
+      const response = await api.delete(`/api/admin/users/${userId}`);
+      return response.data;
+    } catch (error) {
+      console.error('Failed to delete user:', error);
+      throw new Error(error.response?.data?.message || 'Failed to delete user');
+    }
+  },
+
+  // System settings
+  async updateSettings(settingsData) {
+    try {
+      const response = await api.put('/api/admin/settings', settingsData);
+      return response.data;
+    } catch (error) {
+      console.error('Failed to update settings:', error);
+      throw new Error(error.response?.data?.message || 'Failed to update settings');
+    }
+  },
+
+  // Get system settings
+  async getSettings() {
+    try {
+      const response = await api.get('/api/admin/settings');
+      return response.data;
+    } catch (error) {
+      console.error('Failed to fetch settings:', error);
+      throw new Error(error.response?.data?.message || 'Failed to fetch settings');
     }
   }
 };

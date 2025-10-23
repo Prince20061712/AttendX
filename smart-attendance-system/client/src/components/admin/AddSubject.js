@@ -1,6 +1,20 @@
+// client/src/components/admin/AddSubject.js
 import React, { useState } from 'react';
-import { Paper, TextField, Button, Box, Typography, FormControl, InputLabel, Select, MenuItem } from '@mui/material';
-import { addSubject } from '../../services/api';
+import {
+  Box,
+  Card,
+  CardContent,
+  TextField,
+  Button,
+  Typography,
+  MenuItem,
+  Alert,
+  Grid,
+  FormControl,
+  InputLabel,
+  Select
+} from '@mui/material';
+import { adminService } from '../../services/adminService'; // ✅ Correct import
 
 const AddSubject = () => {
   const [formData, setFormData] = useState({
@@ -8,88 +22,170 @@ const AddSubject = () => {
     code: '',
     year: '',
     semester: '',
-    branch: ''
+    branch: '',
+    description: ''
   });
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+
+  const handleChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value,
+    });
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setLoading(true);
+    setError('');
+    setMessage('');
+
     try {
-      await addSubject(formData);
-      alert('Subject added successfully!');
-      setFormData({ name: '', code: '', year: '', semester: '', branch: '' });
+      // ✅ Use adminService instead of direct API import
+      await adminService.addSubject(formData);
+      setMessage('Subject created successfully!');
+      setFormData({
+        name: '',
+        code: '',
+        year: '',
+        semester: '',
+        branch: '',
+        description: ''
+      });
     } catch (error) {
-      console.error('Failed to add subject:', error);
-      alert('Failed to add subject');
+      setError(error.response?.data?.message || 'Failed to create subject');
+    } finally {
+      setLoading(false);
     }
   };
 
+  const years = [1, 2, 3, 4];
+  const semesters = [1, 2, 3, 4, 5, 6, 7, 8];
+  const branches = [
+    'Computer Science',
+    'Information Technology', 
+    'Artificial Intelligence',
+    'Data Science',
+    'Electronics',
+    'Mechanical'
+  ];
+
   return (
-    <Paper sx={{ p: 3 }}>
-      <Typography variant="h5" gutterBottom>
-        Add New Subject
+    <Box>
+      <Typography variant="h4" gutterBottom>
+        Add Subject
       </Typography>
-      <form onSubmit={handleSubmit}>
-        <TextField
-          fullWidth
-          margin="normal"
-          label="Subject Name"
-          value={formData.name}
-          onChange={(e) => setFormData({...formData, name: e.target.value})}
-          required
-        />
-        <TextField
-          fullWidth
-          margin="normal"
-          label="Subject Code"
-          value={formData.code}
-          onChange={(e) => setFormData({...formData, code: e.target.value})}
-          required
-        />
-        <FormControl fullWidth margin="normal">
-          <InputLabel>Year</InputLabel>
-          <Select
-            value={formData.year}
-            label="Year"
-            onChange={(e) => setFormData({...formData, year: e.target.value})}
-            required
-          >
-            <MenuItem value="1">First Year</MenuItem>
-            <MenuItem value="2">Second Year</MenuItem>
-            <MenuItem value="3">Third Year</MenuItem>
-            <MenuItem value="4">Fourth Year</MenuItem>
-          </Select>
-        </FormControl>
-        <FormControl fullWidth margin="normal">
-          <InputLabel>Semester</InputLabel>
-          <Select
-            value={formData.semester}
-            label="Semester"
-            onChange={(e) => setFormData({...formData, semester: e.target.value})}
-            required
-          >
-            <MenuItem value="1">Semester 1</MenuItem>
-            <MenuItem value="2">Semester 2</MenuItem>
-            <MenuItem value="3">Semester 3</MenuItem>
-            <MenuItem value="4">Semester 4</MenuItem>
-            <MenuItem value="5">Semester 5</MenuItem>
-            <MenuItem value="6">Semester 6</MenuItem>
-            <MenuItem value="7">Semester 7</MenuItem>
-            <MenuItem value="8">Semester 8</MenuItem>
-          </Select>
-        </FormControl>
-        <TextField
-          fullWidth
-          margin="normal"
-          label="Branch"
-          value={formData.branch}
-          onChange={(e) => setFormData({...formData, branch: e.target.value})}
-          required
-        />
-        <Button type="submit" variant="contained" sx={{ mt: 2 }}>
-          Add Subject
-        </Button>
-      </form>
-    </Paper>
+      <Card>
+        <CardContent>
+          {message && (
+            <Alert severity="success" sx={{ mb: 2 }}>
+              {message}
+            </Alert>
+          )}
+          {error && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {error}
+            </Alert>
+          )}
+          <form onSubmit={handleSubmit}>
+            <Grid container spacing={2}>
+              <Grid item xs={12} sm={6}>
+                <TextField
+                  fullWidth
+                  label="Subject Name"
+                  name="name"
+                  value={formData.name}
+                  onChange={handleChange}
+                  required
+                />
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <TextField
+                  fullWidth
+                  label="Subject Code"
+                  name="code"
+                  value={formData.code}
+                  onChange={handleChange}
+                  required
+                />
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <TextField
+                  fullWidth
+                  select
+                  label="Year"
+                  name="year"
+                  value={formData.year}
+                  onChange={handleChange}
+                  required
+                >
+                  {years.map((year) => (
+                    <MenuItem key={year} value={year}>
+                      Year {year}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <TextField
+                  fullWidth
+                  select
+                  label="Semester"
+                  name="semester"
+                  value={formData.semester}
+                  onChange={handleChange}
+                  required
+                >
+                  {semesters.map((semester) => (
+                    <MenuItem key={semester} value={semester}>
+                      Semester {semester}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <TextField
+                  fullWidth
+                  select
+                  label="Branch"
+                  name="branch"
+                  value={formData.branch}
+                  onChange={handleChange}
+                  required
+                >
+                  {branches.map((branch) => (
+                    <MenuItem key={branch} value={branch}>
+                      {branch}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+              <Grid item xs={12}>
+                <TextField
+                  fullWidth
+                  label="Description"
+                  name="description"
+                  value={formData.description}
+                  onChange={handleChange}
+                  multiline
+                  rows={3}
+                />
+              </Grid>
+            </Grid>
+            <Button
+              type="submit"
+              variant="contained"
+              disabled={loading}
+              sx={{ mt: 2 }}
+            >
+              {loading ? 'Creating...' : 'Create Subject'}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+    </Box>
   );
 };
 
