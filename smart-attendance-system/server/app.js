@@ -1,3 +1,4 @@
+// server/app.js
 require('dotenv').config();
 
 const express = require('express');
@@ -16,12 +17,18 @@ app.use(mongoSanitize());
 app.use(hpp());
 
 // ==================== CORS CONFIGURATION ====================
-app.use(cors({
+// ✅ FIXED: Proper CORS configuration
+const corsOptions = {
   origin: ['http://localhost:3000', 'http://127.0.0.1:3000'],
-  credentials: true,
+  credentials: false, // ✅ FIXED: Set to false to avoid wildcard issue
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
-}));
+};
+
+app.use(cors(corsOptions));
+
+// Handle preflight requests
+app.options('*', cors(corsOptions));
 
 // ==================== BODY PARSING MIDDLEWARE ====================
 app.use(express.json({ limit: '10mb' }));
@@ -49,7 +56,7 @@ const compression = require('compression');
 app.use(compression());
 
 // ==================== ROUTES CONFIGURATION ====================
-// Authentication routes - FIXED PATH: now matches /api/auth
+// Authentication routes
 app.use('/api/auth', require('./routes/auth'));
 
 // Admin routes
