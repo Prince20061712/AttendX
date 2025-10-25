@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Grid, Paper, Typography, Box } from '@mui/material';
-import { getFacultyDashboard } from '../../services/api';
+import facultyService from '../../services/facultyService';
 
 const FacultyDashboard = () => {
   const [stats, setStats] = useState({
@@ -12,8 +12,8 @@ const FacultyDashboard = () => {
   useEffect(() => {
     const fetchStats = async () => {
       try {
-        const data = await getFacultyDashboard();
-        setStats(data);
+  const data = await facultyService.getDashboardStats();
+  setStats(data);
       } catch (error) {
         console.error('Failed to fetch faculty dashboard:', error);
       }

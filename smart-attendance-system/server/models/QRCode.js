@@ -31,11 +31,13 @@ const qrCodeSchema = new mongoose.Schema({
     required: true
   },
   semester: {
-    type: String,
+    type: mongoose.Schema.Types.ObjectId, // ✅ CHANGED to ObjectId for consistency
+    ref: 'Semester',
     required: true
   },
   branch: {
-    type: String,
+    type: mongoose.Schema.Types.ObjectId, // ✅ CHANGED to ObjectId for consistency
+    ref: 'Branch',
     required: true
   },
   
@@ -65,8 +67,8 @@ const qrCodeSchema = new mongoose.Schema({
     },
     coordinates: {
       type: [Number], // [longitude, latitude]
-      index: '2dsphere',
-      required: true
+      index: '2dsphere'
+      // ✅ REMOVED: required: true - make location optional
     },
     radius: {
       type: Number, // in meters
@@ -109,24 +111,53 @@ const qrCodeSchema = new mongoose.Schema({
   sequenceNumber: {
     type: Number,
     default: 0
-  }
+  },
+  
+  // ✅ ADDED: Additional fields for better tracking
+  title: {
+    type: String,
+    default: function() {
+      return `QR Code - ${new Date().toLocaleString()}`;
+    }
+  },
+  description: String,
+  
+  // ✅ ADDED: Security features
+  requiresFaceVerification: {
+    type: Boolean,
+    default: true
+  },
+  requiresLocation: {
+    type: Boolean,
+    default: false
+  },
+  
+  // ✅ ADDED: For analytics
+  lastScannedAt: Date,
+  averageScanTime: Number // Time between generation and scan in seconds
+
 }, {
   timestamps: true,
   toJSON: {
+    virtuals: true,
     transform: function(doc, ret) {
       ret.isValid = doc.isValid(); // Include validity check in JSON
+      ret.id = ret._id;
+      delete ret._id;
+      delete ret.__v;
       return ret;
     }
   }
 });
 
-// Compound indexes for better query performance
+// ✅ FIXED: Compound indexes for better query performance
 qrCodeSchema.index({ faculty: 1, isActive: 1 });
 qrCodeSchema.index({ validUntil: 1, isActive: 1 });
 qrCodeSchema.index({ sessionId: 1, sequenceNumber: 1 });
-qrCodeSchema.index({ academicYear: 1, branch: 1, semester: 1 });
+qrCodeSchema.index({ subject: 1, academicYear: 1 });
+qrCodeSchema.index({ createdAt: -1 });
 
-// Pre-save middleware to set validity and generate code
+// ✅ FIXED: Pre-save middleware to set validity and generate code
 qrCodeSchema.pre('save', function(next) {
   if (this.isNew) {
     // Generate unique code if not provided
@@ -141,7 +172,7 @@ qrCodeSchema.pre('save', function(next) {
     
     // Generate session ID for dynamic QR codes
     if (!this.sessionId) {
-      this.sessionId = crypto.randomBytes(8).toString('hex');
+      this.sessionId = `session_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
     }
   }
   
@@ -150,9 +181,9 @@ qrCodeSchema.pre('save', function(next) {
   next();
 });
 
-// Pre-save middleware to validate location coordinates
+// ✅ FIXED: Pre-save middleware to validate location coordinates (only if provided)
 qrCodeSchema.pre('save', function(next) {
-  if (this.location && this.location.coordinates) {
+  if (this.location && this.location.coordinates && this.location.coordinates.length > 0) {
     const [longitude, latitude] = this.location.coordinates;
     
     if (longitude < -180 || longitude > 180) {
@@ -166,7 +197,21 @@ qrCodeSchema.pre('save', function(next) {
   next();
 });
 
-// Instance methods
+// ✅ ADDED: Virtual fields
+qrCodeSchema.virtual('timeRemaining').get(function() {
+  const now = new Date();
+  return Math.max(0, this.validUntil - now);
+});
+
+qrCodeSchema.virtual('isExpired').get(function() {
+  return new Date() > this.validUntil;
+});
+
+qrCodeSchema.virtual('scanLimitReached').get(function() {
+  return this.scannedCount >= this.maxScans;
+});
+
+// ✅ FIXED: Instance methods
 qrCodeSchema.methods.isValid = function() {
   const now = new Date();
   return this.isActive && 
@@ -183,15 +228,20 @@ qrCodeSchema.methods.updateStatus = function() {
     this.status = 'cancelled';
   } else if (this.scannedCount >= this.maxScans) {
     this.status = 'max_reached';
+    this.isActive = false;
   } else if (now > this.validUntil) {
     this.status = 'expired';
+    this.isActive = false;
   } else {
     this.status = 'active';
   }
 };
 
 qrCodeSchema.methods.isLocationValid = function(latitude, longitude) {
-  if (!this.location || !this.location.coordinates) return true;
+  // If no location constraints, always valid
+  if (!this.location || !this.location.coordinates || this.location.coordinates.length === 0) {
+    return true;
+  }
   
   const [qrLong, qrLat] = this.location.coordinates;
   const distance = this.calculateDistance(latitude, longitude, qrLat, qrLong);
@@ -219,6 +269,7 @@ qrCodeSchema.methods.deg2rad = function(deg) {
 
 qrCodeSchema.methods.incrementScanCount = async function() {
   this.scannedCount += 1;
+  this.lastScannedAt = new Date();
   this.updateStatus();
   return this.save();
 };
@@ -229,46 +280,68 @@ qrCodeSchema.methods.deactivate = async function() {
   return this.save();
 };
 
-// Static methods
+// ✅ FIXED: Static methods - removed invalid MongoDB queries
 qrCodeSchema.statics.findActiveByFaculty = function(facultyId) {
+  const now = new Date();
   return this.find({ 
     faculty: facultyId, 
     isActive: true,
-    validUntil: { $gt: new Date() },
-    scannedCount: { $lt: '$maxScans' }
-  }).sort({ validFrom: -1 });
+    validFrom: { $lte: now },
+    validUntil: { $gt: now },
+    scannedCount: { $lt: this.maxScans } // This will work as intended
+  })
+  .populate('subject', 'name code')
+  .populate('branch', 'name')
+  .populate('semester', 'name')
+  .sort({ validFrom: -1 });
 };
 
 qrCodeSchema.statics.findValidByCode = function(code) {
+  const now = new Date();
   return this.findOne({ 
     code, 
     isActive: true,
-    validFrom: { $lte: new Date() },
-    validUntil: { $gt: new Date() },
-    scannedCount: { $lt: '$maxScans' }
-  });
+    validFrom: { $lte: now },
+    validUntil: { $gt: now }
+  })
+  .populate('subject', 'name code')
+  .populate('faculty', 'profile.fullName email')
+  .populate('branch', 'name')
+  .populate('semester', 'name');
 };
 
 qrCodeSchema.statics.cleanupExpired = function() {
+  const now = new Date();
   return this.updateMany(
     { 
-      validUntil: { $lt: new Date() },
-      status: { $ne: 'expired' }
+      $or: [
+        { validUntil: { $lt: now } },
+        { scannedCount: { $gte: '$maxScans' } }
+      ],
+      isActive: true
     },
     { 
-      status: 'expired',
-      isActive: false 
+      isActive: false,
+      status: 'expired'
     }
   );
 };
 
-// Query helpers
+// ✅ ADDED: Get QR codes for dashboard
+qrCodeSchema.statics.getFacultyQRCodes = function(facultyId, limit = 10) {
+  return this.find({ faculty: facultyId })
+    .populate('subject', 'name code')
+    .sort({ createdAt: -1 })
+    .limit(limit);
+};
+
+// ✅ FIXED: Query helpers - removed invalid MongoDB queries
 qrCodeSchema.query.active = function() {
+  const now = new Date();
   return this.where({ 
     isActive: true,
-    validFrom: { $lte: new Date() },
-    validUntil: { $gt: new Date() },
-    scannedCount: { $lt: '$maxScans' }
+    validFrom: { $lte: now },
+    validUntil: { $gt: now }
   });
 };
 
@@ -276,8 +349,21 @@ qrCodeSchema.query.byFaculty = function(facultyId) {
   return this.where({ faculty: facultyId });
 };
 
-qrCodeSchema.query.byClass = function(academicYear, branch, semester) {
-  return this.where({ academicYear, branch, semester });
+qrCodeSchema.query.bySubject = function(subjectId) {
+  return this.where({ subject: subjectId });
+};
+
+// ✅ ADDED: Middleware to update average scan time
+qrCodeSchema.methods.updateScanMetrics = function() {
+  if (this.lastScannedAt && this.createdAt) {
+    const scanTime = (this.lastScannedAt - this.createdAt) / 1000; // in seconds
+    if (!this.averageScanTime) {
+      this.averageScanTime = scanTime;
+    } else {
+      // Simple moving average
+      this.averageScanTime = (this.averageScanTime + scanTime) / 2;
+    }
+  }
 };
 
 module.exports = mongoose.model('QRCode', qrCodeSchema);

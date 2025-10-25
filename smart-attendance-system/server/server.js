@@ -1,17 +1,9 @@
 require('dotenv').config();
-const express = require('express');
+
 const mongoose = require('mongoose');
-const cors = require('cors');
-const path = require('path');
 
-const app = express();
-
-// Middleware
-app.use(cors());
-app.use(express.json());
-
-// Serve static files from public directory
-app.use(express.static(path.join(__dirname, 'public')));
+// Import the app from app.js
+const app = require('./app');
 
 // ==================== DATABASE CONNECTION ====================
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/smart-attendance';
@@ -38,11 +30,13 @@ const connectDatabase = async () => {
 // ==================== ADMIN SEEDING ====================
 const seedAdmin = async () => {
   try {
+    // Try to import the seedAdmin function
     let seedAdminFunction;
     try {
       seedAdminFunction = require('./seedAdmin');
     } catch (importError) {
       console.log('⚠️  seedAdmin.js not found, using default admin credentials');
+      // Create a simple admin seeding function
       const User = require('./models/User');
       const bcrypt = require('bcryptjs');
       
@@ -82,52 +76,10 @@ const seedAdmin = async () => {
     
   } catch (error) {
     console.error('❌ Error during admin seeding:', error);
+    // Don't exit the process - continue with server startup
     console.log('⚠️  Continuing server startup without admin seeding...');
   }
 };
-
-// ==================== ROUTES ====================
-// Import route modules
-const authRoutes = require('./routes/auth');
-const adminRoutes = require('./routes/admin');
-const facultyRoutes = require('./routes/faculty');
-const studentRoutes = require('./routes/student');
-
-// Main routes
-app.use('/api/auth', authRoutes);
-app.use('/api/admin', adminRoutes);
-app.use('/api/faculty', facultyRoutes);
-app.use('/api/student', studentRoutes);
-
-// DEVELOPMENT BYPASS ROUTES - REMOVE IN PRODUCTION
-const bypassRoutes = require('./routes/bypass');
-app.use('/api/auth', bypassRoutes);
-console.log('✅ Bypass routes loaded (DEVELOPMENT ONLY)');
-
-// Bypass page route
-app.get('/bypass', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'bypass.html'));
-});
-
-// Health check route
-app.get('/api/health', (req, res) => {
-  res.json({
-    success: true,
-    message: 'Server is healthy',
-    timestamp: new Date().toISOString(),
-    uptime: process.uptime()
-  });
-});
-
-// Root route
-app.get('/', (req, res) => {
-  res.json({
-    success: true,
-    message: 'Smart Attendance System API',
-    version: '1.0.0',
-    timestamp: new Date().toISOString()
-  });
-});
 
 // ==================== SERVER STARTUP ====================
 const startServer = async () => {
@@ -135,7 +87,7 @@ const startServer = async () => {
     // Connect to database
     await connectDatabase();
     
-    // Seed admin user
+    // Seed admin user (with error handling)
     await seedAdmin();
     
     // Start server
@@ -147,16 +99,16 @@ const startServer = async () => {
       console.log(`✅ Server running on port: ${PORT}`);
       console.log(`🌐 Environment: ${process.env.NODE_ENV || 'development'}`);
       console.log(`📊 Database: ${mongoose.connection.name}`);
-      console.log(`🔗 Access URL: http://localhost:${PORT}`);
+      console.log(`🔗 Client URL: ${process.env.CLIENT_URL || 'http://localhost:3000'}`);
       console.log('='.repeat(50));
       
       // Display available routes
       console.log('\n📋 Available Routes:');
       console.log('   GET     /                 - API Information');
       console.log('   GET     /api/health       - Health Check');
+      console.log('   GET     /api/status       - API Status');
       console.log('   POST    /api/auth/login   - User Login');
       console.log('   POST    /api/auth/register - User Registration');
-      console.log('   [WEB]   /bypass           - Development Bypass Page');
       console.log('   [ADMIN] /api/admin/*      - Admin Endpoints');
       console.log('   [FACULTY] /api/faculty/*  - Faculty Endpoints');
       console.log('   [STUDENT] /api/student/*  - Student Endpoints');
@@ -193,6 +145,7 @@ const setupGracefulShutdown = (server) => {
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
 
+  // Handle uncaught exceptions
   process.on('uncaughtException', (error) => {
     console.error('🚨 Uncaught Exception:', error);
     process.exit(1);
@@ -210,6 +163,7 @@ const main = async () => {
     const server = await startServer();
     setupGracefulShutdown(server);
     
+    // Keep the server running
     console.log('\n🔄 Server is running. Press Ctrl+C to stop.');
     
   } catch (error) {
@@ -226,4 +180,5 @@ if (require.main === module) {
   });
 }
 
-module.exports = app;
+module.exports = { app, startServer };
+

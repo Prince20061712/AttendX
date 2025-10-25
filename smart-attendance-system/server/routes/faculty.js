@@ -1,3 +1,4 @@
+// routes/faculty.js
 const express = require('express');
 const router = express.Router();
 const facultyController = require('../controllers/facultyController');
@@ -13,10 +14,10 @@ router.get('/profile', facultyController.getProfile);
 router.put('/profile', facultyController.updateProfile);
 
 // Subjects
-router.get('/subjects', facultyController.getFacultySubjects);
+router.get('/subjects', facultyController.getSubjects);
 router.get('/subjects/available', facultyController.getAvailableSubjects);
 
-// Students (new endpoint to get students for faculty)
+// Students
 router.get('/students', facultyController.getStudents);
 
 // QR Codes
@@ -31,7 +32,7 @@ router.get('/attendance/history', facultyController.getAttendanceHistory);
 router.post('/mark-manual', facultyController.markManualAttendance);
 router.get('/attendance/class/:sessionId', facultyController.getClassAttendance);
 
-// Students management
+// Student Management
 router.post('/students/manual-attendance', facultyController.addStudentManualAttendance);
 
 module.exports = router;

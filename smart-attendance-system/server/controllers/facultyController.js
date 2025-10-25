@@ -1,1038 +1,322 @@
+// server/controllers/facultyController.js
 const QRCode = require('qrcode');
-const crypto = require('crypto');
+const Attendance = require('../models/Attendance');
 const User = require('../models/User');
 const Subject = require('../models/Subject');
-const Attendance = require('../models/Attendance');
-const QRCodeModel = require('../models/QRCode');
+const FacultySubject = require('../models/FacultySubject');
+const QRSession = require('../models/QRSession');
+const mongoose = require('mongoose');
 
-// Helper function for face verification (placeholder)
-const verifyFaceMatch = async (inputFace, storedFace) => {
+// ==================== DASHBOARD & PROFILE ====================
+
+exports.getDashboardData = async (req, res) => {
   try {
-    // TODO: Integrate with actual face recognition API
-    console.log('👤 Face verification called - integrate with face recognition service');
-    
-    if (!inputFace || !storedFace) {
-      return false;
-    }
-    
-    // Mock implementation - replace with actual face comparison logic
-    const similarityThreshold = 0.8;
-    const similarity = calculateFaceSimilarity(inputFace, storedFace);
-    
-    return similarity >= similarityThreshold;
-    
-  } catch (error) {
-    console.error('Face verification error:', error);
-    return false;
-  }
-};
-
-// Mock face similarity calculation
-const calculateFaceSimilarity = (face1, face2) => {
-  // This is a placeholder - implement actual face recognition logic
-  return Math.random() * 0.5 + 0.5; // Returns 0.5 to 1.0
-};
-
-// Generate QR code image
-const generateQRImage = async (data) => {
-  try {
-    return await QRCode.toDataURL(data);
-  } catch (error) {
-    console.error('QR image generation error:', error);
-    throw new Error('Failed to generate QR image');
-  }
-};
-
-const facultyController = {
-  // Get faculty dashboard data
-  getDashboardData: async (req, res) => {
-    try {
-      const facultyId = req.user.id;
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      
-      const tomorrow = new Date(today);
-      tomorrow.setDate(tomorrow.getDate() + 1);
-
-      console.log('📊 Fetching faculty dashboard for:', facultyId);
-
-      // Get faculty's assigned subjects with proper population
-      const facultySubjects = await Subject.find({ 
-        faculty: facultyId, 
-        isActive: true 
-      }).populate('branch semester');
-
-      // Get today's attendance count
-      const todayAttendance = await Attendance.countDocuments({
-        faculty: facultyId,
-        date: { 
-          $gte: today, 
-          $lt: tomorrow 
-        },
-        status: 'present'
-      });
-
-      // Get total students across assigned subjects
-      const branchIds = facultySubjects.map(subject => subject.branch?._id).filter(Boolean);
-      const semesterIds = facultySubjects.map(subject => subject.semester?._id).filter(Boolean);
-
-      const totalStudents = await User.countDocuments({
-        role: 'student',
-        isActive: true,
-        $or: [
-          { 'profile.branch': { $in: branchIds } },
-          { 'profile.semester': { $in: semesterIds } }
-        ]
-      });
-
-      // Get recent attendance activities
-      const recentActivities = await Attendance.find({
-        faculty: facultyId
-      })
-      .populate('student', 'profile.fullName email profile.rollNumber')
-      .populate('subject', 'name code')
-      .sort({ createdAt: -1 })
-      .limit(10)
-      .lean();
-
-      // Get active QR codes
-      const activeQRCodes = await QRCodeModel.countDocuments({
-        faculty: facultyId,
-        isActive: true,
-        validUntil: { $gt: new Date() }
-      });
-
-      // Calculate subject-wise statistics
-      const subjectStats = await Promise.all(
-        facultySubjects.map(async (subject) => {
-          const attendanceCount = await Attendance.countDocuments({
-            subject: subject._id,
-            faculty: facultyId
-          });
-          
-          const presentCount = await Attendance.countDocuments({
-            subject: subject._id,
-            faculty: facultyId,
-            status: 'present'
-          });
-
-          return {
-            id: subject._id,
-            name: subject.name,
-            code: subject.code,
-            branch: subject.branch?.name || 'N/A',
-            semester: subject.semester?.name || 'N/A',
-            totalLectures: attendanceCount,
-            presentCount: presentCount,
-            attendancePercentage: attendanceCount > 0 ? 
-              Math.round((presentCount / attendanceCount) * 100) : 0
-          };
-        })
-      );
-
-      res.json({
-        success: true,
-        data: {
-          overview: {
-            totalSubjects: facultySubjects.length,
-            todayAttendance,
-            totalStudents,
-            activeQRCodes,
-            upcomingClasses: 0 // Would need schedule integration
-          },
-          subjectStats,
-          recentActivities: recentActivities.map(activity => ({
-            id: activity._id,
-            studentName: activity.student?.profile?.fullName || 'Unknown Student',
-            subjectName: activity.subject?.name || 'Unknown Subject',
-            status: activity.status,
-            date: activity.date,
-            time: activity.createdAt.toLocaleTimeString(),
-            method: activity.method
-          }))
-        }
-      });
-
-    } catch (error) {
-      console.error('❌ Faculty dashboard error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Error fetching faculty dashboard data'
-      });
-    }
-  },
-
-  // Get faculty profile
-  getProfile: async (req, res) => {
-    try {
-      const faculty = await User.findById(req.user.id)
-        .select('-password -temporaryPassword -faceDescriptor')
-        .populate('assignedSubjects', 'name code year semester branch');
-
-      if (!faculty) {
-        return res.status(404).json({
-          success: false,
-          message: 'Faculty not found'
-        });
-      }
-
-      res.json({
-        success: true,
-        data: faculty
-      });
-
-    } catch (error) {
-      console.error('❌ Get faculty profile error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Error fetching faculty profile'
-      });
-    }
-  },
-
-  // Update faculty profile
-  updateProfile: async (req, res) => {
-    try {
-      const { fullName, phoneNumber, dateOfBirth, department, assignedSubjects } = req.body;
-
-      const updateData = {
-        'profile.fullName': fullName,
-        'profile.phoneNumber': phoneNumber,
-        'profile.dateOfBirth': dateOfBirth,
-        'profile.department': department
-      };
-
-      // Remove empty fields
-      Object.keys(updateData).forEach(key => {
-        if (updateData[key] === undefined || updateData[key] === null) {
-          delete updateData[key];
-        }
-      });
-
-      const faculty = await User.findByIdAndUpdate(
-        req.user.id,
-        { $set: updateData },
-        { new: true, runValidators: true }
-      ).select('-password -temporaryPassword -faceDescriptor');
-
-      // Update assigned subjects if provided
-      if (assignedSubjects && Array.isArray(assignedSubjects)) {
-        faculty.assignedSubjects = assignedSubjects;
-        await faculty.save();
-      }
-
-      res.json({
-        success: true,
-        message: 'Profile updated successfully',
-        data: faculty
-      });
-
-    } catch (error) {
-      console.error('❌ Update faculty profile error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Error updating faculty profile'
-      });
-    }
-  },
-
-  // Get faculty's assigned subjects
-  getFacultySubjects: async (req, res) => {
-    try {
-      const facultyId = req.user.id;
-
-      const subjects = await Subject.find({ 
-        faculty: facultyId,
-        isActive: true 
-      })
-      .populate('branch', 'name')
-      .populate('semester', 'name')
-      .sort({ year: 1, semester: 1, name: 1 });
-
-      res.json({
-        success: true,
-        data: subjects.map(subject => ({
-          id: subject._id,
-          name: subject.name,
-          code: subject.code,
-          branch: subject.branch?.name,
-          semester: subject.semester?.name,
-          year: subject.year,
-          credits: subject.credits
-        }))
-      });
-
-    } catch (error) {
-      console.error('❌ Faculty subjects error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Error fetching faculty subjects'
-      });
-    }
-  },
-
-  // Generate QR code for attendance
-  generateQRCode: async (req, res) => {
-    try {
-      const { subjectId, duration = 30, location } = req.body;
-      const facultyId = req.user.id;
-
-      console.log('🎫 Generating QR code for subject:', subjectId);
-
-      // Validate subject exists and faculty is assigned to it
-      const subject = await Subject.findOne({
-        _id: subjectId,
-        faculty: facultyId,
-        isActive: true
-      }).populate('branch semester');
-
-      if (!subject) {
-        return res.status(403).json({
-          success: false,
-          message: 'Subject not found or you are not assigned to this subject'
-        });
-      }
-
-      if (duration < 1 || duration > 240) {
-        return res.status(400).json({
-          success: false,
-          message: 'Duration must be between 1 and 240 minutes'
-        });
-      }
-
-      // Generate unique token and QR code
-      const token = crypto.randomBytes(20).toString('hex');
-      const validFrom = new Date();
-      const validUntil = new Date(validFrom.getTime() + duration * 60000);
-
-      // Create QR code record
-      const qrCode = new QRCodeModel({
-        faculty: facultyId,
-        subject: subjectId,
-        code: token,
-        duration: duration,
-        validFrom: validFrom,
-        validUntil: validUntil,
-        location: location ? {
-          type: 'Point',
-          coordinates: [location.longitude, location.latitude],
-          radius: location.radius || 25
-        } : null,
-        sessionId: `session_${Date.now()}`,
-        academicYear: subject.year,
-        branch: subject.branch?.name,
-        semester: subject.semester
-      });
-
-      await qrCode.save();
-
-      // Generate QR code data
-      const qrData = JSON.stringify({
-        code: token,
-        subjectId: subjectId,
-        facultyId: facultyId,
-        validUntil: validUntil.getTime(),
-        sessionId: qrCode.sessionId
-      });
-
-      const qrImage = await generateQRImage(qrData);
-
-      res.json({
-        success: true,
-        message: 'QR code generated successfully',
-        data: {
-          qrCode: token,
-          qrImage: qrImage,
-          subject: {
-            name: subject.name,
-            code: subject.code,
-            branch: subject.branch?.name,
-            semester: subject.semester?.name
-          },
-          validity: {
-            from: validFrom,
-            until: validUntil,
-            duration: duration
-          },
-          location: qrCode.location
-        }
-      });
-
-    } catch (error) {
-      console.error('❌ QR generation error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Error generating QR code'
-      });
-    }
-  },
-
-  // Get active QR codes
-  getActiveQRCodes: async (req, res) => {
-    try {
-      const facultyId = req.user.id;
-
-      const qrCodes = await QRCodeModel.find({
-        faculty: facultyId,
-        isActive: true,
-        validUntil: { $gt: new Date() }
-      })
-      .populate('subject', 'name code year semester branch')
-      .sort({ createdAt: -1 });
-
-      res.json({
-        success: true,
-        data: qrCodes.map(qr => ({
-          id: qr._id,
-          code: qr.code,
-          subject: qr.subject.name,
-          validFrom: qr.validFrom,
-          validUntil: qr.validUntil,
-          scannedCount: qr.scannedCount,
-          maxScans: qr.maxScans,
-          location: qr.location,
-          isActive: qr.isValid()
-        }))
-      });
-
-    } catch (error) {
-      console.error('❌ Get active QR codes error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Error fetching active QR codes'
-      });
-    }
-  },
-
-  // Stop/Deactivate QR code
-  stopQRCode: async (req, res) => {
-    try {
-      const { qrId } = req.params;
-      const facultyId = req.user.id;
-
-      const qrCode = await QRCodeModel.findOneAndUpdate(
-        { 
-          _id: qrId, 
-          faculty: facultyId,
-          isActive: true 
-        },
-        { 
-          isActive: false,
-          status: 'cancelled'
-        },
-        { new: true }
-      );
-
-      if (!qrCode) {
-        return res.status(404).json({
-          success: false,
-          message: 'QR code not found or already inactive'
-        });
-      }
-
-      res.json({
-        success: true,
-        message: 'QR code stopped successfully',
-        data: {
-          id: qrCode._id,
-          code: qrCode.code,
-          stoppedAt: new Date()
-        }
-      });
-
-    } catch (error) {
-      console.error('❌ Stop QR code error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Error stopping QR code'
-      });
-    }
-  },
-
-  // Process QR code scan from student
-  processQRScan: async (req, res) => {
-    try {
-      const { code, faceData, location } = req.body;
-      const studentId = req.user.id;
-
-      console.log('📱 Processing QR scan for student:', studentId);
-
-      // Find active QR code
-      const qrCode = await QRCodeModel.findOne({
-        code: code,
-        isActive: true,
-        validUntil: { $gt: new Date() },
-        scannedCount: { $lt: '$maxScans' }
-      }).populate('subject faculty');
-
-      if (!qrCode) {
-        return res.status(400).json({
-          success: false,
-          message: 'Invalid or expired QR code'
-        });
-      }
-
-      // Verify QR code is still valid
-      if (!qrCode.isValid()) {
-        return res.status(400).json({
-          success: false,
-          message: 'QR code is no longer valid'
-        });
-      }
-
-      // Get student details
-      const student = await User.findById(studentId);
-      if (!student || student.role !== 'student') {
-        return res.status(403).json({
-          success: false,
-          message: 'Invalid student account'
-        });
-      }
-
-      // Verify face data if student has registered face
-      if (student.faceRegistered && faceData) {
-        const faceMatch = await verifyFaceMatch(faceData, student.faceDescriptor);
-        if (!faceMatch) {
-          return res.status(401).json({
-            success: false,
-            message: 'Face verification failed'
-          });
-        }
-      } else if (student.faceRegistered && !faceData) {
-        return res.status(400).json({
-          success: false,
-          message: 'Face verification required for this student'
-        });
-      }
-
-      // Check location validity if QR code has location constraints
-      if (qrCode.location && location) {
-        const isLocationValid = qrCode.isLocationValid(
-          location.latitude, 
-          location.longitude
-        );
-        
-        if (!isLocationValid) {
-          return res.status(400).json({
-            success: false,
-            message: 'You are not in the valid location range for this QR code'
-          });
-        }
-      }
-
-      // Check if attendance already marked for today
-      const todayStart = new Date();
-      todayStart.setHours(0, 0, 0, 0);
-      
-      const todayEnd = new Date();
-      todayEnd.setHours(23, 59, 59, 999);
-
-      const existingAttendance = await Attendance.findOne({
-        student: studentId,
-        subject: qrCode.subject._id,
-        date: {
-          $gte: todayStart,
-          $lte: todayEnd
-        }
-      });
-
-      if (existingAttendance) {
-        return res.status(400).json({
-          success: false,
-          message: 'Attendance already marked for today'
-        });
-      }
-
-      // Create attendance record
-      const attendance = new Attendance({
-        student: studentId,
-        faculty: qrCode.faculty._id,
-        subject: qrCode.subject._id,
-        qrCode: qrCode._id,
-        date: new Date(),
-        status: 'present',
-        method: 'qr_scan',
-        location: location || null,
-        sessionId: qrCode.sessionId
-      });
-
-      await attendance.save();
-
-      // Increment scan count
-      qrCode.scannedCount += 1;
-      qrCode.updateStatus();
-      await qrCode.save();
-
-      res.json({
-        success: true,
-        message: 'Attendance marked successfully',
-        data: {
-          subject: qrCode.subject.name,
-          faculty: qrCode.faculty.profile?.fullName,
-          timestamp: attendance.createdAt,
-          method: 'QR Scan'
-        }
-      });
-
-    } catch (error) {
-      console.error('❌ QR scan processing error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Error processing QR scan'
-      });
-    }
-  },
-
-  // Manual attendance marking by faculty
-  markManualAttendance: async (req, res) => {
-    try {
-      const { studentEmail, subjectId, date = new Date(), notes } = req.body;
-      const facultyId = req.user.id;
-
-      console.log('✍️ Manual attendance marking for:', studentEmail);
-
-      // Verify faculty is assigned to the subject
-      const subject = await Subject.findOne({
-        _id: subjectId,
-        faculty: facultyId,
-        isActive: true
-      });
-
-      if (!subject) {
-        return res.status(403).json({
-          success: false,
-          message: 'You are not assigned to this subject'
-        });
-      }
-
-      // Find student by email
-      const student = await User.findOne({
-        email: studentEmail.toLowerCase(),
-        role: 'student',
-        isActive: true
-      });
-
-      if (!student) {
-        return res.status(404).json({
-          success: false,
-          message: 'Student not found or account is inactive'
-        });
-      }
-
-      // Check if attendance already exists for the date
-      const attendanceDate = new Date(date);
-      attendanceDate.setHours(0, 0, 0, 0);
-      
-      const attendanceEnd = new Date(attendanceDate);
-      attendanceEnd.setHours(23, 59, 59, 999);
-
-      const existingAttendance = await Attendance.findOne({
-        student: student._id,
-        subject: subjectId,
-        date: {
-          $gte: attendanceDate,
-          $lte: attendanceEnd
-        }
-      });
-
-      if (existingAttendance) {
-        return res.status(400).json({
-          success: false,
-          message: 'Attendance already marked for this date'
-        });
-      }
-
-      // Create manual attendance record
-      const attendance = new Attendance({
-        student: student._id,
-        faculty: facultyId,
-        subject: subjectId,
-        date: attendanceDate,
-        status: 'present',
-        method: 'manual',
-        notes: notes || 'Manual entry by faculty',
-        markedBy: facultyId
-      });
-
-      await attendance.save();
-
-      res.json({
-        success: true,
-        message: 'Manual attendance marked successfully',
-        data: {
-          student: student.profile?.fullName || student.name,
-          subject: subject.name,
-          date: attendanceDate.toDateString(),
-          method: 'manual'
-        }
-      });
-
-    } catch (error) {
-      console.error('❌ Manual attendance error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Error marking manual attendance'
-      });
-    }
-  },
-
-  // Get attendance records for a subject
-  getAttendanceRecords: async (req, res) => {
-    try {
-      const { subjectId, startDate, endDate, studentId } = req.query;
-      const facultyId = req.user.id;
-
-      // Verify faculty has access to the subject
-      const subject = await Subject.findOne({
-        _id: subjectId,
-        faculty: facultyId,
-        isActive: true
-      });
-
-      if (!subject) {
-        return res.status(403).json({
-          success: false,
-          message: 'Access denied to this subject'
-        });
-      }
-
-      // Build date filter
-      const dateFilter = {};
-      if (startDate && endDate) {
-        const start = new Date(startDate);
-        start.setHours(0, 0, 0, 0);
-        
-        const end = new Date(endDate);
-        end.setHours(23, 59, 59, 999);
-        
-        dateFilter.date = { $gte: start, $lte: end };
-      }
-
-      // Build student filter
-      const studentFilter = studentId ? { student: studentId } : {};
-
-      // Get attendance records
-      const attendanceRecords = await Attendance.find({
-        subject: subjectId,
-        faculty: facultyId,
-        ...dateFilter,
-        ...studentFilter
-      })
-      .populate('student', 'profile.fullName email profile.rollNumber profile.branch')
-      .populate('faculty', 'profile.fullName email')
-      .sort({ date: -1, createdAt: -1 })
-      .lean();
-
-      // Get unique students for this subject
-      const students = await User.find({
-        role: 'student',
-        isActive: true,
-        'profile.branch': subject.branch,
-        'profile.year': subject.year,
-        'profile.semester': subject.semester
-      }).select('profile.fullName email profile.rollNumber');
-
-      // Calculate attendance summary
-      const attendanceSummary = students.map(student => {
-        const studentRecords = attendanceRecords.filter(record => 
-          record.student._id.toString() === student._id.toString()
-        );
-        
-        const presentCount = studentRecords.filter(record => record.status === 'present').length;
-        
-        return {
-          student: {
-            id: student._id,
-            name: student.profile.fullName,
-            email: student.email,
-            rollNumber: student.profile.rollNumber
-          },
-          totalClasses: attendanceRecords.length,
-          presentCount: presentCount,
-          absentCount: attendanceRecords.length - presentCount,
-          attendancePercentage: attendanceRecords.length > 0 ? 
-            Math.round((presentCount / attendanceRecords.length) * 100) : 0
-        };
-      });
-
-      res.json({
-        success: true,
-        data: {
-          subject: {
-            name: subject.name,
-            code: subject.code,
-            branch: subject.branch,
-            year: subject.year,
-            semester: subject.semester
-          },
-          attendanceRecords: attendanceRecords.map(record => ({
-            id: record._id,
-            studentName: record.student.profile.fullName,
-            studentRollNo: record.student.profile.rollNumber,
-            date: record.date,
-            status: record.status,
-            method: record.method,
-            timestamp: record.createdAt
-          })),
-          summary: attendanceSummary,
-          totalRecords: attendanceRecords.length,
-          dateRange: { startDate, endDate }
-        }
-      });
-
-    } catch (error) {
-      console.error('❌ Attendance records error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Error fetching attendance records'
-      });
-    }
-  },
-
-  // Get available subjects (not assigned to faculty)
-  getAvailableSubjects: async (req, res) => {
-    try {
-      const { year, branch, semester } = req.query;
-      const facultyId = req.user.id;
-      
-      const filter = { 
-        isActive: true,
-        faculty: { $ne: facultyId } // Subjects not assigned to this faculty
-      };
-
-      if (year) filter.year = parseInt(year);
-      if (branch) filter.branch = branch;
-      if (semester) filter.semester = parseInt(semester);
-
-      const subjects = await Subject.find(filter)
-        .select('name code year semester branch credits')
-        .sort({ year: 1, semester: 1, branch: 1, name: 1 });
-
-      res.json({
-        success: true,
-        data: subjects
-      });
-
-    } catch (error) {
-      console.error('❌ Get available subjects error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Error fetching available subjects'
-      });
-    }
-  },
-
-  // Get class attendance by session ID
-  getClassAttendance: async (req, res) => {
-    try {
-      const { sessionId } = req.params;
-      const facultyId = req.user.id;
-
-      const attendance = await Attendance.find({ 
-        sessionId: sessionId,
-        faculty: facultyId 
-      })
-        .populate('student', 'profile.fullName email profile.rollNumber profile.branch')
-        .populate('subject', 'name code')
-        .sort({ createdAt: 1 });
-
-      // Get session details from QR code
-      const qrSession = await QRCodeModel.findOne({ 
-        sessionId: sessionId,
-        faculty: facultyId 
-      }).populate('subject');
-
-      res.json({
-        success: true,
-        data: {
-          session: qrSession ? {
-            subject: qrSession.subject.name,
-            generatedAt: qrSession.createdAt,
-            validUntil: qrSession.validUntil,
-            totalScans: qrSession.scannedCount
-          } : null,
-          attendance: attendance.map(record => ({
-            id: record._id,
-            studentName: record.student.profile.fullName,
-            rollNumber: record.student.profile.rollNumber,
-            timestamp: record.createdAt,
-            status: record.status,
-            method: record.method
-          })),
-          summary: {
-            totalStudents: attendance.length,
-            presentCount: attendance.filter(a => a.status === 'present').length,
-            absentCount: attendance.filter(a => a.status === 'absent').length
-          }
-        }
-      });
-
-    } catch (error) {
-      console.error('❌ Get class attendance error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Error fetching class attendance'
-      });
-    }
-  },
-
-  // Manual student attendance addition
-  addStudentManualAttendance: async (req, res) => {
-    try {
-      const { studentEmail, subjectId, reason } = req.body;
-      const facultyId = req.user.id;
-
-      // Find student by email
-      const student = await User.findOne({ 
-        email: studentEmail.toLowerCase(), 
-        role: 'student',
-        isActive: true 
-      });
-
-      if (!student) {
-        return res.status(404).json({
-          success: false,
-          message: 'Student not found. Please ask admin to add this student first.'
-        });
-      }
-
-      // Verify faculty has access to the subject
-      const subject = await Subject.findOne({
-        _id: subjectId,
-        faculty: facultyId
-      });
-
-      if (!subject) {
-        return res.status(403).json({
-          success: false,
-          message: 'You are not assigned to this subject'
-        });
-      }
-
-      // Check if attendance already exists for today
-      const todayStart = new Date();
-      todayStart.setHours(0, 0, 0, 0);
-      
-      const todayEnd = new Date();
-      todayEnd.setHours(23, 59, 59, 999);
-
-      const existingAttendance = await Attendance.findOne({
-        student: student._id,
-        subject: subjectId,
-        date: { $gte: todayStart, $lte: todayEnd }
-      });
-
-      if (existingAttendance) {
-        return res.status(400).json({
-          success: false,
-          message: 'Attendance already marked for this student today'
-        });
-      }
-
-      // Create manual attendance record
-      const attendance = new Attendance({
-        student: student._id,
-        faculty: facultyId,
-        subject: subjectId,
-        date: new Date(),
-        status: 'present',
-        method: 'manual_faculty',
-        notes: `Manual addition by faculty: ${reason || 'No reason provided'}`
-      });
-
-      await attendance.save();
-
-      res.json({
-        success: true,
-        message: 'Student attendance marked manually',
-        data: {
-          student: student.profile.fullName,
-          subject: subject.name,
-          attendanceId: attendance._id,
-          timestamp: attendance.createdAt
-        }
-      });
-
-    } catch (error) {
-      console.error('❌ Add student manual attendance error:', error);
-      res.status(500).json({
-        success: false,
-        message: 'Error adding student attendance manually'
-      });
-    }
-  },
-  // Get students for faculty
-getStudents: async (req, res) => {
-  try {
-    const { subjectId, branch, semester } = req.query;
     const facultyId = req.user.id;
+    const { period = 'week' } = req.query;
 
-    // Get faculty's subjects to determine which students to show
-    const facultySubjects = await Subject.find({ 
-      faculty: facultyId,
-      isActive: true 
-    });
+    console.log('📊 Fetching faculty dashboard for:', facultyId);
 
-    if (facultySubjects.length === 0) {
-      return res.json({
-        success: true,
-        data: {
-          students: [],
-          total: 0
-        }
+    // Get faculty details
+    const faculty = await User.findById(facultyId)
+      .select('email profile.fullName profile.department facultyId');
+
+    if (!faculty) {
+      return res.status(404).json({
+        success: false,
+        message: 'Faculty not found'
       });
     }
 
-    // Build student filter based on faculty's subjects
-    const studentFilter = {
-      role: 'student',
-      isActive: true,
-      $or: facultySubjects.map(subject => ({
-        'profile.branch': subject.branch,
-        'profile.year': subject.year,
-        'profile.semester': subject.semester
-      }))
-    };
+    // Get assigned subjects
+    const assignedSubjects = await FacultySubject.find({
+      faculty: facultyId,
+      isActive: true
+    })
+    .populate('subject', 'name code credits')
+    .sort({ year: 1, semester: 1 });
 
-    // Apply additional filters if provided
-    if (branch) studentFilter['profile.branch'] = branch;
-    if (semester) studentFilter['profile.semester'] = semester;
+    // Get today's classes
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
 
-    const students = await User.find(studentFilter)
-      .select('profile.fullName email profile.rollNumber profile.branch profile.year profile.semester')
-      .sort({ 'profile.rollNumber': 1 });
+    const todaySessions = await QRSession.find({
+      faculty: facultyId,
+      createdAt: { $gte: today, $lt: tomorrow }
+    }).sort({ createdAt: -1 });
 
-    // If subjectId is provided, get attendance for that subject
-    let attendanceData = [];
-    if (subjectId) {
-      const subject = await Subject.findById(subjectId);
-      if (subject) {
-        // Get recent attendance for this subject
-        attendanceData = await Attendance.find({
-          subject: subjectId,
-          faculty: facultyId
-        })
-        .populate('student', 'profile.fullName email')
-        .sort({ date: -1 })
-        .limit(100);
+    // Get attendance statistics
+    const attendanceStats = await Attendance.aggregate([
+      {
+        $match: {
+          markedBy: facultyId,
+          date: { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) }
+        }
+      },
+      {
+        $group: {
+          _id: '$status',
+          count: { $sum: 1 }
+        }
       }
-    }
+    ]);
+
+    const presentCount = attendanceStats.find(stat => stat._id === 'present')?.count || 0;
+    const absentCount = attendanceStats.find(stat => stat._id === 'absent')?.count || 0;
+    const totalRecords = presentCount + absentCount;
+    const attendanceRate = totalRecords > 0 ? Math.round((presentCount / totalRecords) * 100) : 0;
+
+    // Get recent activities
+    const recentAttendance = await Attendance.find({ markedBy: facultyId })
+      .populate('student', 'profile.fullName studentId profile.rollNumber')
+      .populate('subject', 'name code')
+      .sort({ date: -1 })
+      .limit(5);
+
+    // Mock data for frontend compatibility
+    const upcomingClasses = [
+      {
+        id: 1,
+        subject: 'Data Structures',
+        time: '10:00 AM - 11:00 AM',
+        room: 'Lab-101',
+        branch: 'Computer Science'
+      },
+      {
+        id: 2,
+        subject: 'Algorithms',
+        time: '02:00 PM - 03:00 PM',
+        room: 'Room-201',
+        branch: 'Computer Science'
+      }
+    ];
+
+    const quickStats = {
+      totalSubjects: assignedSubjects.length,
+      todaySessions: todaySessions.length,
+      attendanceRate,
+      pendingApprovals: 2
+    };
 
     res.json({
       success: true,
       data: {
-        students: students.map(student => ({
-          id: student._id,
-          name: student.profile.fullName,
-          email: student.email,
-          rollNumber: student.profile.rollNumber,
-          branch: student.profile.branch,
-          year: student.profile.year,
-          semester: student.profile.semester
-        })),
-        attendance: attendanceData,
-        total: students.length
+        faculty: {
+          name: faculty.profile.fullName,
+          email: faculty.email,
+          department: faculty.profile.department,
+          facultyId: faculty.facultyId
+        },
+        overview: {
+          totalSubjects: assignedSubjects.length,
+          todayClasses: todaySessions.length,
+          attendanceRate,
+          totalStudents: 45 // Mock data
+        },
+        assignedSubjects,
+        todaySessions,
+        upcomingClasses,
+        quickStats,
+        recentActivities: recentAttendance.map(record => ({
+          id: record._id,
+          type: 'attendance',
+          message: `${record.student.profile.fullName} marked ${record.status} for ${record.subject.name}`,
+          time: record.date,
+          status: record.status
+        }))
       }
+    });
+
+  } catch (error) {
+    console.error('❌ Faculty dashboard error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching dashboard data'
+    });
+  }
+};
+
+exports.getProfile = async (req, res) => {
+  try {
+    const facultyId = req.user.id;
+
+    const faculty = await User.findById(facultyId)
+      .select('-password -faceDescriptor');
+
+    if (!faculty) {
+      return res.status(404).json({
+        success: false,
+        message: 'Faculty profile not found'
+      });
+    }
+
+    res.json({
+      success: true,
+      data: faculty
+    });
+
+  } catch (error) {
+    console.error('❌ Get faculty profile error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching faculty profile'
+    });
+  }
+};
+
+exports.updateProfile = async (req, res) => {
+  try {
+    const facultyId = req.user.id;
+    const { fullName, phoneNumber, department } = req.body;
+
+    const faculty = await User.findById(facultyId);
+    
+    if (!faculty) {
+      return res.status(404).json({
+        success: false,
+        message: 'Faculty not found'
+      });
+    }
+
+    // Update profile fields
+    if (fullName) faculty.profile.fullName = fullName;
+    if (phoneNumber) faculty.profile.phoneNumber = phoneNumber;
+    if (department) faculty.profile.department = department;
+
+    await faculty.save();
+
+    const facultyResponse = faculty.toObject();
+    delete facultyResponse.password;
+    delete facultyResponse.faceDescriptor;
+
+    res.json({
+      success: true,
+      message: 'Profile updated successfully',
+      data: facultyResponse
+    });
+
+  } catch (error) {
+    console.error('❌ Update faculty profile error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error updating faculty profile'
+    });
+  }
+};
+
+// ==================== SUBJECT MANAGEMENT ====================
+
+exports.getSubjects = async (req, res) => {
+  try {
+    const facultyId = req.user.id;
+
+    const assignedSubjects = await FacultySubject.find({
+      faculty: facultyId,
+      isActive: true
+    })
+    .populate('subject', 'name code credits description year semester branch')
+    .populate('faculty', 'profile.fullName email')
+    .sort({ academicYear: -1, year: 1, semester: 1 });
+
+    // Format for frontend
+    const formattedSubjects = assignedSubjects.map(assignment => ({
+      _id: assignment._id,
+      subject: assignment.subject,
+      branch: assignment.branch,
+      year: assignment.year,
+      semester: assignment.semester,
+      academicYear: assignment.academicYear,
+      teachingHours: assignment.teachingHours,
+      lectureSchedule: assignment.lectureSchedule,
+      assignedAt: assignment.assignedAt
+    }));
+
+    res.json({
+      success: true,
+      data: formattedSubjects
+    });
+
+  } catch (error) {
+    console.error('❌ Get faculty subjects error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching assigned subjects'
+    });
+  }
+};
+
+exports.getAvailableSubjects = async (req, res) => {
+  try {
+    const { branch, year, semester } = req.query;
+    
+    const filter = { isActive: true };
+    if (branch) filter.branch = branch;
+    if (year) filter.year = parseInt(year);
+    if (semester) filter.semester = parseInt(semester);
+
+    const subjects = await Subject.find(filter)
+      .sort({ year: 1, semester: 1, name: 1 });
+
+    res.json({
+      success: true,
+      data: subjects
+    });
+
+  } catch (error) {
+    console.error('❌ Get available subjects error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching available subjects'
+    });
+  }
+};
+
+// ==================== STUDENT MANAGEMENT ====================
+
+exports.getStudents = async (req, res) => {
+  try {
+    const { branch, year, semester, search } = req.query;
+    
+    const filter = { 
+      role: 'student', 
+      isActive: true 
+    };
+
+    if (branch) filter['profile.branch'] = branch;
+    if (year) filter.year = parseInt(year);
+    if (semester) filter['profile.semester'] = parseInt(semester);
+    
+    if (search) {
+      filter.$or = [
+        { email: { $regex: search, $options: 'i' } },
+        { 'profile.fullName': { $regex: search, $options: 'i' } },
+        { studentId: { $regex: search, $options: 'i' } },
+        { 'profile.rollNumber': { $regex: search, $options: 'i' } }
+      ];
+    }
+
+    const students = await User.find(filter)
+      .select('-password -faceDescriptor')
+      .sort({ 'profile.fullName': 1 })
+      .limit(100); // Limit for performance
+
+    // Format students for frontend
+    const formattedStudents = students.map(student => ({
+      _id: student._id,
+      name: student.profile.fullName,
+      email: student.email,
+      studentId: student.studentId,
+      rollNumber: student.profile.rollNumber,
+      branch: student.profile.branch,
+      year: student.year,
+      semester: student.profile.semester,
+      isActive: student.isActive
+    }));
+
+    res.json({
+      success: true,
+      data: formattedStudents
     });
 
   } catch (error) {
@@ -1042,57 +326,771 @@ getStudents: async (req, res) => {
       message: 'Error fetching students'
     });
   }
-},
+};
 
-  // Get attendance history with pagination
-  getAttendanceHistory: async (req, res) => {
-    try {
-      const { subject, startDate, endDate, page = 1, limit = 20 } = req.query;
-      const facultyId = req.user.id;
+// ==================== QR CODE MANAGEMENT ====================
 
-      const filter = { faculty: facultyId };
+exports.generateQRCode = async (req, res) => {
+  try {
+    const facultyId = req.user.id;
+    const { subjectId, branch, year, semester, duration = 15, location, lectureTopic } = req.body;
 
-      if (subject) filter.subject = subject;
-      if (startDate || endDate) {
-        filter.date = {};
-        if (startDate) filter.date.$gte = new Date(startDate);
-        if (endDate) filter.date.$lte = new Date(endDate);
-      }
+    console.log('🎫 Generating QR code for faculty:', facultyId);
 
-      const skip = (parseInt(page) - 1) * parseInt(limit);
-
-      const [attendance, total] = await Promise.all([
-        Attendance.find(filter)
-          .populate('student', 'profile.fullName email profile.rollNumber')
-          .populate('subject', 'name code')
-          .sort({ date: -1, createdAt: -1 })
-          .skip(skip)
-          .limit(parseInt(limit))
-          .lean(),
-        Attendance.countDocuments(filter)
-      ]);
-
-      res.json({
-        success: true,
-        data: {
-          attendance,
-          pagination: {
-            page: parseInt(page),
-            limit: parseInt(limit),
-            total,
-            pages: Math.ceil(total / parseInt(limit))
-          }
-        }
-      });
-
-    } catch (error) {
-      console.error('❌ Get attendance history error:', error);
-      res.status(500).json({
+    // Validation
+    if (!subjectId || !branch || !year || !semester) {
+      return res.status(400).json({
         success: false,
-        message: 'Error fetching attendance history'
+        message: 'Subject, branch, year, and semester are required'
       });
     }
+
+    // Check if faculty is assigned to this subject
+    const assignment = await FacultySubject.findOne({
+      faculty: facultyId,
+      subject: subjectId,
+      branch: branch,
+      year: parseInt(year),
+      semester: parseInt(semester),
+      isActive: true
+    });
+
+    if (!assignment) {
+      return res.status(403).json({
+        success: false,
+        message: 'You are not assigned to teach this subject for the specified branch, year, and semester'
+      });
+    }
+
+    // Get subject details
+    const subject = await Subject.findById(subjectId);
+    if (!subject) {
+      return res.status(404).json({
+        success: false,
+        message: 'Subject not found'
+      });
+    }
+
+    // Stop any existing active QR sessions for this faculty
+    await QRSession.updateMany(
+      { 
+        faculty: facultyId, 
+        isActive: true 
+      },
+      { 
+        isActive: false,
+        stoppedAt: new Date()
+      }
+    );
+
+    // Create QR session
+    const qrSession = new QRSession({
+      faculty: facultyId,
+      subject: subjectId,
+      branch: branch,
+      year: parseInt(year),
+      semester: parseInt(semester),
+      duration: parseInt(duration),
+      location: location || 'Classroom',
+      lectureTopic: lectureTopic || subject.name,
+      expiresAt: new Date(Date.now() + duration * 60 * 1000), // Convert minutes to milliseconds
+      isActive: true
+    });
+
+    await qrSession.save();
+
+    // Generate QR code data
+    const qrData = JSON.stringify({
+      sessionId: qrSession._id.toString(),
+      facultyId: facultyId,
+      subjectId: subjectId,
+      subject: subject.name,
+      timestamp: Date.now()
+    });
+
+    // Generate QR code image
+    const qrCodeImage = await QRCode.toDataURL(qrData);
+
+    console.log('✅ QR code generated successfully for session:', qrSession._id);
+
+    res.json({
+      success: true,
+      message: 'QR code generated successfully',
+      data: {
+        qrSession: {
+          _id: qrSession._id,
+          subject: subject.name,
+          branch: branch,
+          year: year,
+          semester: semester,
+          duration: duration,
+          expiresAt: qrSession.expiresAt,
+          lectureTopic: qrSession.lectureTopic,
+          location: qrSession.location
+        },
+        qrCode: qrCodeImage,
+        expiresAt: qrSession.expiresAt
+      }
+    });
+
+  } catch (error) {
+    console.error('❌ Generate QR code error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error generating QR code: ' + error.message
+    });
   }
 };
 
-module.exports = facultyController;
+exports.getActiveQRCodes = async (req, res) => {
+  try {
+    const facultyId = req.user.id;
+
+    const activeSessions = await QRSession.find({
+      faculty: facultyId,
+      isActive: true,
+      expiresAt: { $gt: new Date() }
+    })
+    .populate('subject', 'name code')
+    .sort({ createdAt: -1 });
+
+    res.json({
+      success: true,
+      data: activeSessions
+    });
+
+  } catch (error) {
+    console.error('❌ Get active QR codes error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching active QR codes'
+    });
+  }
+};
+
+exports.stopQRCode = async (req, res) => {
+  try {
+    const facultyId = req.user.id;
+    const { qrId } = req.params;
+
+    const qrSession = await QRSession.findOne({
+      _id: qrId,
+      faculty: facultyId
+    });
+
+    if (!qrSession) {
+      return res.status(404).json({
+        success: false,
+        message: 'QR session not found'
+      });
+    }
+
+    qrSession.isActive = false;
+    qrSession.stoppedAt = new Date();
+    await qrSession.save();
+
+    res.json({
+      success: true,
+      message: 'QR session stopped successfully',
+      data: {
+        sessionId: qrSession._id,
+        stoppedAt: qrSession.stoppedAt
+      }
+    });
+
+  } catch (error) {
+    console.error('❌ Stop QR code error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error stopping QR session'
+    });
+  }
+};
+
+exports.processQRScan = async (req, res) => {
+  try {
+    const facultyId = req.user.id;
+    const { qrData, studentId } = req.body;
+
+    console.log('📱 Processing QR scan for student:', studentId);
+
+    if (!qrData || !studentId) {
+      return res.status(400).json({
+        success: false,
+        message: 'QR data and student ID are required'
+      });
+    }
+
+    // Parse QR data
+    let parsedData;
+    try {
+      parsedData = JSON.parse(qrData);
+    } catch (parseError) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid QR code data'
+      });
+    }
+
+    const { sessionId, facultyId: qrFacultyId, subjectId, timestamp } = parsedData;
+
+    // Validate session
+    if (qrFacultyId !== facultyId) {
+      return res.status(403).json({
+        success: false,
+        message: 'QR code not generated by you'
+      });
+    }
+
+    const qrSession = await QRSession.findOne({
+      _id: sessionId,
+      faculty: facultyId,
+      isActive: true,
+      expiresAt: { $gt: new Date() }
+    });
+
+    if (!qrSession) {
+      return res.status(400).json({
+        success: false,
+        message: 'QR session expired or invalid'
+      });
+    }
+
+    // Check if student exists
+    const student = await User.findOne({
+      _id: studentId,
+      role: 'student',
+      isActive: true
+    });
+
+    if (!student) {
+      return res.status(404).json({
+        success: false,
+        message: 'Student not found or inactive'
+      });
+    }
+
+    // Check if attendance already marked for this session
+    const existingAttendance = await Attendance.findOne({
+      student: studentId,
+      qrSession: sessionId
+    });
+
+    if (existingAttendance) {
+      return res.status(400).json({
+        success: false,
+        message: 'Attendance already marked for this session'
+      });
+    }
+
+    // Create attendance record
+    const attendance = new Attendance({
+      student: studentId,
+      subject: qrSession.subject,
+      faculty: facultyId,
+      qrSession: sessionId,
+      date: new Date(),
+      status: 'present',
+      markedBy: facultyId,
+      method: 'qr',
+      branch: qrSession.branch,
+      year: qrSession.year,
+      semester: qrSession.semester
+    });
+
+    await attendance.save();
+
+    // Populate for response
+    await attendance.populate('student', 'profile.fullName studentId profile.rollNumber');
+    await attendance.populate('subject', 'name code');
+
+    console.log('✅ Attendance marked successfully for:', student.profile.fullName);
+
+    res.json({
+      success: true,
+      message: 'Attendance marked successfully',
+      data: {
+        attendance: {
+          _id: attendance._id,
+          student: attendance.student.profile.fullName,
+          rollNumber: attendance.student.profile.rollNumber,
+          subject: attendance.subject.name,
+          date: attendance.date,
+          status: attendance.status
+        },
+        session: {
+          subject: attendance.subject.name,
+          lectureTopic: qrSession.lectureTopic,
+          location: qrSession.location
+        }
+      }
+    });
+
+  } catch (error) {
+    console.error('❌ Process QR scan error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error processing QR scan: ' + error.message
+    });
+  }
+};
+
+// ==================== ATTENDANCE MANAGEMENT ====================
+
+exports.getAttendanceRecords = async (req, res) => {
+  try {
+    const facultyId = req.user.id;
+    const { subjectId, branch, year, semester, date, page = 1, limit = 20 } = req.query;
+
+    const filter = { 
+      faculty: facultyId,
+      markedBy: facultyId
+    };
+
+    if (subjectId) filter.subject = subjectId;
+    if (branch) filter.branch = branch;
+    if (year) filter.year = parseInt(year);
+    if (semester) filter.semester = parseInt(semester);
+    if (date) {
+      const startDate = new Date(date);
+      startDate.setHours(0, 0, 0, 0);
+      const endDate = new Date(date);
+      endDate.setHours(23, 59, 59, 999);
+      filter.date = { $gte: startDate, $lte: endDate };
+    }
+
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+
+    const [attendance, total] = await Promise.all([
+      Attendance.find(filter)
+        .populate('student', 'profile.fullName studentId profile.rollNumber profile.branch')
+        .populate('subject', 'name code')
+        .sort({ date: -1 })
+        .skip(skip)
+        .limit(parseInt(limit)),
+      Attendance.countDocuments(filter)
+    ]);
+
+    res.json({
+      success: true,
+      data: attendance,
+      pagination: {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        total,
+        pages: Math.ceil(total / parseInt(limit))
+      }
+    });
+
+  } catch (error) {
+    console.error('❌ Get attendance records error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching attendance records'
+    });
+  }
+};
+
+exports.getAttendanceHistory = async (req, res) => {
+  try {
+    const facultyId = req.user.id;
+    const { days = 30, subjectId } = req.query;
+
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - parseInt(days));
+
+    const filter = {
+      faculty: facultyId,
+      date: { $gte: startDate }
+    };
+
+    if (subjectId) filter.subject = subjectId;
+
+    const attendanceHistory = await Attendance.aggregate([
+      {
+        $match: filter
+      },
+      {
+        $group: {
+          _id: {
+            date: { $dateToString: { format: '%Y-%m-%d', date: '$date' } },
+            subject: '$subject',
+            status: '$status'
+          },
+          count: { $sum: 1 }
+        }
+      },
+      {
+        $lookup: {
+          from: 'subjects',
+          localField: '_id.subject',
+          foreignField: '_id',
+          as: 'subject'
+        }
+      },
+      {
+        $unwind: '$subject'
+      },
+      {
+        $group: {
+          _id: {
+            date: '$_id.date',
+            subject: '$subject.name'
+          },
+          present: {
+            $sum: {
+              $cond: [{ $eq: ['$_id.status', 'present'] }, '$count', 0]
+            }
+          },
+          total: { $sum: '$count' }
+        }
+      },
+      {
+        $project: {
+          date: '$_id.date',
+          subject: '$_id.subject',
+          present: 1,
+          total: 1,
+          percentage: {
+            $round: [
+              {
+                $multiply: [
+                  { $divide: ['$present', '$total'] },
+                  100
+                ]
+              },
+              2
+            ]
+          }
+        }
+      },
+      {
+        $sort: { date: -1 }
+      }
+    ]);
+
+    res.json({
+      success: true,
+      data: attendanceHistory
+    });
+
+  } catch (error) {
+    console.error('❌ Get attendance history error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching attendance history'
+    });
+  }
+};
+
+exports.markManualAttendance = async (req, res) => {
+  try {
+    const facultyId = req.user.id;
+    const { studentId, subjectId, date, status, branch, year, semester, notes } = req.body;
+
+    console.log('📝 Marking manual attendance for student:', studentId);
+
+    // Validation
+    if (!studentId || !subjectId || !status) {
+      return res.status(400).json({
+        success: false,
+        message: 'Student, subject, and status are required'
+      });
+    }
+
+    // Check if faculty is assigned to this subject
+    const assignment = await FacultySubject.findOne({
+      faculty: facultyId,
+      subject: subjectId,
+      isActive: true
+    });
+
+    if (!assignment) {
+      return res.status(403).json({
+        success: false,
+        message: 'You are not assigned to teach this subject'
+      });
+    }
+
+    // Check if student exists
+    const student = await User.findOne({
+      _id: studentId,
+      role: 'student',
+      isActive: true
+    });
+
+    if (!student) {
+      return res.status(404).json({
+        success: false,
+        message: 'Student not found or inactive'
+      });
+    }
+
+    // Check for existing attendance for the same date and subject
+    const attendanceDate = date ? new Date(date) : new Date();
+    attendanceDate.setHours(0, 0, 0, 0);
+    const nextDay = new Date(attendanceDate);
+    nextDay.setDate(nextDay.getDate() + 1);
+
+    const existingAttendance = await Attendance.findOne({
+      student: studentId,
+      subject: subjectId,
+      date: { $gte: attendanceDate, $lt: nextDay }
+    });
+
+    if (existingAttendance) {
+      // Update existing record
+      existingAttendance.status = status;
+      existingAttendance.notes = notes;
+      existingAttendance.markedBy = facultyId;
+      existingAttendance.method = 'manual';
+      await existingAttendance.save();
+
+      await existingAttendance.populate('student', 'profile.fullName studentId');
+      await existingAttendance.populate('subject', 'name code');
+
+      console.log('✅ Attendance updated for:', student.profile.fullName);
+
+      return res.json({
+        success: true,
+        message: 'Attendance updated successfully',
+        data: existingAttendance
+      });
+    }
+
+    // Create new attendance record
+    const attendance = new Attendance({
+      student: studentId,
+      subject: subjectId,
+      faculty: facultyId,
+      date: attendanceDate,
+      status: status,
+      markedBy: facultyId,
+      method: 'manual',
+      branch: branch || assignment.branch,
+      year: year || assignment.year,
+      semester: semester || assignment.semester,
+      notes: notes
+    });
+
+    await attendance.save();
+
+    // Populate for response
+    await attendance.populate('student', 'profile.fullName studentId profile.rollNumber');
+    await attendance.populate('subject', 'name code');
+
+    console.log('✅ Manual attendance marked for:', student.profile.fullName);
+
+    res.json({
+      success: true,
+      message: 'Attendance marked successfully',
+      data: attendance
+    });
+
+  } catch (error) {
+    console.error('❌ Mark manual attendance error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error marking manual attendance: ' + error.message
+    });
+  }
+};
+
+exports.getClassAttendance = async (req, res) => {
+  try {
+    const facultyId = req.user.id;
+    const { sessionId } = req.params;
+
+    const qrSession = await QRSession.findOne({
+      _id: sessionId,
+      faculty: facultyId
+    }).populate('subject', 'name code');
+
+    if (!qrSession) {
+      return res.status(404).json({
+        success: false,
+        message: 'Session not found'
+      });
+    }
+
+    const attendance = await Attendance.find({
+      qrSession: sessionId
+    })
+    .populate('student', 'profile.fullName studentId profile.rollNumber profile.branch')
+    .sort({ date: -1 });
+
+    const presentStudents = attendance.filter(record => record.status === 'present');
+    const absentStudents = attendance.filter(record => record.status === 'absent');
+
+    res.json({
+      success: true,
+      data: {
+        session: {
+          _id: qrSession._id,
+          subject: qrSession.subject.name,
+          branch: qrSession.branch,
+          year: qrSession.year,
+          semester: qrSession.semester,
+          lectureTopic: qrSession.lectureTopic,
+          location: qrSession.location,
+          createdAt: qrSession.createdAt,
+          expiresAt: qrSession.expiresAt
+        },
+        summary: {
+          total: attendance.length,
+          present: presentStudents.length,
+          absent: absentStudents.length,
+          percentage: attendance.length > 0 ? Math.round((presentStudents.length / attendance.length) * 100) : 0
+        },
+        attendance: attendance
+      }
+    });
+
+  } catch (error) {
+    console.error('❌ Get class attendance error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching class attendance'
+    });
+  }
+};
+
+// ==================== BULK ATTENDANCE OPERATIONS ====================
+
+exports.addStudentManualAttendance = async (req, res) => {
+  try {
+    const facultyId = req.user.id;
+    const { students, subjectId, date, branch, year, semester } = req.body;
+
+    console.log('📝 Adding manual attendance for', students?.length, 'students');
+
+    if (!students || !Array.isArray(students) || students.length === 0 || !subjectId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Students array and subject ID are required'
+      });
+    }
+
+    // Check if faculty is assigned to this subject
+    const assignment = await FacultySubject.findOne({
+      faculty: facultyId,
+      subject: subjectId,
+      isActive: true
+    });
+
+    if (!assignment) {
+      return res.status(403).json({
+        success: false,
+        message: 'You are not assigned to teach this subject'
+      });
+    }
+
+    const results = {
+      success: [],
+      failed: []
+    };
+
+    const attendanceDate = date ? new Date(date) : new Date();
+    attendanceDate.setHours(0, 0, 0, 0);
+
+    for (const studentData of students) {
+      try {
+        const { studentId, status, notes } = studentData;
+
+        if (!studentId || !status) {
+          results.failed.push({
+            studentId: studentId || 'N/A',
+            reason: 'Student ID and status are required'
+          });
+          continue;
+        }
+
+        // Check if student exists
+        const student = await User.findOne({
+          _id: studentId,
+          role: 'student',
+          isActive: true
+        });
+
+        if (!student) {
+          results.failed.push({
+            studentId,
+            reason: 'Student not found or inactive'
+          });
+          continue;
+        }
+
+        // Check for existing attendance
+        const nextDay = new Date(attendanceDate);
+        nextDay.setDate(nextDay.getDate() + 1);
+
+        const existingAttendance = await Attendance.findOne({
+          student: studentId,
+          subject: subjectId,
+          date: { $gte: attendanceDate, $lt: nextDay }
+        });
+
+        if (existingAttendance) {
+          // Update existing
+          existingAttendance.status = status;
+          existingAttendance.notes = notes;
+          existingAttendance.markedBy = facultyId;
+          existingAttendance.method = 'manual';
+          await existingAttendance.save();
+
+          results.success.push({
+            studentId,
+            name: student.profile.fullName,
+            status: status,
+            action: 'updated'
+          });
+        } else {
+          // Create new
+          const attendance = new Attendance({
+            student: studentId,
+            subject: subjectId,
+            faculty: facultyId,
+            date: attendanceDate,
+            status: status,
+            markedBy: facultyId,
+            method: 'manual',
+            branch: branch || assignment.branch,
+            year: year || assignment.year,
+            semester: semester || assignment.semester,
+            notes: notes
+          });
+
+          await attendance.save();
+          results.success.push({
+            studentId,
+            name: student.profile.fullName,
+            status: status,
+            action: 'created'
+          });
+        }
+
+      } catch (error) {
+        console.error('❌ Error processing student attendance:', studentData.studentId, error.message);
+        results.failed.push({
+          studentId: studentData.studentId || 'N/A',
+          reason: error.message
+        });
+      }
+    }
+
+    res.json({
+      success: true,
+      message: `Processed ${results.success.length} students successfully, ${results.failed.length} failed`,
+      data: results
+    });
+
+  } catch (error) {
+    console.error('❌ Add student manual attendance error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error processing bulk attendance: ' + error.message
+    });
+  }
+};
+
+module.exports = exports;

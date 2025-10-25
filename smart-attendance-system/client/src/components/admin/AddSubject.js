@@ -14,7 +14,7 @@ import {
   InputLabel,
   Select
 } from '@mui/material';
-import { adminService } from '../../services/adminService'; // ✅ Correct import
+import adminService from '../../services/adminService'; // default export
 
 const AddSubject = () => {
   const [formData, setFormData] = useState({

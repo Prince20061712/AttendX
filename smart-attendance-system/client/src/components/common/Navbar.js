@@ -1,3 +1,5 @@
+
+// components/common/Navbar.js
 import React from 'react';
 import {
   AppBar,
@@ -15,12 +17,23 @@ import {
   AccountCircle, 
   Menu as MenuIcon,
   Notifications,
-  Settings
+  Settings,
+  Logout
 } from '@mui/icons-material';
 
-export const Navbar = ({ user, onLogout, onMenuClick, title = "Smart Attendance System" }) => {
+export const Navbar = ({ 
+  user, 
+  onLogout, 
+  onMenuClick, 
+  onMenuToggle, // Accept both prop names
+  title = "Smart Attendance System",
+  showMenuButton = true 
+}) => {
   const [anchorEl, setAnchorEl] = React.useState(null);
   const [notificationAnchor, setNotificationAnchor] = React.useState(null);
+
+  // Use either onMenuClick or onMenuToggle
+  const handleMenuClick = onMenuClick || onMenuToggle;
 
   const handleMenu = (event) => {
     setAnchorEl(event.currentTarget);
@@ -37,7 +50,9 @@ export const Navbar = ({ user, onLogout, onMenuClick, title = "Smart Attendance 
 
   const handleLogout = () => {
     handleClose();
-    onLogout();
+    if (onLogout) {
+      onLogout();
+    }
   };
 
   const notifications = [
@@ -49,17 +64,29 @@ export const Navbar = ({ user, onLogout, onMenuClick, title = "Smart Attendance 
   return (
     <AppBar position="static" elevation={1} sx={{ backgroundColor: 'white', color: '#1e293b' }}>
       <Toolbar>
-        <IconButton
-          edge="start"
-          color="inherit"
-          aria-label="menu"
-          onClick={onMenuClick}
-          sx={{ mr: 2, color: '#64748b' }}
-        >
-          <MenuIcon />
-        </IconButton>
+        {/* Menu Button - Only show if handler provided and showMenuButton is true */}
+        {handleMenuClick && showMenuButton && (
+          <IconButton
+            edge="start"
+            color="inherit"
+            aria-label="menu"
+            onClick={handleMenuClick}
+            sx={{ mr: 2, color: '#64748b' }}
+          >
+            <MenuIcon />
+          </IconButton>
+        )}
         
-        <Typography variant="h6" component="div" sx={{ flexGrow: 1, fontWeight: 'bold', color: '#1e293b' }}>
+        <Typography 
+          variant="h6" 
+          component="div" 
+          sx={{ 
+            flexGrow: 1, 
+            fontWeight: 'bold', 
+            color: '#1e293b',
+            fontSize: { xs: '1rem', sm: '1.25rem' }
+          }}
+        >
           {title}
         </Typography>
 
@@ -95,9 +122,19 @@ export const Navbar = ({ user, onLogout, onMenuClick, title = "Smart Attendance 
                   fontSize: '14px'
                 }}
               >
-                {user.name?.charAt(0) || user.email?.charAt(0) || 'A'}
+                {user.name?.charAt(0) || user.email?.charAt(0) || 'U'}
               </Avatar>
-              <Typography variant="body2" sx={{ color: '#64748b', display: { xs: 'none', sm: 'block' } }}>
+              <Typography 
+                variant="body2" 
+                sx={{ 
+                  color: '#64748b', 
+                  display: { xs: 'none', sm: 'block' },
+                  maxWidth: '120px',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap'
+                }}
+              >
                 {user.name || user.email}
               </Typography>
             </IconButton>
@@ -114,16 +151,24 @@ export const Navbar = ({ user, onLogout, onMenuClick, title = "Smart Attendance 
             >
               <MenuItem disabled>
                 <Typography variant="subtitle2" sx={{ fontWeight: 'bold' }}>
-                  Notifications (3)
+                  Notifications ({notifications.length})
                 </Typography>
               </MenuItem>
               {notifications.map((notification, index) => (
-                <MenuItem key={index} onClick={handleClose}>
-                  <Typography variant="body2">{notification}</Typography>
+                <MenuItem key={index} onClick={handleClose} sx={{ py: 1.5 }}>
+                  <Box>
+                    <Typography variant="body2" sx={{ fontSize: '0.875rem' }}>
+                      {notification}
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                      {index === 0 ? '2 hours ago' : 
+                       index === 1 ? '1 day ago' : 'Just now'}
+                    </Typography>
+                  </Box>
                 </MenuItem>
               ))}
-              <MenuItem onClick={handleClose}>
-                <Typography variant="body2" sx={{ color: '#3b82f6', textAlign: 'center', width: '100%' }}>
+              <MenuItem onClick={handleClose} sx={{ justifyContent: 'center' }}>
+                <Typography variant="body2" sx={{ color: '#3b82f6', fontWeight: 'medium' }}>
                   View All Notifications
                 </Typography>
               </MenuItem>
@@ -144,20 +189,31 @@ export const Navbar = ({ user, onLogout, onMenuClick, title = "Smart Attendance 
               }}
               open={Boolean(anchorEl)}
               onClose={handleClose}
+              PaperProps={{
+                sx: { width: 200 }
+              }}
             >
               <MenuItem onClick={handleClose}>
-                <AccountCircle sx={{ mr: 1 }} />
-                My Profile
+                <AccountCircle sx={{ mr: 1, fontSize: '20px' }} />
+                <Typography variant="body2">My Profile</Typography>
               </MenuItem>
               <MenuItem onClick={handleClose}>
-                <Settings sx={{ mr: 1 }} />
-                Settings
+                <Settings sx={{ mr: 1, fontSize: '20px' }} />
+                <Typography variant="body2">Settings</Typography>
               </MenuItem>
               <MenuItem onClick={handleLogout} sx={{ color: '#d32f2f' }}>
-                Logout
+                <Logout sx={{ mr: 1, fontSize: '20px' }} />
+                <Typography variant="body2">Logout</Typography>
               </MenuItem>
             </Menu>
           </Box>
+        )}
+
+        {/* Show logout button if user exists but menu isn't working */}
+        {user && !onLogout && (
+          <Button color="inherit" onClick={handleLogout}>
+            Logout
+          </Button>
         )}
       </Toolbar>
     </AppBar>

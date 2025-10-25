@@ -9,7 +9,7 @@ import {
   MenuItem,
   Alert,
 } from '@mui/material';
-import { adminService } from '../../services/adminService';
+import adminService from '../../services/adminService';
 
 const AddUser = () => {
   const [formData, setFormData] = useState({
@@ -38,7 +38,7 @@ const AddUser = () => {
     setMessage('');
 
     try {
-      await adminService.createUser(formData);
+  await adminService.addUser(formData);
       setMessage('User created successfully!');
       setFormData({
         name: '',

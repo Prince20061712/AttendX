@@ -18,7 +18,7 @@ import {
   Alert,
   CircularProgress
 } from '@mui/material';
-import { adminService } from '../../services/adminService'; // ✅ Correct import
+import adminService from '../../services/adminService';
 
 const AttendanceView = () => {
   const [filters, setFilters] = useState({

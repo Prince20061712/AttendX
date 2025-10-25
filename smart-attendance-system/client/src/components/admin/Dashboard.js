@@ -15,7 +15,7 @@ import {
   EventAvailable as AttendanceIcon,
   TrendingUp as TrendingIcon,
 } from '@mui/icons-material';
-import { adminService } from '../../services/adminService'; // ✅ Correct import
+import adminService from '../../services/adminService'; // default export
 
 const AdminDashboard = () => {
   const [stats, setStats] = useState(null);

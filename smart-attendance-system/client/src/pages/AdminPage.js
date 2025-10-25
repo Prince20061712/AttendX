@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import Navbar from '../components/common/Navbar';
 import Sidebar from '../components/common/Sidebar';
-import { adminService } from '../services/adminService';
+import adminService from '../services/adminService';
 import LoadingSpinner from '../components/common/LoadingSpinner';
+import AssignSubjects from '../components/admin/AssignSubjects'; // Import the new component
 import './AdminPage.css';
 
 const AdminPage = ({ user, onLogout }) => {
@@ -30,6 +31,12 @@ const AdminPage = ({ user, onLogout }) => {
       label: 'Subject Management', 
       icon: '📚',
       path: '/admin/subjects'
+    },
+    { 
+      id: 'assign-subjects', 
+      label: 'Assign Subjects', 
+      icon: '📋',
+      path: '/admin/assign-subjects'
     },
     { 
       id: 'view-attendance', 
@@ -143,6 +150,8 @@ const AdminPage = ({ user, onLogout }) => {
         return <AddSubjectsComponent />;
       case 'add-users':
         return <AddUsersComponent />;
+      case 'assign-subjects':
+        return <AssignSubjectsComponent />;
       case 'view-attendance':
         return <ViewAttendanceComponent />;
       case 'reports':
@@ -495,7 +504,6 @@ const AddSubjectsComponent = () => {
 };
 
 // Add Users Component
-// Add Users Component - Updated version
 const AddUsersComponent = () => {
   const [userType, setUserType] = useState('student');
   const [email, setEmail] = useState('');
@@ -778,6 +786,11 @@ const AddUsersComponent = () => {
       </div>
     </div>
   );
+};
+
+// Assign Subjects Component
+const AssignSubjectsComponent = () => {
+  return <AssignSubjects />;
 };
 
 // View Attendance Component
