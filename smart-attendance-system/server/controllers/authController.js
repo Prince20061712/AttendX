@@ -598,10 +598,13 @@ const register = async (req, res) => {
   const startTime = Date.now();
 
   try {
-    const { email, password, role, name, fullName, rollNumber, phoneNumber, branch, semester, dateOfBirth } = req.body;
-
-    // Use name if fullName is not provided (backward compatibility)
-    const userFullName = fullName || name;
+    const { 
+      email, 
+      password, 
+      role, 
+      name, 
+      profile = {} 
+    } = req.body;
 
     console.log('📝 Registration attempt:', {
       email: email?.substring(0, 8) + '...',
@@ -631,17 +634,44 @@ const register = async (req, res) => {
       });
     }
 
+    // Prepare profile data
+    const profileData = {
+      ...profile,
+      fullName: profile.fullName || name,
+      employeeId: profile.employeeId,
+      department: profile.department,
+      designation: profile.designation || 'Professor',
+      rollNumber: profile.rollNumber,
+      branch: profile.branch,
+      semester: profile.semester || 1
+    };
+
     // Enhanced input validation
     const validationData = {
-      fullName: userFullName,
       email,
       password,
       role,
-      rollNumber,
-      phoneNumber,
-      branch,
-      semester
+      profile: profileData
     };
+
+    // Role-specific validation
+    if (role === 'faculty' || role === 'admin') {
+      if (!profileData.employeeId || !profileData.department) {
+        return res.status(400).json({
+          success: false,
+          message: 'Employee ID and Department are required for faculty/admin users'
+        });
+      }
+    }
+
+    if (role === 'student') {
+      if (!profileData.rollNumber || !profileData.branch) {
+        return res.status(400).json({
+          success: false,
+          message: 'Roll Number and Branch are required for student users'
+        });
+      }
+    }
 
     const validationErrors = validateRegisterInput(validationData);
     if (validationErrors.length > 0) {
@@ -660,20 +690,40 @@ const register = async (req, res) => {
 
     // Complete the whitelisted user's registration
     whitelistedUser.password = hashedPassword;
-    whitelistedUser.profile.fullName = userFullName.trim();
     whitelistedUser.isActive = true;
     whitelistedUser.isPending = false;
 
-    // Enhanced role-specific fields
-    if (role === 'student') {
-      whitelistedUser.profile.rollNumber = rollNumber.trim().toUpperCase();
-      whitelistedUser.profile.branch = branch.trim();
-      whitelistedUser.profile.semester = parseInt(semester);
-      whitelistedUser.profile.year = Math.ceil(parseInt(semester) / 2);
+    // Update all profile fields
+    whitelistedUser.profile = {
+      ...whitelistedUser.profile || {},
+      fullName: profileData.fullName?.trim() || whitelistedUser.profile?.fullName || '',
+      phoneNumber: profileData.phoneNumber?.trim() || whitelistedUser.profile?.phoneNumber,
+      employeeId: (role === 'faculty' || role === 'admin') ? 
+        (profileData.employeeId?.trim() || whitelistedUser.profile?.employeeId) : undefined,
+      department: (role === 'faculty' || role === 'admin') ?
+        (profileData.department?.trim() || whitelistedUser.profile?.department) : undefined,
+      designation: (role === 'faculty' || role === 'admin') ?
+        (profileData.designation?.trim() || whitelistedUser.profile?.designation || 'Professor') : undefined,
+      rollNumber: role === 'student' ?
+        (profileData.rollNumber?.trim() || whitelistedUser.profile?.rollNumber) : undefined,
+      branch: role === 'student' ?
+        (profileData.branch?.trim() || whitelistedUser.profile?.branch) : undefined,
+      semester: role === 'student' ?
+        (parseInt(profileData.semester) || whitelistedUser.profile?.semester || 1) : undefined
+    };
+
+    // Role-specific profile updates
+    if (role === 'faculty' || role === 'admin') {
+      whitelistedUser.profile.employeeId = profileData.employeeId.trim().toUpperCase();
+      whitelistedUser.profile.department = profileData.department.trim();
+      whitelistedUser.profile.designation = profileData.designation || 'Professor';
     }
 
-    if (phoneNumber) {
-      whitelistedUser.profile.phoneNumber = phoneNumber.trim();
+    if (role === 'student') {
+      whitelistedUser.profile.rollNumber = profileData.rollNumber.trim().toUpperCase();
+      whitelistedUser.profile.branch = profileData.branch;
+      whitelistedUser.profile.semester = parseInt(profileData.semester) || 1;
+      whitelistedUser.profile.year = Math.ceil((parseInt(profileData.semester) || 1) / 2);
     }
 
     if (dateOfBirth) {

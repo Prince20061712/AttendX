@@ -13,9 +13,14 @@ async function resetDB() {
     // Import models
     const User = require('./models/User');
     
-    // Reset users
-    const result = await User.deleteMany({});
-    console.log(`🗑️ Deleted ${result.deletedCount} users`);
+    // Reset users except system admin
+    const result = await User.deleteMany({
+      $and: [
+        { role: { $ne: 'admin' } },
+        { isSystemAdmin: { $ne: true } }
+      ]
+    });
+    console.log(`🗑️ Deleted ${result.deletedCount} users (preserved system admin)`);
     
     console.log('✅ Database reset complete!');
     process.exit(0);

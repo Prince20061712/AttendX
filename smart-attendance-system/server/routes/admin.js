@@ -83,6 +83,65 @@ router.get('/dashboard', async (req, res) => {
 });
 
 // ==================== USER MANAGEMENT ====================
+// Whitelist a user for registration
+router.post('/users/whitelist', async (req, res) => {
+  try {
+    const { email, role } = req.body;
+
+    if (!email || !role) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email and role are required'
+      });
+    }
+
+    // Check if user already exists
+    const existingUser = await User.findOne({ email: email.toLowerCase() });
+    if (existingUser) {
+      return res.status(400).json({
+        success: false,
+        message: 'User already exists'
+      });
+    }
+
+    // Create whitelisted user entry
+    const user = new User({
+      email: email.toLowerCase(),
+      role,
+      isWhitelisted: true,
+      isPending: true,
+      createdBy: req.user.id,
+      profile: {
+        fullName: '',
+        employeeId: role === 'faculty' ? `EMP${Date.now().toString().slice(-6)}` : undefined,
+        department: role === 'faculty' ? 'Computer Science' : undefined,
+        designation: role === 'faculty' ? 'Professor' : undefined,
+        rollNumber: role === 'student' ? `ROLL${Date.now().toString().slice(-6)}` : undefined,
+        semester: role === 'student' ? 1 : undefined
+      }
+    });
+
+    await user.save();
+
+    res.json({
+      success: true,
+      data: {
+        user: {
+          id: user._id,
+          email: user.email,
+          role: user.role
+        }
+      }
+    });
+  } catch (error) {
+    console.error('Whitelist user error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error whitelisting user'
+    });
+  }
+});
+
 // Get all users with pagination
 router.get('/users', async (req, res) => {
   try {

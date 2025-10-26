@@ -403,7 +403,8 @@ exports.addBranch = async (req, res) => {
     }
 
     const trimmedName = name.trim();
-    // Auto-generate code from name if not provided (take initials or first 3 letters)
+    
+    // Auto-generate code from name if not provided
     let trimmedCode = code && code.trim() !== '' ? code.trim().toUpperCase() : null;
     if (!trimmedCode) {
       const words = trimmedName.split(/\s+/).filter(Boolean);
@@ -432,12 +433,28 @@ exports.addBranch = async (req, res) => {
       });
     }
 
+    // Get admin user ID for createdBy field
+    let createdById;
+    if (req.user && req.user._id) {
+      createdById = req.user._id;
+    } else {
+      // Fallback: find any admin user
+      const User = require('../models/User');
+      const adminUser = await User.findOne({ role: 'admin', isActive: true });
+      if (adminUser) {
+        createdById = adminUser._id;
+      } else {
+        // Last resort: use a default ObjectId or skip the field
+        createdById = new mongoose.Types.ObjectId();
+      }
+    }
+
     // Create new branch
     const branch = new Branch({
       name: trimmedName,
       code: trimmedCode,
       description: description?.trim(),
-      createdBy: req.user._id
+      createdBy: createdById
     });
 
     await branch.save();
@@ -455,13 +472,21 @@ exports.addBranch = async (req, res) => {
 
   } catch (error) {
     console.error('❌ Add branch error:', error);
+    
+    // Handle specific MongoDB errors
+    if (error.code === 11000) {
+      return res.status(400).json({
+        success: false,
+        message: 'Branch with this name or code already exists'
+      });
+    }
+    
     res.status(500).json({
       success: false,
-      message: 'Error adding branch'
+      message: 'Error adding branch: ' + error.message
     });
   }
 };
-
 // Add new subject
 exports.addSubject = async (req, res) => {
   try {

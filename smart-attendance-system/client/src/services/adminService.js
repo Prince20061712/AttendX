@@ -19,14 +19,44 @@ export const getUsers = async (filters = {}) => {
 
 // Two-step user registration process
 export const addUser = async (userData) => {
-  // Step 1: Register the user
-  const registerResponse = await api.post('/api/auth/register', userData);
-  if (registerResponse.data && registerResponse.data.success) {
-    // Step 2: Approve the user
-    const approveResponse = await api.post(`/api/admin/users/${registerResponse.data.data.user._id}/approve`);
-    return approveResponse.data;
+  try {
+    // Step 1: Whitelist the user
+    const whitelistResponse = await api.post('/api/admin/users/whitelist', {
+      email: userData.email,
+      role: userData.role
+    });
+
+    if (!whitelistResponse.data.success) {
+      throw new Error(whitelistResponse.data.message || 'Failed to whitelist user');
+    }
+
+    // Step 2: Register the user with all required fields
+    const registerData = {
+      ...userData,
+      isPending: false,
+      password: 'Welcome@123', // Default password that user must change on first login
+      profile: {
+        ...userData.profile,
+        fullName: userData.name || userData.profile?.fullName,
+        employeeId: userData.employeeId || userData.profile?.employeeId || `EMP${Date.now().toString().slice(-6)}`,
+        department: userData.department || userData.profile?.department || 'Computer Science',
+        designation: userData.designation || userData.profile?.designation || 'Professor'
+      }
+    };
+
+    // For student role, ensure required fields
+    if (userData.role === 'student') {
+      registerData.profile.rollNumber = userData.rollNumber || userData.profile?.rollNumber;
+      registerData.profile.branch = userData.branch || userData.profile?.branch;
+      registerData.profile.semester = userData.semester || userData.profile?.semester || 1;
+    }
+
+    const registerResponse = await api.post('/api/auth/register', registerData);
+    return registerResponse.data;
+  } catch (error) {
+    console.error('Error adding user:', error);
+    throw error;
   }
-  return registerResponse.data;
 };
 
 export const addBulkUsers = async (bulkData) => {
