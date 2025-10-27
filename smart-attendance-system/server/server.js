@@ -71,8 +71,18 @@ const seedAdmin = async () => {
       };
     }
     
-    await seedAdminFunction();
+    const result = await seedAdminFunction();
     console.log('✅ Admin user seeded/verified');
+
+    // If the seed module also exports a sample users seeder, run it
+    try {
+      if (seedAdminFunction && typeof seedAdminFunction.seedSampleUsers === 'function') {
+        await seedAdminFunction.seedSampleUsers();
+        console.log('✅ Sample faculty/student seeded');
+      }
+    } catch (innerErr) {
+      console.warn('⚠️ Failed to seed sample users:', innerErr.message || innerErr);
+    }
     
   } catch (error) {
     console.error('❌ Error during admin seeding:', error);

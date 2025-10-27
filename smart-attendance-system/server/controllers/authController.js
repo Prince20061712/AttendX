@@ -647,11 +647,16 @@ const register = async (req, res) => {
     };
 
     // Enhanced input validation
+    // Build a validation payload that includes top-level fullName and role-specific fields
     const validationData = {
+      fullName: profileData.fullName || name,
       email,
       password,
       role,
-      profile: profileData
+      rollNumber: profileData.rollNumber,
+      phoneNumber: profileData.phoneNumber,
+      branch: profileData.branch,
+      semester: profileData.semester
     };
 
     // Role-specific validation
@@ -726,8 +731,14 @@ const register = async (req, res) => {
       whitelistedUser.profile.year = Math.ceil((parseInt(profileData.semester) || 1) / 2);
     }
 
-    if (dateOfBirth) {
-      whitelistedUser.profile.dateOfBirth = new Date(dateOfBirth);
+    if (profileData.dateOfBirth) {
+      // Accept dateOfBirth from profileData (ISO string or parsable date)
+      try {
+        whitelistedUser.profile.dateOfBirth = new Date(profileData.dateOfBirth);
+      } catch (err) {
+        // ignore invalid date formats; do not block registration
+        console.warn('Invalid dateOfBirth provided, skipping:', profileData.dateOfBirth);
+      }
     }
 
     // Enhanced metadata

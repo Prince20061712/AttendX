@@ -124,6 +124,37 @@ Manually add students if needed
 
 For Students
 Login with student credentials (face verification required)
+\
+## Registration workflow (two-step — admin whitelist + user register)
+
+This project uses a two-step registration flow to keep the system secure and allow admins to control who can register:
+
+1. Admin whitelists an email (pre-creates a user entry):
+    - Endpoint: `POST /api/admin/users/whitelist`
+    - Body: `{ "email": "user@example.com", "role": "student|faculty|admin" }`
+    - Result: User record is created with `isWhitelisted: true` and an initialized `profile` object.
+
+2. The user completes registration using the whitelisted email:
+    - Endpoint: `POST /api/auth/register`
+    - Body example for faculty:
+       ```json
+       {
+          "email": "faculty@example.com",
+          "password": "SecurePass@123",
+          "role": "faculty",
+          "profile": {
+             "fullName": "Dr. Example",
+             "employeeId": "EMP123456",
+             "department": "Computer Science"
+          }
+       }
+       ```
+    - Validation: The server enforces role-specific profile fields (e.g., `employeeId` and `department` for faculty; `rollNumber` and `branch` for students).
+
+Notes:
+- Admin-only endpoints require a valid admin JWT in the `Authorization: Bearer <token>` header.
+- The README's "Quick Start Commands" section shows how to run the server and client for manual testing.
+
 
 Complete your profile information
 

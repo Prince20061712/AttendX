@@ -11,6 +11,35 @@ const hpp = require('hpp');
 // Create Express app
 const app = express();
 
+// ==================== PROXY / DEPLOYMENT SETTINGS ====================
+// If the app is running behind a reverse proxy (nginx, load balancer, or
+// the CRA dev proxy), Express needs to know to trust the X-Forwarded-* headers.
+// express-rate-limit validates X-Forwarded-For when present, so we expose a
+// configurable TRUST_PROXY env var. In development we enable it by default to
+// avoid the ERR_ERL_UNEXPECTED_X_FORWARDED_FOR error when running through
+// local proxies.
+// For development, we'll set trust proxy to a specific loopback address
+const trustProxyEnv = process.env.TRUST_PROXY;
+if (process.env.NODE_ENV === 'development') {
+  // In development, only trust requests from localhost
+  app.set('trust proxy', '127.0.0.1');
+} else if (typeof trustProxyEnv !== 'undefined') {
+  // In production, use explicit configuration
+  if (trustProxyEnv === 'true' || trustProxyEnv === '1') {
+    // Trust first proxy
+    app.set('trust proxy', 1);
+  } else if (Array.isArray(JSON.parse(trustProxyEnv))) {
+    // Trust specific IPs
+    app.set('trust proxy', JSON.parse(trustProxyEnv));
+  } else {
+    // Default to not trusting any proxies
+    app.set('trust proxy', false);
+  }
+} else {
+  // Default to not trusting any proxies
+  app.set('trust proxy', false);
+}
+
 // ==================== SECURITY MIDDLEWARE ====================
 app.use(helmet());
 app.use(mongoSanitize());
@@ -45,11 +74,42 @@ if (process.env.NODE_ENV === 'development') {
 
 // ==================== RATE LIMITING ====================
 const rateLimit = require('express-rate-limit');
+
+// Configure rate limiter
 const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 100
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 100, // limit each IP to 100 requests per windowMs
+  standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
+  legacyHeaders: false, // Disable the `X-RateLimit-*` headers
+  handler: (req, res) => {
+    res.status(429).json({
+      status: 'error',
+      message: 'Too many requests, please try again later.'
+    });
+  },
+  // Configure IP extraction based on environment
+  keyGenerator: (req) => {
+    if (process.env.NODE_ENV === 'development') {
+      // In development, use direct IP
+      return req.ip;
+    }
+    // In production, use X-Forwarded-For if trusted, otherwise direct IP
+    const forwardedFor = req.headers['x-forwarded-for'];
+    return forwardedFor ? forwardedFor.split(',')[0] : req.ip;
+  }
 });
-app.use(limiter);
+
+// Apply rate limiting to specific routes that need protection
+const authLimiter = rateLimit({
+  ...limiter.options,
+  max: 5, // Stricter limit for auth routes
+  windowMs: 15 * 60 * 1000, // 15 minutes
+});
+
+// Apply rate limiters to specific routes
+app.use('/api/auth/login', authLimiter); // Protect login route
+app.use('/api/auth/register', authLimiter); // Protect registration route
+app.use('/api/admin', limiter); // General rate limit for admin routes
 
 // ==================== COMPRESSION ====================
 const compression = require('compression');

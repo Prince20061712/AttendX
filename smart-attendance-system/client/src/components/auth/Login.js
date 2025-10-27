@@ -1,16 +1,22 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import Webcam from 'react-webcam';
 import authService from '../../services/auth';
 import './Login.css';
 
 const Login = ({ onLogin, loading, error }) => {
   const navigate = useNavigate();
+  const webcamRef = useRef(null);
   const [formData, setFormData] = useState({
     email: '',
     password: '',
     role: 'student'
   });
   const [showPassword, setShowPassword] = useState(false);
+  const [showFaceScan, setShowFaceScan] = useState(false);
+  const [isCameraReady, setIsCameraReady] = useState(false);
+  const [faceScanError, setFaceScanError] = useState('');
+  const [webcamLoading, setWebcamLoading] = useState(false);
 
   useEffect(() => {
     if (authService.isAuthenticated()) {
@@ -24,20 +30,76 @@ const Login = ({ onLogin, loading, error }) => {
   };
 
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
+    const { name, value } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: value
+    }));
+
+    // Show/hide face scan interface when role changes
+    if (name === 'role') {
+      const isStudent = value === 'student';
+      setShowFaceScan(isStudent);
+      setFaceScanError('');
+      if (isStudent) {
+        setWebcamLoading(true);
+      } else {
+        setIsCameraReady(false);
+      }
+    }
+  };
+
+  const handleUserMedia = () => {
+    setIsCameraReady(true);
+    setWebcamLoading(false);
+  };
+
+  const handleWebcamError = (error) => {
+    console.error('Webcam error:', error);
+    setFaceScanError('Camera access denied or not available');
+    setWebcamLoading(false);
+  };
+
+  const captureFace = async () => {
+    if (!webcamRef.current) {
+      setFaceScanError('Camera not available');
+      return null;
+    }
+
+    try {
+      const screenshot = webcamRef.current.getScreenshot();
+      if (!screenshot) {
+        setFaceScanError('Failed to capture face image');
+        return null;
+      }
+
+      // Convert screenshot to face descriptor (mock for development)
+      const mockFaceDescriptor = Array(128).fill(0).map(() => Math.random());
+      return mockFaceDescriptor;
+    } catch (error) {
+      console.error('Face capture error:', error);
+      setFaceScanError('Error capturing face image');
+      return null;
+    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setFaceScanError('');
     
-    const loginData = {
+    let loginData = {
       email: formData.email.trim(),
       password: formData.password,
       role: formData.role
     };
+
+    if (formData.role === 'student') {
+      const faceData = await captureFace();
+      if (!faceData) {
+        return; // Face capture failed
+      }
+      loginData.faceData = faceData;
+    }
 
     onLogin(loginData);
   };
@@ -98,6 +160,41 @@ const Login = ({ onLogin, loading, error }) => {
               <option value="admin">Admin</option>
             </select>
           </div>
+
+          {showFaceScan && (
+            <div className="face-scan-container">
+              <h3>Face Authentication Required</h3>
+              {faceScanError && (
+                <div className="alert alert-error">
+                  <strong>Face Scan Error:</strong> {faceScanError}
+                </div>
+              )}
+              {webcamLoading && (
+                <div className="webcam-loading">
+                  <div className="loading-spinner"></div>
+                  <p>Initializing camera...</p>
+                </div>
+              )}
+              <Webcam
+                ref={webcamRef}
+                audio={false}
+                screenshotFormat="image/jpeg"
+                videoConstraints={{
+                  width: 480,
+                  height: 480,
+                  facingMode: "user"
+                }}
+                className={`webcam-preview ${!isCameraReady ? 'webcam-loading' : ''}`}
+                onUserMedia={handleUserMedia}
+                onUserMediaError={handleWebcamError}
+              />
+              {isCameraReady && (
+                <p className="scan-instruction">
+                  Please look directly at the camera and ensure your face is well-lit
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="form-group password-group">
             <label htmlFor="password">Password</label>

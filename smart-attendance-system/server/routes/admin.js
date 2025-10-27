@@ -104,21 +104,32 @@ router.post('/users/whitelist', async (req, res) => {
       });
     }
 
+    // Build profile object defensively to avoid empty strings that trigger minlength validators
+    const incomingProfile = req.body.profile || {};
+    const profile = {};
+
+    if (incomingProfile.fullName && incomingProfile.fullName.toString().trim().length > 1) {
+      profile.fullName = incomingProfile.fullName.toString().trim();
+    }
+    // Auto-generate employeeId for faculty if not provided
+    if (role === 'faculty') {
+      profile.employeeId = incomingProfile.employeeId || `EMP${Date.now().toString().slice(-6)}`;
+      profile.department = incomingProfile.department || 'Computer Science';
+      profile.designation = incomingProfile.designation || 'Professor';
+    }
+    if (role === 'student') {
+      profile.rollNumber = incomingProfile.rollNumber || `ROLL${Date.now().toString().slice(-6)}`;
+      if (incomingProfile.semester) profile.semester = parseInt(incomingProfile.semester) || 1;
+    }
+
     // Create whitelisted user entry
     const user = new User({
       email: email.toLowerCase(),
       role,
       isWhitelisted: true,
       isPending: true,
-      createdBy: req.user.id,
-      profile: {
-        fullName: '',
-        employeeId: role === 'faculty' ? `EMP${Date.now().toString().slice(-6)}` : undefined,
-        department: role === 'faculty' ? 'Computer Science' : undefined,
-        designation: role === 'faculty' ? 'Professor' : undefined,
-        rollNumber: role === 'student' ? `ROLL${Date.now().toString().slice(-6)}` : undefined,
-        semester: role === 'student' ? 1 : undefined
-      }
+      createdBy: req.user && req.user.id,
+      profile
     });
 
     await user.save();

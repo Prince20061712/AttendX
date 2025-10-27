@@ -20,11 +20,32 @@ export const getUsers = async (filters = {}) => {
 // Two-step user registration process
 export const addUser = async (userData) => {
   try {
-    // Step 1: Whitelist the user
-    const whitelistResponse = await api.post('/api/admin/users/whitelist', {
+    // Step 1: Whitelist the user with complete profile data
+    const profileFromUser = userData.profile || {};
+
+    const whitelistData = {
       email: userData.email,
-      role: userData.role
-    });
+      role: userData.role,
+      profile: {
+        fullName: userData.name || profileFromUser.fullName,
+        department: userData.department || profileFromUser.department,
+        ...profileFromUser
+      }
+    };
+
+    if (userData.role === 'student') {
+      whitelistData.profile.rollNumber = userData.rollNumber || profileFromUser.rollNumber;
+      whitelistData.profile.branch = userData.branch || profileFromUser.branch;
+      whitelistData.profile.semester = parseInt(userData.semester || profileFromUser.semester) || 1;
+    } else if (userData.role === 'faculty') {
+      whitelistData.profile.employeeId = profileFromUser.employeeId || `EMP${Date.now().toString().slice(-6)}`;
+      whitelistData.profile.designation = profileFromUser.designation || 'Professor';
+      whitelistData.profile.department = userData.department || profileFromUser.department;
+    }
+
+    console.log('Whitelisting user with data:', whitelistData);
+
+    const whitelistResponse = await api.post('/api/admin/users/whitelist', whitelistData);
 
     if (!whitelistResponse.data.success) {
       throw new Error(whitelistResponse.data.message || 'Failed to whitelist user');
@@ -32,29 +53,20 @@ export const addUser = async (userData) => {
 
     // Step 2: Register the user with all required fields
     const registerData = {
-      ...userData,
+      email: userData.email,
+      password: userData.password || 'Welcome@123',
+      role: userData.role,
+      profile: whitelistData.profile,
       isPending: false,
-      password: 'Welcome@123', // Default password that user must change on first login
-      profile: {
-        ...userData.profile,
-        fullName: userData.name || userData.profile?.fullName,
-        employeeId: userData.employeeId || userData.profile?.employeeId || `EMP${Date.now().toString().slice(-6)}`,
-        department: userData.department || userData.profile?.department || 'Computer Science',
-        designation: userData.designation || userData.profile?.designation || 'Professor'
-      }
+      isWhitelisted: true
     };
 
-    // For student role, ensure required fields
-    if (userData.role === 'student') {
-      registerData.profile.rollNumber = userData.rollNumber || userData.profile?.rollNumber;
-      registerData.profile.branch = userData.branch || userData.profile?.branch;
-      registerData.profile.semester = userData.semester || userData.profile?.semester || 1;
-    }
+    console.log('Registering user with data:', registerData);
 
     const registerResponse = await api.post('/api/auth/register', registerData);
     return registerResponse.data;
   } catch (error) {
-    console.error('Error adding user:', error);
+    console.error('Error in addUser:', error);
     throw error;
   }
 };
@@ -197,11 +209,46 @@ const adminService = {
   
   // Faculty Subject Assignment
   getFacultyForAssignment,
+  getDashboardData,
+  getUsers,
+  addUser,
+  addBulkUsers,
+  getSubjects,
+  addSubject,
+  getBranches,
+  addBranch,
+  getStudentAttendance,
+  getGeneralAttendance,
+  generateReport,
+  registerFace,
+  verifyFace,
+  getFacultyForAssignment,
   getAvailableSubjectsForFaculty,
   assignSubjectToFaculty,
   getFacultyAssignments,
-  updateFacultyAssignment,
-  removeFacultyAssignment
+
+  // Faculty Subject Management
+  assignSubjectToFaculty: async (assignmentData) => {
+    const response = await api.post('/api/admin/faculty/assign-subject', {
+      ...assignmentData,
+      startDate: new Date(),
+      status: 'active'
+    });
+    return response.data;
+  },
+
+  // Enhanced faculty assignments
+  getFacultyAssignments: async (filters = {}) => {
+    const response = await api.get('/api/admin/faculty/assignments', { 
+      params: {
+        ...filters,
+        includeInactive: false,
+        sortBy: 'startDate',
+        order: 'desc'
+      } 
+    });
+    return response.data;
+  }
 };
 
 export default adminService;

@@ -15,7 +15,9 @@ import {
   EventAvailable as AttendanceIcon,
   TrendingUp as TrendingIcon,
 } from '@mui/icons-material';
-import adminService from '../../services/adminService'; // default export
+import { getDashboardData } from '../../services/adminService';
+
+const REFRESH_INTERVAL = 300000; // 5 minutes
 
 const AdminDashboard = () => {
   const [stats, setStats] = useState(null);
@@ -23,61 +25,66 @@ const AdminDashboard = () => {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    let mounted = true;
+
     const fetchStats = async () => {
       try {
         setLoading(true);
-        setError('');
-        console.log('📊 Fetching dashboard stats...');
-        
-        // ✅ Use adminService to get dashboard data
-        const data = await adminService.getDashboardData();
-        console.log('📊 Dashboard data received:', data);
-        
-        // Handle both response structures
-        setStats(data.data || data);
-      } catch (error) {
-        console.error('❌ Failed to fetch dashboard stats:', error);
-        setError('Failed to load dashboard data. Using demo data.');
-        
-        // Set fallback demo data
-        setStats({
-          totalUsers: 150,
-          totalFaculty: 15,
-          totalSubjects: 25,
-          todayAttendance: 45,
-          attendanceRate: 85,
-          overview: {
-            totalStudents: 120,
-            totalFaculty: 15,
-            totalAdmins: 3,
-            totalSubjects: 25,
-            todayPresent: 45,
-            todayTotal: 50,
-            averageAttendance: 85
-          },
-          branchStats: [
-            { branch: 'Computer Science', studentCount: 50 },
-            { branch: 'Data Science', studentCount: 35 }
-          ],
-          weeklyTrend: [
-            { day: 'Mon', attendance: 80 },
-            { day: 'Tue', attendance: 85 },
-            { day: 'Wed', attendance: 82 },
-            { day: 'Thu', attendance: 88 },
-            { day: 'Fri', attendance: 75 }
-          ],
-          recentActivities: [
-            { time: '2 hours ago', message: 'New student registered: John Doe' },
-            { time: '4 hours ago', message: 'QR code generated for Data Structures class' },
-            { time: '1 day ago', message: 'Monthly attendance report generated' }
-          ]
-        });
+        const res = await getDashboardData();
+        if (!mounted) return;
+        setStats(res.data || res);
+      } catch (err) {
+        console.error('Failed to fetch dashboard data', err);
+        if (mounted) {
+          setError('Failed to load dashboard data');
+          // fallback demo data when nothing available
+          if (!stats) {
+            setStats({
+              totalStudents: 120,
+              totalFaculty: 15,
+              totalSubjects: 25,
+              todayAttendance: 45,
+              attendanceRate: 85,
+              overview: {
+                totalStudents: 120,
+                totalFaculty: 15,
+                totalAdmins: 3,
+                totalSubjects: 25,
+                todayPresent: 45,
+                todayTotal: 50,
+                averageAttendance: 85
+              },
+              branchStats: [
+                { branch: 'Computer Science', studentCount: 50 },
+                { branch: 'Data Science', studentCount: 35 }
+              ],
+              weeklyTrend: [
+                { day: 'Mon', attendance: 80 },
+                { day: 'Tue', attendance: 85 },
+                { day: 'Wed', attendance: 82 },
+                { day: 'Thu', attendance: 88 },
+                { day: 'Fri', attendance: 75 }
+              ],
+              recentActivities: [
+                { time: '2 hours ago', message: 'New student registered: John Doe' },
+                { time: '4 hours ago', message: 'QR code generated for Data Structures class' },
+                { time: '1 day ago', message: 'Monthly attendance report generated' }
+              ]
+            });
+          }
+        }
       } finally {
-        setLoading(false);
+        if (mounted) setLoading(false);
       }
     };
 
     fetchStats();
+    const interval = setInterval(fetchStats, REFRESH_INTERVAL);
+
+    return () => {
+      mounted = false;
+      clearInterval(interval);
+    };
   }, []);
 
   const StatCard = ({ title, value, icon, color, subtitle }) => (
@@ -123,7 +130,6 @@ const AdminDashboard = () => {
     );
   }
 
-  // Handle both data structures
   const dashboardStats = stats?.data || stats;
   const overview = dashboardStats?.overview || dashboardStats;
 

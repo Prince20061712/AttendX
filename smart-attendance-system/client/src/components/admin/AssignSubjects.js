@@ -38,7 +38,7 @@ const AssignSubjects = () => {
 
   const loadFaculty = async () => {
     try {
-      const response = await adminService.getFacultyForAssignment();
+      const response = await adminService.getUsers({ role: 'faculty' });
       setFaculty(response.data || []);
     } catch (error) {
       console.error('Failed to load faculty:', error);
@@ -47,7 +47,7 @@ const AssignSubjects = () => {
   };
 
   const loadAvailableSubjects = async () => {
-    if (!selectedFaculty) return;
+    if (!selectedFaculty || !selectedBranch || !selectedYear || !selectedSemester) return;
     
     try {
       const filters = {};
@@ -80,24 +80,28 @@ const AssignSubjects = () => {
     }
 
     setLoading(true);
+    setMessage('');
+    
     try {
-      await adminService.assignSubjectToFaculty({
+      const assignment = {
         facultyId: selectedFaculty,
         subjectId: selectedSubject,
         branch: selectedBranch,
-        year: selectedYear,
-        semester: selectedSemester,
+        year: parseInt(selectedYear),
+        semester: parseInt(selectedSemester),
         academicYear: academicYear,
-        teachingHours: teachingHours
-      });
+        teachingHours: parseInt(teachingHours)
+      };
 
+      await adminService.assignSubjectToFaculty(assignment);
+      
       setMessage('Subject assigned successfully!');
       
       // Reset form
       setSelectedSubject('');
       setTeachingHours(0);
       
-      // Reload data
+      // Reload assignments to show updated data
       loadAvailableSubjects();
       loadAssignments();
     } catch (error) {
