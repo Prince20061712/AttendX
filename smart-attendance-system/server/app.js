@@ -12,59 +12,64 @@ const hpp = require('hpp');
 const app = express();
 
 // ==================== PROXY / DEPLOYMENT SETTINGS ====================
-// If the app is running behind a reverse proxy (nginx, load balancer, or
-// the CRA dev proxy), Express needs to know to trust the X-Forwarded-* headers.
-// express-rate-limit validates X-Forwarded-For when present, so we expose a
-// configurable TRUST_PROXY env var. In development we enable it by default to
-// avoid the ERR_ERL_UNEXPECTED_X_FORWARDED_FOR error when running through
-// local proxies.
-// For development, we'll set trust proxy to a specific loopback address
-const trustProxyEnv = process.env.TRUST_PROXY;
 if (process.env.NODE_ENV === 'development') {
-  // In development, only trust requests from localhost
   app.set('trust proxy', '127.0.0.1');
-} else if (typeof trustProxyEnv !== 'undefined') {
-  // In production, use explicit configuration
-  if (trustProxyEnv === 'true' || trustProxyEnv === '1') {
-    // Trust first proxy
-    app.set('trust proxy', 1);
-  } else if (Array.isArray(JSON.parse(trustProxyEnv))) {
-    // Trust specific IPs
-    app.set('trust proxy', JSON.parse(trustProxyEnv));
-  } else {
-    // Default to not trusting any proxies
-    app.set('trust proxy', false);
-  }
 } else {
-  // Default to not trusting any proxies
   app.set('trust proxy', false);
 }
 
-// ==================== SECURITY MIDDLEWARE ====================
-app.use(helmet());
-app.use(mongoSanitize());
-app.use(hpp());
-
-// ==================== CORS CONFIGURATION ====================
-// ✅ FIXED: Proper CORS configuration
+// ==================== CORS CONFIGURATION - FIXED ====================
+// ✅ FIXED: Enhanced CORS configuration
 const corsOptions = {
-  origin: ['http://localhost:3000', 'http://127.0.0.1:3000'],
-  credentials: false, // ✅ FIXED: Set to false to avoid wildcard issue
+  origin: function (origin, callback) {
+    // Allow requests with no origin (like mobile apps or curl requests)
+    if (!origin) return callback(null, true);
+    
+    const allowedOrigins = [
+      'http://localhost:3000', 
+      'http://127.0.0.1:3000',
+      'http://localhost:3001',
+      process.env.CLIENT_URL
+    ].filter(Boolean);
+    
+    if (allowedOrigins.indexOf(origin) !== -1 || process.env.NODE_ENV === 'development') {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
+  credentials: false, // ✅ Keep this as false since we're using token-based auth
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
+  allowedHeaders: [
+    'Content-Type',
+    'Authorization', 
+    'X-Requested-With',
+    'Accept',
+    'Origin',
+    'X-Device-Fingerprint'
+  ],
+  exposedHeaders: [
+    'Content-Length',
+    'Content-Type'
+  ],
+  maxAge: 86400 // 24 hours
 };
 
 app.use(cors(corsOptions));
 
-// Handle preflight requests
+// Handle preflight requests globally
 app.options('*', cors(corsOptions));
+
+// ==================== SECURITY MIDDLEWARE ====================
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: "cross-origin" }
+}));
+app.use(mongoSanitize());
+app.use(hpp());
 
 // ==================== BODY PARSING MIDDLEWARE ====================
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
-
-// ==================== STATIC FILES ====================
-app.use(express.static(path.join(__dirname, 'public')));
 
 // ==================== LOGGING MIDDLEWARE ====================
 if (process.env.NODE_ENV === 'development') {
@@ -75,49 +80,93 @@ if (process.env.NODE_ENV === 'development') {
 // ==================== RATE LIMITING ====================
 const rateLimit = require('express-rate-limit');
 
-// Configure rate limiter
+// General rate limiter
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // limit each IP to 100 requests per windowMs
-  standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
-  legacyHeaders: false, // Disable the `X-RateLimit-*` headers
-  handler: (req, res) => {
-    res.status(429).json({
-      status: 'error',
-      message: 'Too many requests, please try again later.'
-    });
+  max: 1000, // Increased limit for general API
+  message: {
+    success: false,
+    message: 'Too many requests from this IP, please try again later.'
   },
-  // Configure IP extraction based on environment
-  keyGenerator: (req) => {
-    if (process.env.NODE_ENV === 'development') {
-      // In development, use direct IP
-      return req.ip;
-    }
-    // In production, use X-Forwarded-For if trusted, otherwise direct IP
-    const forwardedFor = req.headers['x-forwarded-for'];
-    return forwardedFor ? forwardedFor.split(',')[0] : req.ip;
-  }
+  standardHeaders: true,
+  legacyHeaders: false
 });
 
-// Apply rate limiting to specific routes that need protection
+// Stricter limiter for auth routes
 const authLimiter = rateLimit({
-  ...limiter.options,
-  max: 5, // Stricter limit for auth routes
   windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 10, // Only 10 attempts per 15 minutes for auth
+  message: {
+    success: false,
+    message: 'Too many login attempts, please try again later.'
+  },
+  standardHeaders: true,
+  legacyHeaders: false
 });
 
-// Apply rate limiters to specific routes
-app.use('/api/auth/login', authLimiter); // Protect login route
-app.use('/api/auth/register', authLimiter); // Protect registration route
-app.use('/api/admin', limiter); // General rate limit for admin routes
+// Apply rate limiting
+app.use('/api/', limiter);
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/register', authLimiter);
 
 // ==================== COMPRESSION ====================
 const compression = require('compression');
 app.use(compression());
 
+// ==================== BASIC HEALTH CHECK (BEFORE ROUTES) ====================
+app.get('/api/health', (req, res) => {
+  let dbStatus = 'unknown';
+  try {
+    const mongoose = require('mongoose');
+    dbStatus = mongoose.connection.readyState === 1 ? 'connected' : 'disconnected';
+  } catch (error) {
+    dbStatus = 'mongoose-not-loaded';
+  }
+  
+  const uptime = process.uptime();
+  
+  res.json({ 
+    success: true,
+    status: 'OK',
+    timestamp: new Date().toISOString(),
+    environment: process.env.NODE_ENV || 'development',
+    database: dbStatus,
+    uptime: `${Math.floor(uptime / 60)}m ${Math.floor(uptime % 60)}s`,
+    memory: {
+      used: `${Math.round(process.memoryUsage().heapUsed / 1024 / 1024)}MB`,
+      total: `${Math.round(process.memoryUsage().heapTotal / 1024 / 1024)}MB`
+    }
+  });
+});
+
+// ==================== TEST ENDPOINTS (BEFORE ROUTES) ====================
+app.get('/api/auth/test', (req, res) => {
+  res.json({
+    success: true,
+    message: 'Auth endpoint is working!',
+    timestamp: new Date().toISOString()
+  });
+});
+
+app.get('/api/test-cors', (req, res) => {
+  res.json({
+    success: true,
+    message: 'CORS is working!',
+    timestamp: new Date().toISOString(),
+    headers: req.headers
+  });
+});
+
 // ==================== ROUTES CONFIGURATION ====================
+console.log('🔄 Loading routes...');
+
 // Authentication routes
-app.use('/api/auth', require('./routes/auth'));
+try {
+  app.use('/api/auth', require('./routes/auth'));
+  console.log('✅ Auth routes loaded');
+} catch (error) {
+  console.error('❌ Failed to load auth routes:', error.message);
+}
 
 // Admin routes
 try {
@@ -151,31 +200,14 @@ app.get('/', (req, res) => {
     message: 'Smart Attendance System API', 
     version: '1.0.0',
     timestamp: new Date().toISOString(),
+    environment: process.env.NODE_ENV || 'development',
     endpoints: {
       auth: '/api/auth',
       admin: '/api/admin',
       faculty: '/api/faculty',
       student: '/api/student',
-      health: '/api/health'
-    }
-  });
-});
-
-// Health check endpoint
-app.get('/api/health', (req, res) => {
-  const mongoose = require('mongoose');
-  const dbStatus = mongoose.connection.readyState === 1 ? 'connected' : 'disconnected';
-  const uptime = process.uptime();
-  
-  res.json({ 
-    success: true,
-    status: 'OK',
-    timestamp: new Date().toISOString(),
-    database: dbStatus,
-    uptime: `${Math.floor(uptime / 60)}m ${Math.floor(uptime % 60)}s`,
-    memory: {
-      used: `${Math.round(process.memoryUsage().heapUsed / 1024 / 1024)}MB`,
-      total: `${Math.round(process.memoryUsage().heapTotal / 1024 / 1024)}MB`
+      health: '/api/health',
+      status: '/api/status'
     }
   });
 });
@@ -186,24 +218,18 @@ app.get('/api/status', (req, res) => {
     { path: '/api/auth', methods: ['POST', 'GET'] },
     { path: '/api/admin', methods: ['GET', 'POST', 'PUT', 'DELETE'] },
     { path: '/api/faculty', methods: ['GET', 'POST', 'PUT'] },
-    { path: '/api/student', methods: ['GET', 'POST'] }
+    { path: '/api/student', methods: ['GET', 'POST'] },
+    { path: '/api/health', methods: ['GET'] },
+    { path: '/api/status', methods: ['GET'] }
   ];
   
   res.json({
     success: true,
-    message: 'API Status',
+    message: 'API Status - All Systems Operational',
     version: '1.0.0',
     environment: process.env.NODE_ENV || 'development',
     database: require('mongoose').connection.readyState === 1 ? 'connected' : 'disconnected',
-    availableRoutes: routes
-  });
-});
-
-// Test endpoint for auth
-app.get('/api/auth/test', (req, res) => {
-  res.json({
-    success: true,
-    message: 'Auth endpoint is working!',
+    availableRoutes: routes,
     timestamp: new Date().toISOString()
   });
 });
@@ -216,7 +242,15 @@ app.use('/api/*', (req, res) => {
     message: 'API endpoint not found',
     path: req.originalUrl,
     method: req.method,
-    availableEndpoints: ['/api/auth', '/api/admin', '/api/faculty', '/api/student']
+    availableEndpoints: [
+      '/api/auth',
+      '/api/admin', 
+      '/api/faculty',
+      '/api/student',
+      '/api/health',
+      '/api/status'
+    ],
+    timestamp: new Date().toISOString()
   });
 });
 
@@ -226,13 +260,23 @@ app.use('*', (req, res) => {
     success: false,
     message: 'Route not found',
     path: req.originalUrl,
-    method: req.method
+    method: req.method,
+    timestamp: new Date().toISOString()
   });
 });
 
 // Global error handler
 app.use((error, req, res, next) => {
   console.error('🚨 Global error handler:', error);
+  
+  // CORS errors
+  if (error.message.includes('CORS')) {
+    return res.status(403).json({
+      success: false,
+      message: 'CORS policy violation',
+      details: error.message
+    });
+  }
   
   // Mongoose validation error
   if (error.name === 'ValidationError') {
@@ -268,11 +312,38 @@ app.use((error, req, res, next) => {
   }
   
   // Default error response
-  res.status(error.status || 500).json({
+  const statusCode = error.status || 500;
+  res.status(statusCode).json({
     success: false,
     message: process.env.NODE_ENV === 'development' ? error.message : 'Internal server error',
-    ...(process.env.NODE_ENV === 'development' && { stack: error.stack })
+    ...(process.env.NODE_ENV === 'development' && { 
+      stack: error.stack,
+      details: error.toString()
+    }),
+    timestamp: new Date().toISOString()
   });
+});
+
+// ==================== SERVER STARTUP MESSAGE ====================
+app.on('listening', () => {
+  console.log('\n' + '='.repeat(60));
+  console.log('🚀 Smart Attendance System Server Started Successfully!');
+  console.log('='.repeat(60));
+  console.log(`📍 Environment: ${process.env.NODE_ENV || 'development'}`);
+  console.log(`🌐 Server URL: http://localhost:${process.env.PORT || 5001}`);
+  console.log(`🔗 Client URL: ${process.env.CLIENT_URL || 'http://localhost:3000'}`);
+  console.log(`📊 Database: ${require('mongoose').connection.readyState === 1 ? '✅ Connected' : '❌ Disconnected'}`);
+  console.log(`⏰ Started at: ${new Date().toLocaleString()}`);
+  console.log('='.repeat(60));
+  
+  console.log('\n📋 Available Endpoints:');
+  console.log('   GET  /              - API Root');
+  console.log('   GET  /api/health    - Health Check');
+  console.log('   GET  /api/status    - API Status');
+  console.log('   GET  /api/auth/test - Auth Test');
+  console.log('   POST /api/auth/login - User Login');
+  console.log('   POST /api/auth/register - User Registration');
+  console.log('='.repeat(60));
 });
 
 module.exports = app;

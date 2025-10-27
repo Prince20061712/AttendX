@@ -1,6 +1,4 @@
-
-// components/common/Navbar.js
-import React from 'react';
+import React, { useState } from 'react';
 import {
   AppBar,
   Toolbar,
@@ -11,29 +9,37 @@ import {
   Menu,
   MenuItem,
   Avatar,
-  Badge
+  Badge,
+  Chip,
+  useTheme,
+  useMediaQuery
 } from '@mui/material';
 import { 
   AccountCircle, 
   Menu as MenuIcon,
   Notifications,
   Settings,
-  Logout
+  Logout,
+  Brightness4,
+  Brightness7
 } from '@mui/icons-material';
 
 export const Navbar = ({ 
   user, 
   onLogout, 
-  onMenuClick, 
-  onMenuToggle, // Accept both prop names
+  onMenuToggle,
   title = "Smart Attendance System",
-  showMenuButton = true 
+  showMenuButton = true,
+  onThemeToggle,
+  darkMode = false,
+  elevation = 1,
+  position = "static"
 }) => {
-  const [anchorEl, setAnchorEl] = React.useState(null);
-  const [notificationAnchor, setNotificationAnchor] = React.useState(null);
-
-  // Use either onMenuClick or onMenuToggle
-  const handleMenuClick = onMenuClick || onMenuToggle;
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  
+  const [anchorEl, setAnchorEl] = useState(null);
+  const [notificationAnchor, setNotificationAnchor] = useState(null);
 
   const handleMenu = (event) => {
     setAnchorEl(event.currentTarget);
@@ -50,41 +56,84 @@ export const Navbar = ({
 
   const handleLogout = () => {
     handleClose();
-    if (onLogout) {
-      onLogout();
-    }
+    onLogout?.();
   };
 
   const notifications = [
-    "New student registration pending approval",
-    "Low attendance alert for CS201",
-    "System backup completed successfully"
+    { 
+      id: 1, 
+      message: "New student registration pending approval", 
+      time: "2 hours ago",
+      type: "warning"
+    },
+    { 
+      id: 2, 
+      message: "Low attendance alert for CS201", 
+      time: "1 day ago",
+      type: "error"
+    },
+    { 
+      id: 3, 
+      message: "System backup completed successfully", 
+      time: "Just now",
+      type: "success"
+    }
   ];
 
+  const getNotificationIconColor = (type) => {
+    switch (type) {
+      case 'error': return theme.palette.error.main;
+      case 'warning': return theme.palette.warning.main;
+      case 'success': return theme.palette.success.main;
+      default: return theme.palette.info.main;
+    }
+  };
+
   return (
-    <AppBar position="static" elevation={1} sx={{ backgroundColor: 'white', color: '#1e293b' }}>
-      <Toolbar>
-        {/* Menu Button - Only show if handler provided and showMenuButton is true */}
-        {handleMenuClick && showMenuButton && (
+    <AppBar 
+      position={position} 
+      elevation={elevation}
+      sx={{ 
+        backgroundColor: 'background.paper',
+        color: 'text.primary',
+        borderBottom: `1px solid ${theme.palette.divider}`,
+        backdropFilter: 'blur(10px)',
+      }}
+    >
+      <Toolbar sx={{ minHeight: { xs: 56, sm: 64 } }}>
+        {/* Menu Button */}
+        {onMenuToggle && showMenuButton && (
           <IconButton
             edge="start"
             color="inherit"
             aria-label="menu"
-            onClick={handleMenuClick}
-            sx={{ mr: 2, color: '#64748b' }}
+            onClick={onMenuToggle}
+            sx={{ 
+              mr: 2, 
+              color: 'text.secondary',
+              '&:hover': {
+                backgroundColor: theme.palette.action.hover,
+              }
+            }}
           >
             <MenuIcon />
           </IconButton>
         )}
         
+        {/* Title */}
         <Typography 
           variant="h6" 
           component="div" 
           sx={{ 
             flexGrow: 1, 
             fontWeight: 'bold', 
-            color: '#1e293b',
-            fontSize: { xs: '1rem', sm: '1.25rem' }
+            fontSize: { xs: '1rem', sm: '1.25rem' },
+            background: theme.palette.mode === 'dark' 
+              ? 'linear-gradient(45deg, #90caf9, #bb86fc)'
+              : 'linear-gradient(45deg, #1976d2, #7b1fa2)',
+            backgroundClip: 'text',
+            WebkitBackgroundClip: 'text',
+            WebkitTextFillColor: 'transparent',
           }}
         >
           {title}
@@ -92,83 +141,124 @@ export const Navbar = ({
 
         {user && (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            {/* Theme Toggle */}
+            {onThemeToggle && (
+              <IconButton
+                size="small"
+                onClick={onThemeToggle}
+                color="inherit"
+                sx={{
+                  '&:hover': {
+                    backgroundColor: theme.palette.action.hover,
+                  }
+                }}
+              >
+                {darkMode ? <Brightness7 /> : <Brightness4 />}
+              </IconButton>
+            )}
+
             {/* Notifications */}
             <IconButton
-              size="large"
-              aria-label="show notifications"
+              size="medium"
+              aria-label="notifications"
               color="inherit"
               onClick={handleNotificationMenu}
+              sx={{
+                '&:hover': {
+                  backgroundColor: theme.palette.action.hover,
+                }
+              }}
             >
-              <Badge badgeContent={3} color="error">
-                <Notifications sx={{ color: '#64748b' }} />
+              <Badge badgeContent={notifications.length} color="error" variant="dot">
+                <Notifications />
               </Badge>
             </IconButton>
 
             {/* User Menu */}
-            <IconButton
-              size="large"
-              aria-label="account of current user"
-              aria-controls="menu-appbar"
-              aria-haspopup="true"
-              onClick={handleMenu}
-              color="inherit"
-              sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
-            >
-              <Avatar 
-                sx={{ 
-                  width: 32, 
-                  height: 32, 
-                  backgroundColor: '#3b82f6',
-                  fontSize: '14px'
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Box sx={{ textAlign: 'right', display: { xs: 'none', sm: 'block' } }}>
+                <Typography variant="subtitle2" sx={{ fontWeight: 'medium' }}>
+                  {user.name || 'User'}
+                </Typography>
+                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                  {user.role ? `${user.role.charAt(0).toUpperCase()}${user.role.slice(1)}` : 'User'}
+                </Typography>
+              </Box>
+              
+              <IconButton
+                size="medium"
+                aria-label="user menu"
+                onClick={handleMenu}
+                sx={{
+                  '&:hover': {
+                    backgroundColor: theme.palette.action.hover,
+                  }
                 }}
               >
-                {user.name?.charAt(0) || user.email?.charAt(0) || 'U'}
-              </Avatar>
-              <Typography 
-                variant="body2" 
-                sx={{ 
-                  color: '#64748b', 
-                  display: { xs: 'none', sm: 'block' },
-                  maxWidth: '120px',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap'
-                }}
-              >
-                {user.name || user.email}
-              </Typography>
-            </IconButton>
+                <Avatar 
+                  sx={{ 
+                    width: 32, 
+                    height: 32, 
+                    backgroundColor: theme.palette.primary.main,
+                    fontSize: '14px',
+                    fontWeight: 'bold'
+                  }}
+                >
+                  {user.name?.charAt(0)?.toUpperCase() || user.email?.charAt(0)?.toUpperCase() || 'U'}
+                </Avatar>
+              </IconButton>
+            </Box>
 
             {/* Notifications Menu */}
             <Menu
-              id="notification-menu"
               anchorEl={notificationAnchor}
               open={Boolean(notificationAnchor)}
               onClose={handleClose}
               PaperProps={{
-                sx: { width: 320, maxHeight: 400 }
+                sx: { 
+                  width: 360, 
+                  maxHeight: 400,
+                  mt: 1.5
+                }
               }}
+              transformOrigin={{ horizontal: 'right', vertical: 'top' }}
+              anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
             >
-              <MenuItem disabled>
+              <MenuItem disabled sx={{ py: 1 }}>
                 <Typography variant="subtitle2" sx={{ fontWeight: 'bold' }}>
                   Notifications ({notifications.length})
                 </Typography>
               </MenuItem>
-              {notifications.map((notification, index) => (
-                <MenuItem key={index} onClick={handleClose} sx={{ py: 1.5 }}>
-                  <Box>
-                    <Typography variant="body2" sx={{ fontSize: '0.875rem' }}>
-                      {notification}
-                    </Typography>
-                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                      {index === 0 ? '2 hours ago' : 
-                       index === 1 ? '1 day ago' : 'Just now'}
-                    </Typography>
+              
+              {notifications.map((notification) => (
+                <MenuItem key={notification.id} onClick={handleClose} sx={{ py: 1.5 }}>
+                  <Box sx={{ width: '100%' }}>
+                    <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
+                      <Box
+                        sx={{
+                          width: 6,
+                          height: 6,
+                          borderRadius: '50%',
+                          backgroundColor: getNotificationIconColor(notification.type),
+                          mt: 0.75,
+                          flexShrink: 0
+                        }}
+                      />
+                      <Box sx={{ flexGrow: 1 }}>
+                        <Typography variant="body2" sx={{ fontSize: '0.875rem', lineHeight: 1.3 }}>
+                          {notification.message}
+                        </Typography>
+                        <Typography variant="caption" sx={{ color: 'text.secondary', mt: 0.5 }}>
+                          {notification.time}
+                        </Typography>
+                      </Box>
+                    </Box>
                   </Box>
                 </MenuItem>
               ))}
-              <MenuItem onClick={handleClose} sx={{ justifyContent: 'center' }}>
-                <Typography variant="body2" sx={{ color: '#3b82f6', fontWeight: 'medium' }}>
+              
+              <MenuItem onClick={handleClose} sx={{ justifyContent: 'center', py: 1.5 }}>
+                <Typography variant="body2" sx={{ color: 'primary.main', fontWeight: 'medium' }}>
                   View All Notifications
                 </Typography>
               </MenuItem>
@@ -176,44 +266,34 @@ export const Navbar = ({
 
             {/* User Account Menu */}
             <Menu
-              id="menu-appbar"
               anchorEl={anchorEl}
-              anchorOrigin={{
-                vertical: 'top',
-                horizontal: 'right',
-              }}
-              keepMounted
-              transformOrigin={{
-                vertical: 'top',
-                horizontal: 'right',
-              }}
               open={Boolean(anchorEl)}
               onClose={handleClose}
               PaperProps={{
-                sx: { width: 200 }
+                sx: { 
+                  width: 220,
+                  mt: 1.5
+                }
               }}
+              transformOrigin={{ horizontal: 'right', vertical: 'top' }}
+              anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
             >
-              <MenuItem onClick={handleClose}>
-                <AccountCircle sx={{ mr: 1, fontSize: '20px' }} />
+              <MenuItem onClick={handleClose} sx={{ py: 1.5 }}>
+                <AccountCircle sx={{ mr: 2, fontSize: '20px', color: 'text.secondary' }} />
                 <Typography variant="body2">My Profile</Typography>
               </MenuItem>
-              <MenuItem onClick={handleClose}>
-                <Settings sx={{ mr: 1, fontSize: '20px' }} />
+              
+              <MenuItem onClick={handleClose} sx={{ py: 1.5 }}>
+                <Settings sx={{ mr: 2, fontSize: '20px', color: 'text.secondary' }} />
                 <Typography variant="body2">Settings</Typography>
               </MenuItem>
-              <MenuItem onClick={handleLogout} sx={{ color: '#d32f2f' }}>
-                <Logout sx={{ mr: 1, fontSize: '20px' }} />
+              
+              <MenuItem onClick={handleLogout} sx={{ py: 1.5, color: 'error.main' }}>
+                <Logout sx={{ mr: 2, fontSize: '20px' }} />
                 <Typography variant="body2">Logout</Typography>
               </MenuItem>
             </Menu>
           </Box>
-        )}
-
-        {/* Show logout button if user exists but menu isn't working */}
-        {user && !onLogout && (
-          <Button color="inherit" onClick={handleLogout}>
-            Logout
-          </Button>
         )}
       </Toolbar>
     </AppBar>

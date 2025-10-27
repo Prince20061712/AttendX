@@ -10,197 +10,220 @@ import {
   Typography,
   Box,
   Avatar,
-  Chip
+  Chip,
+  useTheme,
+  Tooltip
 } from '@mui/material';
+import {
+  Dashboard,
+  People,
+  Subject,
+  Assignment,
+  Analytics,
+  Settings,
+  School,
+  CalendarToday
+} from '@mui/icons-material';
+
+const getRoleBasedItems = (role) => {
+  const baseItems = {
+    admin: [
+      { id: 'dashboard', label: 'Dashboard', icon: <Dashboard />, badge: null },
+      { id: 'users', label: 'User Management', icon: <People />, badge: '3 new' },
+      { id: 'subjects', label: 'Subject Management', icon: <Subject />, badge: null },
+      { id: 'attendance', label: 'Attendance Overview', icon: <Assignment />, badge: '12 low' },
+      { id: 'reports', label: 'Reports & Analytics', icon: <Analytics />, badge: 'new' },
+      { id: 'settings', label: 'System Settings', icon: <Settings />, badge: null },
+    ],
+    faculty: [
+      { id: 'dashboard', label: 'Dashboard', icon: <Dashboard />, badge: null },
+      { id: 'subjects', label: 'My Subjects', icon: <Subject />, badge: '2 updates' },
+      { id: 'attendance', label: 'Mark Attendance', icon: <Assignment />, badge: null },
+      { id: 'students', label: 'Student List', icon: <People />, badge: null },
+      { id: 'reports', label: 'Class Reports', icon: <Analytics />, badge: null },
+    ],
+    student: [
+      { id: 'dashboard', label: 'Dashboard', icon: <Dashboard />, badge: null },
+      { id: 'attendance', label: 'My Attendance', icon: <Assignment />, badge: null },
+      { id: 'timetable', label: 'Timetable', icon: <CalendarToday />, badge: null },
+      { id: 'subjects', label: 'My Subjects', icon: <School />, badge: null },
+      { id: 'profile', label: 'My Profile', icon: <People />, badge: null },
+    ]
+  };
+
+  return baseItems[role] || baseItems.admin;
+};
 
 export const Sidebar = ({ 
   user, 
   open, 
   onClose, 
-  items = [], 
+  items, 
   activeItem, 
   onItemClick,
-  width = 280 
+  width = 280,
+  variant = ""
 }) => {
-  // Enhanced default items with badges and status
-  const defaultItems = [
-    { 
-      id: 'dashboard', 
-      label: 'Dashboard', 
-      icon: '📊',
-      badge: null
-    },
-    { 
-      id: 'add-users', 
-      label: 'User Management', 
-      icon: '👥',
-      badge: '3 new'
-    },
-    { 
-      id: 'add-subjects', 
-      label: 'Subject Management', 
-      icon: '📚',
-      badge: null
-    },
-    { 
-      id: 'view-attendance', 
-      label: 'Attendance View', 
-      icon: '📋',
-      badge: '12 low'
-    },
-    { 
-      id: 'reports', 
-      label: 'Reports & Analytics', 
-      icon: '📈',
-      badge: 'new'
-    },
-    { 
-      id: 'settings', 
-      label: 'System Settings', 
-      icon: '⚙️',
-      badge: null
-    }
-  ];
-
-  const menuItems = items.length > 0 ? items : defaultItems;
+  const theme = useTheme();
+  
+  const menuItems = items || getRoleBasedItems(user?.role || 'admin');
 
   const handleItemClick = (itemId) => {
-    if (onItemClick) {
-      onItemClick(itemId);
-    }
-  };
-
-  const renderIcon = (icon) => {
-    if (typeof icon === 'string') {
-      return <span style={{ fontSize: '20px' }}>{icon}</span>;
-    }
-    return icon;
+    onItemClick?.(itemId);
+    onClose?.();
   };
 
   const getBadgeColor = (badge) => {
-    if (badge?.includes('new')) return '#1976d2';
-    if (badge?.includes('low')) return '#d32f2f';
-    return '#ed6c02';
+    if (badge?.includes('new')) return theme.palette.success.main;
+    if (badge?.includes('low')) return theme.palette.error.main;
+    if (badge?.includes('updates')) return theme.palette.warning.main;
+    return theme.palette.info.main;
+  };
+
+  const getRoleDisplayName = (role) => {
+    const roleMap = {
+      admin: 'Administrator',
+      faculty: 'Faculty Member',
+      student: 'Student'
+    };
+    return roleMap[role] || 'User';
   };
 
   return (
     <Drawer
-      variant="temporary"
+      variant={variant}
       open={open}
       onClose={onClose}
       ModalProps={{
         keepMounted: true,
       }}
       sx={{
-        display: { xs: 'block', lg: 'block' },
         '& .MuiDrawer-paper': { 
           boxSizing: 'border-box', 
           width,
-          backgroundColor: '#1e293b',
+          background: theme.palette.mode === 'dark' 
+            ? 'linear-gradient(180deg, #1e293b 0%, #0f172a 100%)'
+            : 'linear-gradient(180deg, #1e40af 0%, #1e3a8a 100%)',
           color: 'white',
           borderRight: 'none',
-          background: 'linear-gradient(180deg, #1e293b 0%, #0f172a 100%)'
+          boxShadow: theme.shadows[8],
         },
       }}
     >
       {/* Header Section */}
-      <Box sx={{ padding: 3, textAlign: 'center', borderBottom: '1px solid #334155' }}>
+      <Box sx={{ padding: 3, textAlign: 'center', borderBottom: `1px solid ${theme.palette.mode === 'dark' ? '#334155' : 'rgba(255,255,255,0.2)'}` }}>
         <Avatar 
           sx={{ 
-            width: 60, 
-            height: 60, 
-            margin: '0 auto 12px',
-            backgroundColor: '#3b82f6',
-            fontSize: '24px'
+            width: 64, 
+            height: 64, 
+            margin: '0 auto 16px',
+            backgroundColor: theme.palette.mode === 'dark' ? '#3b82f6' : '#60a5fa',
+            fontSize: '24px',
+            fontWeight: 'bold',
+            boxShadow: theme.shadows[4]
           }}
         >
-          {user?.name?.charAt(0) || 'A'}
+          {user?.name?.charAt(0)?.toUpperCase() || 'A'}
         </Avatar>
+        
         <Typography variant="h6" component="div" sx={{ fontWeight: 'bold', color: 'white' }}>
-          Admin Panel
+          {user?.name || 'User Name'}
         </Typography>
+        
         {user && (
-          <Typography variant="body2" sx={{ color: '#94a3b8', mt: 0.5 }}>
-            {user.name || user.email}
+          <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.8)', mt: 0.5 }}>
+            {user.email}
           </Typography>
         )}
+        
         <Chip 
-          label="Administrator" 
+          label={getRoleDisplayName(user?.role || 'admin')} 
           size="small" 
           sx={{ 
-            mt: 1, 
-            backgroundColor: '#3b82f6', 
+            mt: 1.5, 
+            backgroundColor: theme.palette.mode === 'dark' ? '#3b82f6' : '#60a5fa',
             color: 'white',
-            fontWeight: 'bold'
+            fontWeight: 'bold',
+            fontSize: '0.75rem'
           }} 
         />
       </Box>
       
       {/* Navigation Items */}
-      <List sx={{ padding: 2 }}>
+      <List sx={{ padding: 2, flexGrow: 1 }}>
         {menuItems.map((item) => (
-          <ListItem key={item.id} disablePadding sx={{ mb: 1 }}>
-            <ListItemButton
-              selected={activeItem === item.id}
-              onClick={() => handleItemClick(item.id)}
-              sx={{
-                borderRadius: '8px',
-                padding: '12px 16px',
-                '&.Mui-selected': {
-                  backgroundColor: '#3b82f6',
-                  color: 'white',
-                  '&:hover': {
-                    backgroundColor: '#2563eb',
-                  },
-                  '& .MuiListItemIcon-root': {
-                    color: 'white',
-                  }
-                },
-                '&:hover': {
-                  backgroundColor: '#334155',
-                },
-              }}
-            >
-              <ListItemIcon sx={{ 
-                color: activeItem === item.id ? 'white' : '#94a3b8',
-                minWidth: '40px'
-              }}>
-                {renderIcon(item.icon)}
-              </ListItemIcon>
-              <ListItemText 
-                primary={item.label} 
+          <ListItem key={item.id} disablePadding sx={{ mb: 0.5 }}>
+            <Tooltip title={item.label} placement="right" arrow>
+              <ListItemButton
+                selected={activeItem === item.id}
+                onClick={() => handleItemClick(item.id)}
                 sx={{
-                  '& .MuiListItemText-primary': {
-                    fontWeight: activeItem === item.id ? '600' : '400',
-                    fontSize: '14px'
-                  }
-                }}
-              />
-              {item.badge && (
-                <Chip 
-                  label={item.badge} 
-                  size="small" 
-                  sx={{ 
-                    backgroundColor: getBadgeColor(item.badge),
+                  borderRadius: '12px',
+                  padding: '12px 16px',
+                  marginBottom: '4px',
+                  '&.Mui-selected': {
+                    backgroundColor: theme.palette.mode === 'dark' ? '#3b82f6' : '#60a5fa',
                     color: 'white',
-                    fontSize: '10px',
-                    height: '20px'
-                  }} 
+                    '&:hover': {
+                      backgroundColor: theme.palette.mode === 'dark' ? '#2563eb' : '#3b82f6',
+                    },
+                    '& .MuiListItemIcon-root': {
+                      color: 'white',
+                    }
+                  },
+                  '&:hover': {
+                    backgroundColor: theme.palette.mode === 'dark' ? '#334155' : 'rgba(255,255,255,0.1)',
+                  },
+                  transition: 'all 0.2s ease-in-out',
+                }}
+              >
+                <ListItemIcon sx={{ 
+                  color: activeItem === item.id ? 'white' : 'rgba(255,255,255,0.8)',
+                  minWidth: '40px'
+                }}>
+                  {item.icon}
+                </ListItemIcon>
+                
+                <ListItemText 
+                  primary={item.label} 
+                  sx={{
+                    '& .MuiListItemText-primary': {
+                      fontWeight: activeItem === item.id ? '600' : '400',
+                      fontSize: '0.875rem'
+                    }
+                  }}
                 />
-              )}
-            </ListItemButton>
+                
+                {item.badge && (
+                  <Chip 
+                    label={item.badge} 
+                    size="small" 
+                    sx={{ 
+                      backgroundColor: getBadgeColor(item.badge),
+                      color: 'white',
+                      fontSize: '0.625rem',
+                      height: '20px',
+                      minWidth: '20px',
+                      fontWeight: 'bold'
+                    }} 
+                  />
+                )}
+              </ListItemButton>
+            </Tooltip>
           </ListItem>
         ))}
       </List>
 
       {/* Footer Section */}
-      <Box sx={{ padding: 2, marginTop: 'auto', borderTop: '1px solid #334155' }}>
-        <Typography variant="body2" sx={{ color: '#94a3b8', textAlign: 'center' }}>
-          Smart Attendance v1.0
-        </Typography>
-        <Typography variant="caption" sx={{ color: '#64748b', textAlign: 'center', display: 'block', mt: 0.5 }}>
-          © 2024 All rights reserved
-        </Typography>
+      <Box sx={{ padding: 2, borderTop: `1px solid ${theme.palette.mode === 'dark' ? '#334155' : 'rgba(255,255,255,0.2)'}` }}>
+        <Box sx={{ textAlign: 'center' }}>
+          <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.7)', display: 'block' }}>
+            Smart Attendance System
+          </Typography>
+          <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.5)', display: 'block', mt: 0.5 }}>
+            v2.1.0 • © 2024
+          </Typography>
+        </Box>
       </Box>
     </Drawer>
   );

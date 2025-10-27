@@ -7,239 +7,364 @@ const API_ENDPOINTS = {
   VERIFY: '/api/auth/verify',
   LOGOUT: '/api/auth/logout',
   REFRESH_TOKEN: '/api/auth/refresh-token',
+  VERIFY_TOKEN: '/api/auth/verify-token',
+  REGISTER_FACE: '/api/auth/register-face',
+  RESET_PASSWORD: '/api/auth/reset-password',
+  CHECK_WHITELIST: '/api/auth/check-whitelist',
 };
 
 const STORAGE_KEYS = {
   TOKEN: 'smart_attendance_token',
   REFRESH_TOKEN: 'smart_attendance_refresh_token',
   USER: 'smart_attendance_user',
+  USER_ROLE: 'smart_attendance_user_role',
+  DEVICE_FINGERPRINT: 'smart_attendance_device_fingerprint',
+  LOGIN_TIME: 'smart_attendance_login_time',
+  REGISTRATION_TIME: 'smart_attendance_registration_time',
 };
 
-// Enhanced auth service
-export const login = async (credentials) => {
-  try {
-    console.log('🔐 Starting login process...');
+// Enhanced Auth Service Class
+class AuthService {
+  // Login user with multiple authentication methods
+  async login(credentials) {
+    try {
+      console.log('🔐 Starting login process...');
 
-    // Basic validation
-    if (!credentials.email || !credentials.role) {
-      throw new Error('Email and role are required');
+      // Handle both object and parameter-based calls for compatibility
+      let email, password, role, faceData;
+      
+      if (typeof credentials === 'object') {
+        email = credentials.email;
+        password = credentials.password;
+        role = credentials.role;
+        faceData = credentials.faceData;
+      } else {
+        // Backward compatibility with old parameter style
+        email = credentials;
+        password = arguments[1];
+        role = arguments[2];
+        faceData = arguments[3];
+      }
+
+      // Basic validation
+      if (!email || !role) {
+        throw new Error('Email and role are required');
+      }
+
+      // For admin/faculty, password is required
+      if (role !== 'student' && !password) {
+        throw new Error('Password is required for admin and faculty');
+      }
+
+      const loginData = {
+        email: email.trim().toLowerCase(),
+        role: role,
+      };
+
+      // Only add password if provided
+      if (password) {
+        loginData.password = password;
+      }
+
+      // Only add faceData if provided (for students)
+      if (faceData) {
+        loginData.faceData = faceData;
+      }
+
+      console.log('🔐 Sending login request...');
+      const response = await api.post(API_ENDPOINTS.LOGIN, loginData);
+
+      if (!response.data.success) {
+        throw new Error(response.data.message || 'Login failed');
+      }
+
+      const { token, refreshToken, user, deviceFingerprint } = response.data;
+
+      // Store auth data
+      this.setTokens(token, refreshToken, deviceFingerprint);
+      this.setUser(user);
+      
+      // Store login timestamp
+      localStorage.setItem(STORAGE_KEYS.LOGIN_TIME, new Date().toISOString());
+
+      console.log('✅ Login successful for:', user.email);
+      return response.data;
+
+    } catch (error) {
+      console.error('🔐 Login failed:', error);
+      throw this.handleError(error);
     }
+  }
 
-    // For admin/faculty, password is required
-    if (credentials.role !== 'student' && !credentials.password) {
-      throw new Error('Password is required for admin and faculty');
+  // Register user
+  async register(userData) {
+    try {
+      console.log('🔐 Starting registration process...');
+
+      // Basic validation
+      if (!userData.email || !userData.role) {
+        throw new Error('Email and role are required');
+      }
+
+      const registrationData = {
+        email: userData.email.trim().toLowerCase(),
+        role: userData.role,
+      };
+
+      // Add optional fields
+      if (userData.fullName) registrationData.fullName = userData.fullName.trim();
+      if (userData.password) registrationData.password = userData.password;
+      if (userData.rollNumber) registrationData.rollNumber = userData.rollNumber.trim();
+      if (userData.branch) registrationData.branch = userData.branch.trim();
+      if (userData.semester) registrationData.semester = parseInt(userData.semester);
+      if (userData.phoneNumber) registrationData.phoneNumber = userData.phoneNumber.trim();
+      if (userData.employeeId) registrationData.employeeId = userData.employeeId.trim();
+      if (userData.department) registrationData.department = userData.department.trim();
+      if (userData.designation) registrationData.designation = userData.designation.trim();
+
+      console.log('🔐 Sending registration request...');
+      const response = await api.post(API_ENDPOINTS.REGISTER, registrationData);
+
+      if (!response.data.success) {
+        throw new Error(response.data.message || 'Registration failed');
+      }
+
+      const { token, refreshToken, user, deviceFingerprint } = response.data;
+
+      // Store auth data
+      this.setTokens(token, refreshToken, deviceFingerprint);
+      this.setUser(user);
+      
+      // Store registration timestamp
+      localStorage.setItem(STORAGE_KEYS.REGISTRATION_TIME, new Date().toISOString());
+
+      console.log('✅ Registration successful for:', user.email);
+      return response.data;
+
+    } catch (error) {
+      console.error('🔐 Registration failed:', error);
+      throw this.handleError(error);
     }
+  }
 
-    const loginData = {
-      email: credentials.email.trim().toLowerCase(),
-      role: credentials.role,
-    };
-
-    // Only add password if provided
-    if (credentials.password) {
-      loginData.password = credentials.password;
+  // Logout user
+  async logout() {
+    try {
+      const refreshToken = this.getRefreshToken();
+      if (refreshToken) {
+        await api.post(API_ENDPOINTS.LOGOUT, { refreshToken });
+      }
+    } catch (error) {
+      console.error('Logout API call failed:', error);
+    } finally {
+      this.clearAuth();
+      console.log('✅ User logged out successfully');
     }
+  }
 
-    // Only add faceData if provided (for students)
-    if (credentials.faceData) {
-      loginData.faceData = credentials.faceData;
+  // Refresh token
+  async refreshToken() {
+    try {
+      const refreshToken = this.getRefreshToken();
+      if (!refreshToken) {
+        throw new Error('No refresh token available');
+      }
+
+      const response = await api.post(API_ENDPOINTS.REFRESH_TOKEN, {
+        refreshToken
+      });
+
+      if (response.data.success) {
+        const { token, refreshToken: newRefreshToken, deviceFingerprint } = response.data;
+        
+        this.setTokens(token, newRefreshToken, deviceFingerprint);
+        return token;
+      } else {
+        throw new Error(response.data.message || 'Token refresh failed');
+      }
+    } catch (error) {
+      console.error('Token refresh failed:', error);
+      
+      // If refresh fails, clear auth data
+      this.clearAuth();
+      
+      throw this.handleError(error);
     }
+  }
 
-    console.log('🔐 Sending login request...');
-    const response = await api.post(API_ENDPOINTS.LOGIN, loginData);
-
-    if (!response.data.success) {
-      throw new Error(response.data.message || 'Login failed');
+  // Verify token
+  async verifyToken() {
+    try {
+      const deviceFingerprint = this.getDeviceFingerprint();
+      const response = await api.get(API_ENDPOINTS.VERIFY, {
+        headers: deviceFingerprint ? {
+          'X-Device-Fingerprint': deviceFingerprint
+        } : {}
+      });
+      return response.data;
+    } catch (error) {
+      throw this.handleError(error);
     }
+  }
 
-    const { token, refreshToken, user } = response.data;
+  // Register face
+  async registerFace(faceData) {
+    try {
+      const response = await api.post(API_ENDPOINTS.REGISTER_FACE, { faceData });
+      return response.data;
+    } catch (error) {
+      throw this.handleError(error);
+    }
+  }
 
-    // Store auth data
+  // Reset password
+  async resetPassword(currentPassword, newPassword) {
+    try {
+      const response = await api.post(API_ENDPOINTS.RESET_PASSWORD, {
+        currentPassword,
+        newPassword
+      });
+      return response.data;
+    } catch (error) {
+      throw this.handleError(error);
+    }
+  }
+
+  // Check if email is whitelisted (for registration)
+  async checkEmailWhitelist(email) {
+    try {
+      const response = await api.get(API_ENDPOINTS.CHECK_WHITELIST, {
+        params: { email: email.toLowerCase() }
+      });
+      return response.data;
+    } catch (error) {
+      throw this.handleError(error);
+    }
+  }
+
+  // Token management
+  setTokens(token, refreshToken, deviceFingerprint = null) {
     localStorage.setItem(STORAGE_KEYS.TOKEN, token);
-    localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
-    
     if (refreshToken) {
       localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, refreshToken);
+    }
+    if (deviceFingerprint) {
+      localStorage.setItem(STORAGE_KEYS.DEVICE_FINGERPRINT, deviceFingerprint);
     }
 
     // Set default authorization header
     api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-
-    console.log('✅ Login successful for:', user.email);
-    return response.data;
-
-  } catch (error) {
-    console.error('🔐 Login failed:', error);
-    
-    let errorMessage = 'Login failed';
-    if (error.response?.data?.message) {
-      errorMessage = error.response.data.message;
-    } else if (error.message) {
-      errorMessage = error.message;
-    }
-    
-    throw new Error(errorMessage);
   }
-};
 
-export const register = async (userData) => {
-  try {
-    console.log('🔐 Starting registration process...');
+  getToken() {
+    return localStorage.getItem(STORAGE_KEYS.TOKEN);
+  }
 
-    // Basic validation
-    if (!userData.email || !userData.role || !userData.fullName) {
-      throw new Error('Email, role, and full name are required');
-    }
+  getRefreshToken() {
+    return localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
+  }
 
-    const registrationData = {
-      fullName: userData.fullName.trim(),
-      email: userData.email.trim().toLowerCase(),
-      role: userData.role,
-      password: userData.password,
-    };
+  getDeviceFingerprint() {
+    return localStorage.getItem(STORAGE_KEYS.DEVICE_FINGERPRINT);
+  }
 
-    // Student-specific fields
-    if (userData.role === 'student') {
-      if (userData.rollNumber) registrationData.rollNumber = userData.rollNumber.trim();
-      if (userData.branch) registrationData.branch = userData.branch.trim();
-      if (userData.semester) registrationData.semester = parseInt(userData.semester);
-    }
-
-    // Optional fields
-    if (userData.phoneNumber) registrationData.phoneNumber = userData.phoneNumber.trim();
-
-    console.log('🔐 Sending registration request...');
-    const response = await api.post(API_ENDPOINTS.REGISTER, registrationData);
-
-    if (!response.data.success) {
-      throw new Error(response.data.message || 'Registration failed');
-    }
-
-    const { token, refreshToken, user } = response.data;
-
-    // Store auth data
-    localStorage.setItem(STORAGE_KEYS.TOKEN, token);
+  setUser(user) {
     localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
-    
-    if (refreshToken) {
-      localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, refreshToken);
-    }
-
-    api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-
-    console.log('✅ Registration successful for:', user.email);
-    return response.data;
-
-  } catch (error) {
-    console.error('🔐 Registration failed:', error);
-    
-    let errorMessage = 'Registration failed';
-    if (error.response?.data?.message) {
-      errorMessage = error.response.data.message;
-    } else if (error.message) {
-      errorMessage = error.message;
-    }
-    
-    throw new Error(errorMessage);
+    localStorage.setItem(STORAGE_KEYS.USER_ROLE, user.role);
   }
-};
 
-export const logout = async () => {
-  try {
-    const token = getToken();
-    if (token) {
-      await api.post(API_ENDPOINTS.LOGOUT);
-    }
-  } catch (error) {
-    console.error('Logout API call failed:', error);
-  } finally {
-    clearAuth();
-    console.log('✅ User logged out successfully');
+  getCurrentUser() {
+    const userStr = localStorage.getItem(STORAGE_KEYS.USER);
+    return userStr ? JSON.parse(userStr) : null;
   }
-};
 
-export const clearAuth = () => {
-  Object.values(STORAGE_KEYS).forEach(key => {
-    localStorage.removeItem(key);
-  });
-  delete api.defaults.headers.common['Authorization'];
-};
-
-export const isAuthenticated = () => {
-  const token = localStorage.getItem(STORAGE_KEYS.TOKEN);
-  const user = localStorage.getItem(STORAGE_KEYS.USER);
-  return !!(token && user);
-};
-
-export const getCurrentUser = () => {
-  const userStr = localStorage.getItem(STORAGE_KEYS.USER);
-  return userStr ? JSON.parse(userStr) : null;
-};
-
-export const getToken = () => {
-  return localStorage.getItem(STORAGE_KEYS.TOKEN);
-};
-
-export const verifyToken = async () => {
-  try {
-    const token = getToken();
-    if (!token) {
-      return { success: false, message: 'No token found' };
-    }
-
-    const response = await api.get(API_ENDPOINTS.VERIFY);
-    return response.data;
-  } catch (error) {
-    console.error('Token verification failed:', error);
-    
-    // If token is invalid, clear auth data
-    if (error.response?.status === 401) {
-      clearAuth();
-    }
-    
-    return { 
-      success: false, 
-      message: error.response?.data?.message || 'Token verification failed' 
-    };
+  getUserRole() {
+    return localStorage.getItem(STORAGE_KEYS.USER_ROLE);
   }
-};
 
-export const refreshToken = async () => {
-  try {
-    const refreshToken = localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
-    if (!refreshToken) {
-      throw new Error('No refresh token available');
-    }
-
-    const response = await api.post(API_ENDPOINTS.REFRESH_TOKEN, {
-      refreshToken
+  clearAuth() {
+    Object.values(STORAGE_KEYS).forEach(key => {
+      localStorage.removeItem(key);
+    });
+    
+    // Also clear legacy storage keys for compatibility
+    const legacyKeys = ['token', 'refreshToken', 'user', 'userRole', 'deviceFingerprint', 'loginTime', 'registrationTime'];
+    legacyKeys.forEach(key => {
+      localStorage.removeItem(key);
     });
 
-    if (response.data.success) {
-      const { token, refreshToken: newRefreshToken } = response.data;
-      
-      localStorage.setItem(STORAGE_KEYS.TOKEN, token);
-      if (newRefreshToken) {
-        localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, newRefreshToken);
-      }
-      
-      api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-      
-      return response.data;
-    } else {
-      throw new Error(response.data.message || 'Token refresh failed');
-    }
-  } catch (error) {
-    console.error('Token refresh failed:', error);
-    
-    // If refresh fails, clear auth data
-    clearAuth();
-    
-    throw new Error(error.response?.data?.message || 'Token refresh failed');
+    delete api.defaults.headers.common['Authorization'];
   }
-};
 
-// Token interceptor to handle automatic refresh
+  isAuthenticated() {
+    const token = this.getToken();
+    if (!token) return false;
+
+    try {
+      // Basic token expiration check (without full validation)
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      return payload.exp * 1000 > Date.now();
+    } catch {
+      return false;
+    }
+  }
+
+  getAuthHeader() {
+    const token = this.getToken();
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  }
+
+  // Get session info
+  getSessionInfo() {
+    return {
+      isAuthenticated: this.isAuthenticated(),
+      user: this.getCurrentUser(),
+      loginTime: localStorage.getItem(STORAGE_KEYS.LOGIN_TIME),
+      clientVersion: process.env.REACT_APP_VERSION
+    };
+  }
+
+  // Enhanced error handling
+  handleError(error) {
+    console.error('Auth Service Error:', error);
+
+    if (error.response) {
+      // Server responded with error status
+      return {
+        message: error.response.data.message || 'An error occurred',
+        status: error.response.status,
+        data: error.response.data,
+        code: error.response.data.code
+      };
+    } else if (error.request) {
+      // Request made but no response received
+      if (error.code === 'NETWORK_ERROR' || error.code === 'ECONNREFUSED') {
+        return {
+          message: 'Cannot connect to server. Please make sure the backend is running on port 5001.',
+          status: 0,
+          code: 'SERVER_OFFLINE'
+        };
+      }
+      return {
+        message: 'Network error. Please check your connection.',
+        status: 0,
+        code: 'NETWORK_ERROR'
+      };
+    } else {
+      // Something else happened
+      return {
+        message: error.message || 'An unexpected error occurred',
+        status: -1,
+        code: 'UNKNOWN_ERROR'
+      };
+    }
+  }
+}
+
+// Create singleton instance
+const authService = new AuthService();
+
+// Add token interceptor to handle automatic refresh
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
@@ -250,15 +375,17 @@ api.interceptors.response.use(
       originalRequest._retry = true;
 
       try {
-        await refreshToken();
+        await authService.refreshToken();
         
         // Retry the original request with new token
-        originalRequest.headers['Authorization'] = `Bearer ${getToken()}`;
+        originalRequest.headers['Authorization'] = `Bearer ${authService.getToken()}`;
         return api(originalRequest);
       } catch (refreshError) {
         // If refresh fails, redirect to login
-        clearAuth();
-        window.location.href = '/login';
+        authService.clearAuth();
+        if (!window.location.pathname.includes('/login')) {
+          window.location.href = '/login?session=expired';
+        }
         return Promise.reject(refreshError);
       }
     }
@@ -268,21 +395,24 @@ api.interceptors.response.use(
 );
 
 // Initialize auth header if token exists
-const token = getToken();
+const token = authService.getToken();
 if (token) {
   api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
 }
 
-const authService = {
-  login,
-  register,
-  logout,
-  clearAuth,
-  isAuthenticated,
-  getCurrentUser,
-  getToken,
-  verifyToken,
-  refreshToken,
-};
+// Export individual functions for functional usage (compatibility)
+export const login = (credentials) => authService.login(credentials);
+export const register = (userData) => authService.register(userData);
+export const logout = () => authService.logout();
+export const clearAuth = () => authService.clearAuth();
+export const isAuthenticated = () => authService.isAuthenticated();
+export const getCurrentUser = () => authService.getCurrentUser();
+export const getToken = () => authService.getToken();
+export const verifyToken = () => authService.verifyToken();
+export const refreshToken = () => authService.refreshToken();
+export const registerFace = (faceData) => authService.registerFace(faceData);
+export const resetPassword = (currentPassword, newPassword) => 
+  authService.resetPassword(currentPassword, newPassword);
+export const checkEmailWhitelist = (email) => authService.checkEmailWhitelist(email);
 
 export default authService;

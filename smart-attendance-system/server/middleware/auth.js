@@ -4,6 +4,9 @@ const User = require('../models/User');
 // Token blacklist (use Redis in production)
 const tokenBlacklist = new Set();
 
+// Rate limiting storage (use Redis in production)
+const rateLimitMap = new Map();
+
 // Main authentication middleware with enhanced security
 const authenticate = async (req, res, next) => {
   try {
@@ -13,7 +16,7 @@ const authenticate = async (req, res, next) => {
     if (!token) {
       return res.status(401).json({
         success: false,
-        message: 'Access denied. No authentication token provided.'
+        message: 'Access token required'
       });
     }
 
@@ -21,41 +24,52 @@ const authenticate = async (req, res, next) => {
     if (tokenBlacklist.has(token)) {
       return res.status(401).json({
         success: false,
-        message: 'Token has been invalidated. Please login again.'
+        message: 'Token has been invalidated. Please login again.',
+        error: 'INVALIDATED_TOKEN'
       });
     }
 
     // Verify token
     if (!process.env.JWT_SECRET) {
-      throw new Error('JWT_SECRET is not configured');
+      console.warn('JWT_SECRET is not configured, using fallback key');
     }
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    
+    const decoded = jwt.verify(
+      token, 
+      process.env.JWT_SECRET || 'fallback_secret_key_development'
+    );
     
     // Verify user exists and is active
-    const user = await User.findById(decoded.userId).select('-password -faceDescriptor');
+    const user = await User.findById(decoded.userId).select('-password -faceDescriptor -temporaryPassword');
     if (!user) {
       return res.status(401).json({
         success: false,
-        message: 'User account not found. Token invalid.'
+        message: 'User not found',
+        error: 'USER_NOT_FOUND'
       });
     }
 
     if (!user.isActive) {
       return res.status(401).json({
         success: false,
-        message: 'Account is deactivated. Please contact administrator.'
+        message: 'Account deactivated',
+        error: 'ACCOUNT_DEACTIVATED'
       });
     }
 
-    // Attach user information to request
-    req.user = {
-      id: user._id,
-      email: user.email,
-      role: user.role,
-      name: user.name || user.profile?.fullName,
-      profile: user.profile
-    };
-    req.token = token; // Attach token for potential blacklisting
+    // Check if user can login based on whitelist status
+    if (!user.canLogin()) {
+      return res.status(401).json({
+        success: false,
+        message: 'Account not authorized for login',
+        error: 'LOGIN_UNAUTHORIZED'
+      });
+    }
+
+    // Attach user information to request (compatible with both versions)
+    req.user = user;
+    req.userId = user._id;
+    req.token = token;
     
     next();
   } catch (error) {
@@ -65,27 +79,29 @@ const authenticate = async (req, res, next) => {
     if (error.name === 'TokenExpiredError') {
       return res.status(401).json({
         success: false,
-        message: 'Authentication token has expired. Please login again.'
+        message: 'Token expired',
+        error: 'EXPIRED_TOKEN'
       });
     }
     
     if (error.name === 'JsonWebTokenError') {
       return res.status(401).json({
         success: false,
-        message: 'Invalid authentication token.'
+        message: 'Invalid token',
+        error: 'INVALID_TOKEN'
       });
     }
     
     // Generic error response
     res.status(401).json({
       success: false,
-      message: 'Authentication failed. Please login again.'
+      message: 'Authentication failed'
     });
   }
 };
 
-// Role-based access control middleware
-const requireRole = (allowedRoles) => {
+// Role-based access control middleware (compatible with both versions)
+const authorizeRoles = (...roles) => {
   return (req, res, next) => {
     if (!req.user) {
       return res.status(401).json({
@@ -93,38 +109,38 @@ const requireRole = (allowedRoles) => {
         message: 'Authentication required'
       });
     }
-    
-    // Handle both single role and array of roles
-    const roles = Array.isArray(allowedRoles) ? allowedRoles : [allowedRoles];
-    
+
     if (!roles.includes(req.user.role)) {
       return res.status(403).json({
         success: false,
-        message: `Access denied. Required role(s): ${roles.join(', ')}. Your role: ${req.user.role}`
+        message: `Insufficient permissions. Required roles: ${roles.join(', ')}`,
+        error: 'INSUFFICIENT_PERMISSIONS'
       });
     }
-    
+
     next();
   };
 };
 
-// Optional authentication middleware
+// Alias for requireRole to maintain compatibility
+const requireRole = authorizeRoles;
+
+// Optional authentication middleware (combined from both versions)
 const optionalAuth = async (req, res, next) => {
   try {
     const token = getTokenFromRequest(req);
     
     if (token && !tokenBlacklist.has(token)) {
-      const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback_secret_key_development');
-      const user = await User.findById(decoded.userId).select('-password -faceDescriptor');
+      const decoded = jwt.verify(
+        token, 
+        process.env.JWT_SECRET || 'fallback_secret_key_development'
+      );
       
-      if (user && user.isActive) {
-        req.user = {
-          id: user._id,
-          email: user.email,
-          role: user.role,
-          name: user.name || user.profile?.fullName,
-          profile: user.profile
-        };
+      const user = await User.findById(decoded.userId).select('-password -faceDescriptor -temporaryPassword');
+      
+      if (user && user.isActive && user.canLogin()) {
+        req.user = user;
+        req.userId = user._id;
         req.token = token;
         req.isAuthenticated = true;
       } else {
@@ -142,17 +158,11 @@ const optionalAuth = async (req, res, next) => {
   }
 };
 
-// Admin-only middleware (convenience wrapper)
-const requireAdmin = requireRole('admin');
-
-// Faculty or Admin middleware
-const requireFacultyOrAdmin = requireRole(['faculty', 'admin']);
-
-// Student-only middleware
-const requireStudent = requireRole('student');
-
-// Faculty-only middleware
-const requireFaculty = requireRole('faculty');
+// Convenience role middleware (from new version)
+const requireAdmin = authorizeRoles('admin');
+const requireFaculty = authorizeRoles('faculty');
+const requireStudent = authorizeRoles('student');
+const requireFacultyOrAdmin = authorizeRoles('faculty', 'admin');
 
 // Token blacklisting function
 const blacklistToken = (token) => {
@@ -179,7 +189,7 @@ const blacklistToken = (token) => {
 
 // Get token from various sources
 function getTokenFromRequest(req) {
-  // From Authorization header
+  // From Authorization header (primary source)
   const authHeader = req.header('Authorization');
   if (authHeader && authHeader.startsWith('Bearer ')) {
     return authHeader.replace('Bearer ', '');
@@ -198,7 +208,7 @@ function getTokenFromRequest(req) {
   return null;
 }
 
-// Simple authenticate function (minimal version)
+// Simple authenticate function (minimal version - compatible with old code)
 const simpleAuthenticate = async (req, res, next) => {
   try {
     const token = getTokenFromRequest(req);
@@ -210,7 +220,10 @@ const simpleAuthenticate = async (req, res, next) => {
       });
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback_secret_key_development');
+    const decoded = jwt.verify(
+      token, 
+      process.env.JWT_SECRET || 'fallback_secret_key_development'
+    );
     
     const user = await User.findById(decoded.userId).select('-password -faceDescriptor');
     if (!user || !user.isActive) {
@@ -220,11 +233,8 @@ const simpleAuthenticate = async (req, res, next) => {
       });
     }
 
-    req.user = {
-      id: user._id,
-      email: user.email,
-      role: user.role
-    };
+    req.user = user;
+    req.userId = user._id;
     next();
   } catch (error) {
     res.status(401).json({ 
@@ -233,6 +243,9 @@ const simpleAuthenticate = async (req, res, next) => {
     });
   }
 };
+
+// Alias for backward compatibility
+const authenticateToken = authenticate;
 
 // Check if user has permission for specific resource access
 const requireResourceAccess = (resourceType) => {
@@ -259,9 +272,9 @@ const requireResourceAccess = (resourceType) => {
         });
       }
 
-      // Faculty can access their own resources or students in their subjects
+      // Faculty can access their own resources
       if (req.user.role === 'faculty') {
-        if (resourceType === 'user' && resourceId === req.user.id) {
+        if (resourceType === 'user' && resourceId === req.user.id.toString()) {
           return next();
         }
         
@@ -271,13 +284,14 @@ const requireResourceAccess = (resourceType) => {
 
       // Students can only access their own resources
       if (req.user.role === 'student') {
-        if (resourceId === req.user.id) {
+        if (resourceId === req.user.id.toString()) {
           return next();
         }
         
         return res.status(403).json({
           success: false,
-          message: 'Access denied to this resource'
+          message: 'Access denied to this resource',
+          error: 'RESOURCE_ACCESS_DENIED'
         });
       }
 
@@ -293,10 +307,9 @@ const requireResourceAccess = (resourceType) => {
 };
 
 // Rate limiting helper (simple in-memory version)
-const rateLimitMap = new Map();
 const rateLimit = (windowMs = 900000, maxRequests = 100) => { // 15 minutes by default
   return (req, res, next) => {
-    const key = req.user ? req.user.id : req.ip;
+    const key = req.user ? req.user.id.toString() : req.ip;
     const now = Date.now();
     const windowStart = now - windowMs;
 
@@ -311,7 +324,8 @@ const rateLimit = (windowMs = 900000, maxRequests = 100) => { // 15 minutes by d
     if (requests.length > maxRequests) {
       return res.status(429).json({
         success: false,
-        message: 'Too many requests. Please try again later.'
+        message: 'Too many requests. Please try again later.',
+        error: 'RATE_LIMIT_EXCEEDED'
       });
     }
 
@@ -319,18 +333,54 @@ const rateLimit = (windowMs = 900000, maxRequests = 100) => { // 15 minutes by d
   };
 };
 
+// Cleanup expired tokens from blacklist (run periodically)
+const cleanupBlacklist = () => {
+  const now = Date.now();
+  for (const token of tokenBlacklist) {
+    try {
+      const decoded = jwt.decode(token);
+      if (decoded && decoded.exp && decoded.exp * 1000 < now) {
+        tokenBlacklist.delete(token);
+      }
+    } catch (error) {
+      // Remove invalid tokens
+      tokenBlacklist.delete(token);
+    }
+  }
+};
+
+// Run cleanup every hour
+setInterval(cleanupBlacklist, 60 * 60 * 1000);
+
 module.exports = {
+  // Primary authentication middleware
   authenticate,
+  authenticateToken, // alias for backward compatibility
+  
+  // Role-based authorization
+  authorizeRoles,
   requireRole,
-  optionalAuth,
   requireAdmin,
   requireFaculty,
   requireStudent,
   requireFacultyOrAdmin,
-  requireResourceAccess,
-  blacklistToken,
+  
+  // Optional and simple auth
+  optionalAuth,
   simpleAuthenticate,
+  
+  // Resource access control
+  requireResourceAccess,
+  
+  // Token management
+  blacklistToken,
+  
+  // Rate limiting
   rateLimit,
+  
+  // Utilities (for testing and internal use)
+  getTokenFromRequest,
   tokenBlacklist,
-  getTokenFromRequest
+  rateLimitMap,
+  cleanupBlacklist
 };

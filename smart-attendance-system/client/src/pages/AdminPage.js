@@ -3,58 +3,57 @@ import Navbar from '../components/common/Navbar';
 import Sidebar from '../components/common/Sidebar';
 import adminService from '../services/adminService';
 import LoadingSpinner from '../components/common/LoadingSpinner';
-import AssignSubjects from '../components/admin/AssignSubjects'; // Import the new component
+import AssignSubjects from '../components/admin/AssignSubjects';
 import './AdminPage.css';
 
 const AdminPage = ({ user, onLogout }) => {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [dashboardData, setDashboardData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
 
-  // Enhanced sidebar items with proper icons and paths
   const sidebarItems = [
     { 
       id: 'dashboard', 
       label: 'Dashboard', 
       icon: '📊',
-      path: '/admin/dashboard'
+      badge: null
     },
     { 
       id: 'add-users', 
       label: 'User Management', 
       icon: '👥',
-      path: '/admin/users'
+      badge: '3 new'
     },
     { 
       id: 'add-subjects', 
       label: 'Subject Management', 
       icon: '📚',
-      path: '/admin/subjects'
+      badge: null
     },
     { 
       id: 'assign-subjects', 
       label: 'Assign Subjects', 
       icon: '📋',
-      path: '/admin/assign-subjects'
+      badge: null
     },
     { 
       id: 'view-attendance', 
       label: 'Attendance View', 
       icon: '📋',
-      path: '/admin/attendance'
+      badge: '12 low'
     },
     { 
       id: 'reports', 
       label: 'Reports & Analytics', 
       icon: '📈',
-      path: '/admin/reports'
+      badge: 'new'
     },
     { 
       id: 'settings', 
       label: 'System Settings', 
       icon: '⚙️',
-      path: '/admin/settings'
+      badge: null
     }
   ];
 
@@ -66,11 +65,9 @@ const AdminPage = ({ user, onLogout }) => {
     try {
       setLoading(true);
       const data = await adminService.getDashboardData();
-      console.log('📊 Dashboard data received:', data);
       setDashboardData(data);
     } catch (error) {
       console.error('Failed to load dashboard data:', error);
-      // Set comprehensive fallback data
       setDashboardData({
         totalStudents: 156,
         totalFaculty: 18,
@@ -134,8 +131,9 @@ const AdminPage = ({ user, onLogout }) => {
 
   const handleSidebarItemClick = (itemId) => {
     setActiveTab(itemId);
-    setSidebarOpen(false); // Close sidebar on mobile after selection
-    console.log(`Navigating to: ${itemId}`);
+    if (window.innerWidth < 768) {
+      setSidebarOpen(false);
+    }
   };
 
   const handleMenuToggle = () => {
@@ -179,8 +177,10 @@ const AdminPage = ({ user, onLogout }) => {
           items={sidebarItems}
           activeItem={activeTab}
           onItemClick={handleSidebarItemClick}
+          variant={window.innerWidth >= 768 ? "permanent" : "temporary"}
+          width={280}
         />
-        <main className="admin-main">
+        <main className={`admin-main ${sidebarOpen ? 'sidebar-open' : 'sidebar-closed'}`}>
           <div className="content-wrapper">
             {renderContent()}
           </div>
@@ -201,7 +201,6 @@ const DashboardComponent = ({ data, loading }) => {
     );
   }
 
-  // Handle both data structures (direct properties or nested in overview)
   const stats = data.data || data;
   const overview = stats.overview || stats;
 
@@ -303,7 +302,6 @@ const AddSubjectsComponent = () => {
       setBranches(branchesData);
     } catch (error) {
       console.error('Failed to load branches:', error);
-      // Set default branches for development
       setBranches([
         { _id: 'cs', name: 'Computer Science' },
         { _id: 'it', name: 'Information Technology' },
@@ -371,7 +369,6 @@ const AddSubjectsComponent = () => {
         </div>
       )}
 
-      {/* Course Configuration */}
       <div className="course-config card">
         <h3>Course Configuration</h3>
         <div className="form-group">
@@ -387,7 +384,6 @@ const AddSubjectsComponent = () => {
         </div>
       </div>
 
-      {/* Add Branch */}
       <div className="add-branch card">
         <h3>Add New Branch</h3>
         <div className="branch-input">
@@ -402,7 +398,6 @@ const AddSubjectsComponent = () => {
         </div>
       </div>
 
-      {/* Current Branches */}
       <div className="current-branches card">
         <h3>Current Branches</h3>
         <div className="branches-list">
@@ -414,7 +409,6 @@ const AddSubjectsComponent = () => {
         </div>
       </div>
 
-      {/* Add Subject */}
       <div className="add-subject card">
         <h3>Add Subject</h3>
         <form onSubmit={addSubject}>
@@ -517,7 +511,6 @@ const AddUsersComponent = () => {
   const [message, setMessage] = useState('');
   const [bulkEmails, setBulkEmails] = useState('');
 
-  // Departments list
   const departments = [
     'Computer Science',
     'Information Technology', 
@@ -550,7 +543,6 @@ const AddUsersComponent = () => {
         department: department
       };
 
-      // Add role-specific fields
       if (userType === 'student') {
         userData.studentId = studentId;
         userData.year = parseInt(year);
@@ -561,7 +553,6 @@ const AddUsersComponent = () => {
       await adminService.addUser(userData);
       setMessage(`${userType.charAt(0).toUpperCase() + userType.slice(1)} added successfully!`);
       
-      // Reset form
       setEmail('');
       setName('');
       setPassword('');
@@ -633,7 +624,6 @@ const AddUsersComponent = () => {
         </button>
       </div>
 
-      {/* Single User Add */}
       <div className="single-user-add card">
         <h3>Add Single {userType.charAt(0).toUpperCase() + userType.slice(1)}</h3>
         <form onSubmit={addSingleUser}>
@@ -751,7 +741,6 @@ const AddUsersComponent = () => {
         </form>
       </div>
 
-      {/* Bulk User Add */}
       <div className="bulk-user-add card">
         <h3>Add Multiple {userType.charAt(0).toUpperCase() + userType.slice(1)}s</h3>
         <div className="form-group">
@@ -1075,7 +1064,6 @@ const ReportsComponent = () => {
 
   useEffect(() => {
     loadBranches();
-    // Set default dates
     const today = new Date();
     const oneWeekAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
     setStartDate(oneWeekAgo.toISOString().split('T')[0]);
@@ -1295,7 +1283,7 @@ const SettingsComponent = () => {
   );
 };
 
-// Chart Components (Simple implementations)
+// Chart Components
 const BranchAttendanceChart = ({ data }) => {
   if (!data || data.length === 0) {
     return <div className="chart-placeholder">No branch data available</div>;

@@ -10,19 +10,44 @@ const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/smart-
 
 const connectDatabase = async () => {
   try {
-    await mongoose.connect(MONGODB_URI, {
+    const conn = await mongoose.connect(MONGODB_URI, {
       useNewUrlParser: true,
       useUnifiedTopology: true,
-      serverSelectionTimeoutMS: 5000,
+      serverSelectionTimeoutMS: 10000, // Increased timeout
       socketTimeoutMS: 45000,
+      bufferCommands: false,
+      maxPoolSize: 10,
     });
     
     console.log('✅ Connected to MongoDB');
-    console.log(`📊 Database: ${mongoose.connection.name}`);
+    console.log(`📊 Database: ${conn.connection.name}`);
+    console.log(`📍 Host: ${conn.connection.host}`);
+    console.log(`🎯 Port: ${conn.connection.port}`);
     
-    return mongoose.connection;
+    // MongoDB connection event handlers
+    mongoose.connection.on('error', (err) => {
+      console.error('❌ MongoDB connection error:', err);
+    });
+
+    mongoose.connection.on('disconnected', () => {
+      console.warn('⚠️ MongoDB disconnected');
+    });
+
+    mongoose.connection.on('reconnected', () => {
+      console.log('🔁 MongoDB reconnected');
+    });
+
+    return conn.connection;
   } catch (error) {
     console.error('❌ MongoDB connection error:', error);
+    
+    // Provide more specific error messages
+    if (error.name === 'MongoNetworkError') {
+      console.error('🌐 Network error: Please check your MongoDB connection string and network connectivity');
+    } else if (error.name === 'MongooseServerSelectionError') {
+      console.error('🔌 Server selection error: MongoDB server might be down or unreachable');
+    }
+    
     process.exit(1);
   }
 };
@@ -30,99 +55,391 @@ const connectDatabase = async () => {
 // ==================== ADMIN SEEDING ====================
 const seedAdmin = async () => {
   try {
-    // Try to import the seedAdmin function
-    let seedAdminFunction;
-    try {
-      seedAdminFunction = require('./seedAdmin');
-    } catch (importError) {
-      console.log('⚠️  seedAdmin.js not found, using default admin credentials');
-      // Create a simple admin seeding function
-      const User = require('./models/User');
-      const bcrypt = require('bcryptjs');
-      
-      seedAdminFunction = async () => {
-        const adminEmail = 'princegupta09372@gmail.com';
-        const adminPassword = 'Admin123@';
-        
-        const existingAdmin = await User.findOne({ email: adminEmail, role: 'admin' });
-        
-        if (existingAdmin) {
-          console.log('✅ Admin user already exists');
-          return existingAdmin;
-        } else {
-          const hashedPassword = await bcrypt.hash(adminPassword, 12);
-          const adminUser = new User({
-            email: adminEmail,
-            password: hashedPassword,
-            role: 'admin',
-            isSystemAdmin: true,
-            isWhitelisted: true,
-            isActive: true,
-            profile: {
-              fullName: 'System Administrator',
-              employeeId: 'SYS-ADMIN-001'
-            }
-          });
-          
-          await adminUser.save();
-          console.log('✅ Default admin user created');
-          return adminUser;
-        }
-      };
-    }
+    console.log('👤 Checking admin user...');
     
-    const result = await seedAdminFunction();
-    console.log('✅ Admin user seeded/verified');
+    const User = require('./models/User');
+    const bcrypt = require('bcryptjs');
 
-    // If the seed module also exports a sample users seeder, run it
-    try {
-      if (seedAdminFunction && typeof seedAdminFunction.seedSampleUsers === 'function') {
-        await seedAdminFunction.seedSampleUsers();
-        console.log('✅ Sample faculty/student seeded');
+    const adminEmail = process.env.ADMIN_EMAIL || 'princegupta09372@gmail.com';
+    const adminPassword = process.env.ADMIN_PASSWORD || 'Admin123@';
+    
+    // Check if admin already exists
+    const existingAdmin = await User.findOne({ 
+      email: adminEmail, 
+      role: 'admin',
+      isSystemAdmin: true 
+    });
+    
+    if (existingAdmin) {
+      console.log('✅ Admin user already exists');
+      console.log('📧 Email:', adminEmail);
+      console.log('🔑 Password:', adminPassword);
+      console.log('👤 Role: Admin');
+      
+      // Update password if it's the default (for security)
+      if (adminPassword === 'Admin123@') {
+        const isDefaultPassword = await existingAdmin.comparePassword('Admin123@');
+        if (isDefaultPassword) {
+          console.warn('⚠️  Admin is using default password. Please change it for security.');
+        }
       }
-    } catch (innerErr) {
-      console.warn('⚠️ Failed to seed sample users:', innerErr.message || innerErr);
+      
+      return existingAdmin;
     }
+
+    // Create new admin user
+    console.log('👤 Creating default admin user...');
+    
+    const hashedPassword = await bcrypt.hash(adminPassword, 12);
+    const adminUser = new User({
+      email: adminEmail,
+      password: hashedPassword,
+      role: 'admin',
+      isSystemAdmin: true,
+      isWhitelisted: true,
+      isActive: true,
+      isPending: false,
+      isVerified: true,
+      profile: {
+        fullName: process.env.ADMIN_NAME || 'System Administrator',
+        employeeId: 'SYS-ADMIN-001',
+        department: 'Administration',
+        designation: 'System Administrator'
+      },
+      // Remove metadata.createdBy to avoid ObjectId validation issues
+      metadata: {
+        registrationCompleted: new Date()
+      }
+    });
+    
+    await adminUser.save();
+    console.log('✅ Default admin user created successfully');
+    console.log('📋 ADMIN CREDENTIALS:');
+    console.log('   📧 Email:', adminEmail);
+    console.log('   🔑 Password:', adminPassword);
+    console.log('   👤 Role: Administrator');
+    console.log('   🆔 Employee ID: SYS-ADMIN-001');
+    console.log('⚠️  Please change the default password after first login!');
+    
+    return adminUser;
     
   } catch (error) {
     console.error('❌ Error during admin seeding:', error);
-    // Don't exit the process - continue with server startup
     console.log('⚠️  Continuing server startup without admin seeding...');
+    return null;
+  }
+};
+
+// ==================== SAMPLE DATA SEEDING ====================
+const seedSampleData = async () => {
+  try {
+    console.log('📚 Checking sample data...');
+    
+    const User = require('./models/User');
+    const Branch = require('./models/Branch');
+    const Subject = require('./models/Subject');
+
+    // Check if sample data already exists
+    const sampleFacultyCount = await User.countDocuments({ 
+      role: 'faculty', 
+      email: /sample|test/i 
+    });
+    
+    const sampleStudentCount = await User.countDocuments({ 
+      role: 'student', 
+      email: /sample|test/i 
+    });
+
+    if (sampleFacultyCount > 0 || sampleStudentCount > 0) {
+      console.log('✅ Sample data already exists');
+      return;
+    }
+
+    // Only seed sample data in development
+    if (process.env.NODE_ENV !== 'development') {
+      console.log('📝 Sample data seeding skipped in production');
+      return;
+    }
+
+    console.log('📚 Seeding sample data...');
+
+    // Seed sample branches
+    const branches = [
+      { name: 'Computer Science', code: 'CSE' },
+      { name: 'Information Technology', code: 'IT' },
+      { name: 'Electronics and Communication', code: 'ECE' },
+      { name: 'Mechanical Engineering', code: 'ME' },
+      { name: 'Civil Engineering', code: 'CE' }
+    ];
+
+    for (const branchData of branches) {
+      const existingBranch = await Branch.findOne({ code: branchData.code });
+      if (!existingBranch) {
+        await Branch.create(branchData);
+      }
+    }
+
+    console.log('✅ Sample branches seeded');
+
+    // Get branch references
+    const cseBranch = await Branch.findOne({ code: 'CSE' });
+    const itBranch = await Branch.findOne({ code: 'IT' });
+
+    // Seed sample faculty
+    const facultyUsers = [
+      {
+        email: 'faculty.cs@example.com',
+        password: 'Faculty123@',
+        role: 'faculty',
+        isWhitelisted: true,
+        isActive: true,
+        isPending: false,
+        isVerified: true,
+        profile: {
+          fullName: 'Dr. Computer Science',
+          employeeId: 'FAC-CS-001',
+          department: 'Computer Science',
+          designation: 'Professor'
+        }
+      },
+      {
+        email: 'faculty.it@example.com',
+        password: 'Faculty123@',
+        role: 'faculty',
+        isWhitelisted: true,
+        isActive: true,
+        isPending: false,
+        isVerified: true,
+        profile: {
+          fullName: 'Dr. Information Technology',
+          employeeId: 'FAC-IT-001',
+          department: 'Information Technology',
+          designation: 'Associate Professor'
+        }
+      }
+    ];
+
+    console.log('👨‍🏫 FACULTY CREDENTIALS:');
+    for (const facultyData of facultyUsers) {
+      const existingFaculty = await User.findOne({ email: facultyData.email });
+      if (!existingFaculty) {
+        const user = new User(facultyData);
+        await user.save();
+        console.log(`   📧 ${facultyData.email} | 🔑 ${facultyData.password} | 🆔 ${facultyData.profile.employeeId}`);
+      }
+    }
+
+    console.log('✅ Sample faculty users seeded');
+
+    // Seed sample students - FIXED: Add required academicInfo.year field
+    const studentUsers = [
+      {
+        email: 'student1.cs@example.com',
+        role: 'student',
+        isWhitelisted: true,
+        isActive: true,
+        isPending: false,
+        isVerified: true,
+        profile: {
+          fullName: 'Alice Johnson',
+          rollNumber: 'CS2024001',
+          branch: cseBranch._id,
+          semester: 3
+        },
+        academicInfo: {
+          year: 2, // Required field
+          section: 'A',
+          batch: '2024'
+        }
+      },
+      {
+        email: 'student2.it@example.com',
+        role: 'student',
+        isWhitelisted: true,
+        isActive: true,
+        isPending: false,
+        isVerified: true,
+        profile: {
+          fullName: 'Bob Smith',
+          rollNumber: 'IT2024001',
+          branch: itBranch._id,
+          semester: 5
+        },
+        academicInfo: {
+          year: 3, // Required field
+          section: 'B',
+          batch: '2024'
+        }
+      }
+    ];
+
+    console.log('👨‍🎓 STUDENT CREDENTIALS:');
+    for (const studentData of studentUsers) {
+      const existingStudent = await User.findOne({ email: studentData.email });
+      if (!existingStudent) {
+        const user = new User(studentData);
+        await user.save();
+        console.log(`   📧 ${studentData.email} | 🆔 ${studentData.profile.rollNumber} | 📚 Semester ${studentData.profile.semester}`);
+      }
+    }
+
+    console.log('✅ Sample student users seeded');
+
+    // Display all credentials in a nice summary
+    console.log('\n📋 ALL SEEDED CREDENTIALS SUMMARY:');
+    console.log('================================');
+    console.log('👤 ADMINISTRATOR:');
+    console.log('   📧 princegupta09372@gmail.com');
+    console.log('   🔑 Admin123@');
+    console.log('   👤 Role: Administrator');
+    console.log('   🆔 Employee ID: SYS-ADMIN-001');
+    
+    console.log('\n👨‍🏫 FACULTY USERS:');
+    facultyUsers.forEach(faculty => {
+      console.log(`   📧 ${faculty.email}`);
+      console.log(`   🔑 ${faculty.password}`);
+      console.log(`   👤 ${faculty.profile.fullName}`);
+      console.log(`   🆔 ${faculty.profile.employeeId}`);
+      console.log('   ---');
+    });
+    
+    console.log('\n👨‍🎓 STUDENT USERS:');
+    studentUsers.forEach(student => {
+      console.log(`   📧 ${student.email}`);
+      console.log(`   👤 ${student.profile.fullName}`);
+      console.log(`   🆔 ${student.profile.rollNumber}`);
+      console.log(`   📚 Semester ${student.profile.semester}`);
+      console.log('   ---');
+    });
+    
+    console.log('================================\n');
+    
+  } catch (error) {
+    console.error('❌ Error seeding sample data:', error);
+    // Don't stop server startup for sample data errors
+  }
+};
+
+// ==================== ROUTE REGISTRATION ====================
+const registerRoutes = () => {
+  try {
+    console.log('🛣️  Registering routes...');
+    
+    // Import route files
+    const facultyAssignmentRoutes = require('./routes/admin/facultyAssignments');
+    
+    // Register routes
+    app.use('/api/admin/faculty-assignments', facultyAssignmentRoutes);
+    
+    console.log('✅ Faculty assignments routes registered');
+  } catch (error) {
+    console.error('❌ Error registering faculty assignments routes:', error);
+    // Don't stop server startup if route registration fails
   }
 };
 
 // ==================== SERVER STARTUP ====================
 const startServer = async () => {
   try {
-    // Connect to database
+    console.log('🚀 Starting Smart Attendance System Server...');
+    console.log('📋 Initialization Steps:');
+    console.log('   1. 🔌 Connect to MongoDB');
+    console.log('   2. 👤 Seed admin user');
+    console.log('   3. 📚 Seed sample data (development only)');
+    console.log('   4. 🛣️  Register routes');
+    console.log('   5. 🌐 Start HTTP server');
+    console.log('='.repeat(50));
+
+    // Step 1: Connect to database
     await connectDatabase();
     
-    // Seed admin user (with error handling)
+    // Step 2: Seed admin user
     await seedAdmin();
     
-    // Start server
+    // Step 3: Seed sample data (development only)
+    if (process.env.NODE_ENV === 'development') {
+      await seedSampleData();
+    }
+
+    // Step 4: Register routes
+    registerRoutes();
+
+    // Step 5: Start server
     const PORT = process.env.PORT || 5001;
-    const server = app.listen(PORT, '0.0.0.0', () => {
+    const HOST = process.env.HOST || '0.0.0.0';
+    
+    const server = app.listen(PORT, HOST, () => {
       console.log('\n' + '='.repeat(50));
-      console.log('🚀 Smart Attendance System Server Started');
+      console.log('🎉 Smart Attendance System Server Started');
       console.log('='.repeat(50));
-      console.log(`✅ Server running on port: ${PORT}`);
+      console.log(`✅ Server running on: http://${HOST}:${PORT}`);
       console.log(`🌐 Environment: ${process.env.NODE_ENV || 'development'}`);
       console.log(`📊 Database: ${mongoose.connection.name}`);
       console.log(`🔗 Client URL: ${process.env.CLIENT_URL || 'http://localhost:3000'}`);
+      console.log(`⏰ Started at: ${new Date().toLocaleString()}`);
       console.log('='.repeat(50));
       
       // Display available routes
-      console.log('\n📋 Available Routes:');
-      console.log('   GET     /                 - API Information');
-      console.log('   GET     /api/health       - Health Check');
-      console.log('   GET     /api/status       - API Status');
-      console.log('   POST    /api/auth/login   - User Login');
-      console.log('   POST    /api/auth/register - User Registration');
-      console.log('   [ADMIN] /api/admin/*      - Admin Endpoints');
-      console.log('   [FACULTY] /api/faculty/*  - Faculty Endpoints');
-      console.log('   [STUDENT] /api/student/*  - Student Endpoints');
+      console.log('\n📋 Available API Routes:');
+      console.log('   AUTHENTICATION');
+      console.log('   POST    /api/auth/login        - User Login');
+      console.log('   POST    /api/auth/register     - User Registration');
+      console.log('   POST    /api/auth/logout       - User Logout');
+      console.log('   POST    /api/auth/refresh-token - Refresh Token');
+      console.log('   POST    /api/auth/verify-face  - Face Verification');
+      
+      console.log('\n   FACE RECOGNITION');
+      console.log('   GET     /api/face/status       - Service Status');
+      console.log('   POST    /api/face/detect       - Face Detection');
+      console.log('   POST    /api/face/compare      - Face Comparison');
+      console.log('   POST    /api/face/register     - Face Registration');
+      console.log('   POST    /api/face/verify       - Face Verification');
+      
+      console.log('\n   ADMIN ROUTES');
+      console.log('   GET     /api/admin/dashboard   - Dashboard Data');
+      console.log('   GET     /api/admin/users       - User Management');
+      console.log('   POST    /api/admin/users       - Add User');
+      console.log('   GET     /api/admin/faculty-assignments - Faculty Assignments'); // ADD THIS LINE
+      console.log('   GET     /api/admin/attendance  - Attendance Reports');
+      
+      console.log('\n   FACULTY ROUTES');
+      console.log('   GET     /api/faculty/subjects  - Faculty Subjects');
+      console.log('   POST    /api/faculty/attendance - Mark Attendance');
+      
+      console.log('\n   STUDENT ROUTES');
+      console.log('   GET     /api/student/attendance - View Attendance');
+      console.log('   POST    /api/student/face-auth  - Face Authentication');
+      
+      console.log('\n   SYSTEM ROUTES');
+      console.log('   GET     /api/health            - Health Check');
+      console.log('   GET     /api/status            - API Status');
       console.log('='.repeat(50));
+      
+      // Display credentials prominently
+      console.log('\n🔐 LOGIN CREDENTIALS:');
+      console.log('==================');
+      console.log('👤 ADMIN:');
+      console.log('   📧 Email: princegupta09372@gmail.com');
+      console.log('   🔑 Password: Admin123@');
+      console.log('   🆔 Employee ID: SYS-ADMIN-001');
+      
+      console.log('\n👨‍🏫 FACULTY:');
+      console.log('   📧 Email: faculty.cs@example.com');
+      console.log('   🔑 Password: Faculty123@');
+      console.log('   📧 Email: faculty.it@example.com');
+      console.log('   🔑 Password: Faculty123@');
+      
+      console.log('\n👨‍🎓 STUDENTS (Face Login):');
+      console.log('   📧 Email: student1.cs@example.com');
+      console.log('   📧 Email: student2.it@example.com');
+      console.log('==================\n');
+      
+      // Security notice
+      console.log('🔒 Security Notice:');
+      console.log('   • Change default admin password after first login');
+      console.log('   • Use strong passwords in production');
+      console.log('   • Enable Redis for session storage in production');
+      console.log('   • Configure proper CORS origins for your domain');
     });
 
     return server;
@@ -134,27 +451,45 @@ const startServer = async () => {
 
 // ==================== GRACEFUL SHUTDOWN ====================
 const setupGracefulShutdown = (server) => {
-  const shutdown = async () => {
-    console.log('\n⚠️  Shutting down server gracefully...');
+  let isShuttingDown = false;
+
+  const shutdown = async (signal) => {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+
+    console.log(`\n⚠️  Received ${signal}, shutting down gracefully...`);
     
-    server.close(() => {
-      console.log('✅ HTTP server closed');
-      mongoose.connection.close(false, () => {
-        console.log('✅ MongoDB connection closed');
-        process.exit(0);
+    try {
+      // Close HTTP server
+      server.close(() => {
+        console.log('✅ HTTP server closed');
       });
-    });
+
+      // Close database connection
+      if (mongoose.connection.readyState !== 0) {
+        await mongoose.connection.close(false);
+        console.log('✅ MongoDB connection closed');
+      }
+
+      console.log('🎯 Server shutdown completed');
+      process.exit(0);
+      
+    } catch (error) {
+      console.error('❌ Error during shutdown:', error);
+      process.exit(1);
+    }
 
     // Force close after 10 seconds
     setTimeout(() => {
-      console.log('❌ Forcing shutdown...');
+      console.log('⏰ Shutdown timeout, forcing exit...');
       process.exit(1);
     }, 10000);
   };
 
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
-
+  // Handle various shutdown signals
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  
   // Handle uncaught exceptions
   process.on('uncaughtException', (error) => {
     console.error('🚨 Uncaught Exception:', error);
@@ -165,7 +500,25 @@ const setupGracefulShutdown = (server) => {
     console.error('🚨 Unhandled Rejection at:', promise, 'reason:', reason);
     process.exit(1);
   });
+
+  // Handle cleanup on normal exit
+  process.on('exit', (code) => {
+    console.log(`🔚 Process exiting with code: ${code}`);
+  });
 };
+
+// ==================== HEALTH CHECK ENDPOINT ====================
+// Add a basic health check endpoint
+app.get('/api/health', (req, res) => {
+  res.json({
+    success: true,
+    message: 'Server is healthy',
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+    environment: process.env.NODE_ENV || 'development',
+    database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected'
+  });
+});
 
 // ==================== START THE APPLICATION ====================
 const main = async () => {
@@ -173,8 +526,8 @@ const main = async () => {
     const server = await startServer();
     setupGracefulShutdown(server);
     
-    // Keep the server running
     console.log('\n🔄 Server is running. Press Ctrl+C to stop.');
+    console.log('📊 Monitor health at: http://localhost:5001/api/health');
     
   } catch (error) {
     console.error('💥 Application failed to start:', error);
@@ -191,4 +544,3 @@ if (require.main === module) {
 }
 
 module.exports = { app, startServer };
-
