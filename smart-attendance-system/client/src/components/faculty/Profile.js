@@ -14,7 +14,7 @@ import {
   Snackbar,
   CircularProgress
 } from '@mui/material';
-import facultyService from '../../services/facultyService'; // ✅ Use facultyService instead
+import facultyService from '../../services/facultyService';
 
 const FacultyProfile = () => {
   const [profile, setProfile] = useState({
@@ -33,7 +33,6 @@ const FacultyProfile = () => {
     const fetchData = async () => {
       try {
         setLoading(true);
-        // ✅ Use facultyService methods instead of direct API calls
         const [profileResponse, subjectsResponse] = await Promise.all([
           facultyService.getProfile(),
           facultyService.getSubjects()
@@ -116,11 +115,9 @@ const FacultyProfile = () => {
 
     setLoading(true);
     try {
-      // ✅ Use facultyService.updateProfile() instead of updateFacultyProfile()
       const profileData = {
         fullName: profile.name,
         phoneNumber: profile.phone,
-        // Note: facultyId and department might not be editable
       };
       
       await facultyService.updateProfile(profileData);

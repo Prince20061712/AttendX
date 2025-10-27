@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { authService, checkServerHealth } from '../services/api';
+import faceRecognitionService from '../services/faceRecognition'; // Fixed import
 import LoadingSpinner from '../components/common/LoadingSpinner';
+import FaceScanModal from '../components/face/FaceScanModal';
 import './LoginPage.css';
 
 const LoginPage = ({ onLogin }) => {
@@ -16,6 +18,9 @@ const LoginPage = ({ onLogin }) => {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [serverStatus, setServerStatus] = useState('checking');
+  const [showFaceScan, setShowFaceScan] = useState(false);
+  const [faceScanStatus, setFaceScanStatus] = useState('');
+  const [faceServiceStatus, setFaceServiceStatus] = useState('loading');
 
   // Check server health and existing auth on component mount
   useEffect(() => {
@@ -25,6 +30,18 @@ const LoginPage = ({ onLogin }) => {
         const health = await checkServerHealth();
         setServerStatus('online');
         console.log('✅ Server is online:', health);
+
+        // Initialize face recognition service
+        try {
+          await faceRecognitionService.loadModels();
+          const status = await faceRecognitionService.getServiceStatus();
+          setFaceServiceStatus(status.available ? 'ready' : 'fallback');
+          console.log('✅ Face recognition service status:', status);
+        } catch (faceError) {
+          console.warn('⚠️ Face recognition service in fallback mode:', faceError);
+          setFaceServiceStatus('fallback');
+        }
+
       } catch (error) {
         setServerStatus('offline');
         console.error('❌ Server is offline:', error.message);
@@ -78,6 +95,59 @@ const LoginPage = ({ onLogin }) => {
     setMessage(`✅ ${role.charAt(0).toUpperCase() + role.slice(1)} credentials loaded`);
   };
 
+  // Handle face scan for student login
+  const handleFaceScan = async (videoElement) => {
+    try {
+      setFaceScanStatus('scanning');
+      
+      // Detect face and get descriptor
+      const faceDescriptor = await faceRecognitionService.detectFace(videoElement);
+      
+      if (!faceDescriptor) {
+        throw new Error('No face detected. Please ensure your face is clearly visible.');
+      }
+
+      setFaceScanStatus('verifying');
+      
+      // Prepare login data with face descriptor
+      const loginCredentials = {
+        email: formData.email,
+        role: formData.role,
+        faceData: faceDescriptor
+      };
+
+      // Perform login with face data
+      const result = await authService.login(loginCredentials);
+
+      if (result.success) {
+        setFaceScanStatus('success');
+        setMessage('✅ Face verification successful! Logging in...');
+        
+        // Notify parent component
+        onLogin(result.user);
+        
+        // Close modal and redirect
+        setTimeout(() => {
+          setShowFaceScan(false);
+          navigate(`/${result.user.role}/dashboard`);
+        }, 1500);
+      } else {
+        throw new Error(result.message || 'Face verification failed');
+      }
+
+    } catch (error) {
+      console.error('❌ Face scan error:', error);
+      setFaceScanStatus('error');
+      setMessage(`❌ ${error.message || 'Face verification failed. Please try again.'}`);
+      
+      // Auto-clear error after 5 seconds
+      setTimeout(() => {
+        setFaceScanStatus('');
+        setMessage('');
+      }, 5000);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setMessage('');
@@ -102,8 +172,26 @@ const LoginPage = ({ onLogin }) => {
         role: formData.role
       });
 
-      // Call login service
-      const result = await authService.login(formData.email, formData.password);
+      // For student login, initiate face scan
+      if (formData.role === 'student') {
+        setLoading(false);
+        
+        // Check if face service is ready
+        if (faceServiceStatus === 'loading') {
+          setMessage('🔄 Face recognition service is initializing...');
+          return;
+        }
+        
+        setShowFaceScan(true);
+        return;
+      }
+
+      // For faculty/admin, proceed with regular login
+      const result = await authService.login({
+        email: formData.email,
+        password: formData.password,
+        role: formData.role
+      });
 
       if (result.success) {
         setMessage('✅ Login successful! Redirecting...');
@@ -145,6 +233,11 @@ const LoginPage = ({ onLogin }) => {
     navigate('/register');
   };
 
+  const handleCloseFaceScan = () => {
+    setShowFaceScan(false);
+    setFaceScanStatus('');
+  };
+
   return (
     <div className="login-page">
       <div className="login-container">
@@ -166,6 +259,14 @@ const LoginPage = ({ onLogin }) => {
               <li>Check terminal for server errors</li>
               <li>Refresh page after starting server</li>
             </ul>
+          </div>
+        )}
+
+        {/* Face Service Status */}
+        {faceServiceStatus === 'fallback' && (
+          <div className="face-service-warning">
+            <strong>⚠️ Face Recognition in Demo Mode</strong>
+            <p>Using mock face recognition for demonstration purposes.</p>
           </div>
         )}
 
@@ -232,7 +333,20 @@ const LoginPage = ({ onLogin }) => {
           {/* Student Login Notice */}
           {formData.role === 'student' && (
             <div className="student-notice">
-              <p>📝 <strong>Note for Students:</strong> Use your registered email. Password is not required for student login in this version.</p>
+              <p>📸 <strong>Face Recognition Login:</strong> Student login requires face verification for enhanced security.</p>
+              <ul>
+                <li>✅ Ensure good lighting</li>
+                <li>✅ Face the camera directly</li>
+                <li>✅ Remove sunglasses/hats</li>
+                <li>
+                  Status: 
+                  <span className={`face-status ${faceServiceStatus}`}>
+                    {faceServiceStatus === 'ready' ? ' ✅ Ready' : 
+                     faceServiceStatus === 'fallback' ? ' 🔄 Demo Mode' : 
+                     ' ⏳ Loading...'}
+                  </span>
+                </li>
+              </ul>
             </div>
           )}
 
@@ -240,13 +354,19 @@ const LoginPage = ({ onLogin }) => {
           <button
             type="submit"
             className="btn btn-primary btn-login"
-            disabled={loading || serverStatus === 'offline'}
+            disabled={loading || serverStatus === 'offline' || (formData.role === 'student' && faceServiceStatus === 'loading')}
           >
             {loading ? (
               <>
                 <LoadingSpinner size="small" />
                 Signing In...
               </>
+            ) : formData.role === 'student' ? (
+              faceServiceStatus === 'loading' ? (
+                '🔄 Initializing Face Recognition...'
+              ) : (
+                '👤 Sign In with Face Recognition'
+              )
             ) : (
               'Sign In'
             )}
@@ -277,7 +397,7 @@ const LoginPage = ({ onLogin }) => {
               type="button"
               className="test-btn student"
               onClick={() => handleTestLogin('student')}
-              disabled={loading}
+              disabled={loading || faceServiceStatus === 'loading'}
             >
               🎓 Student
             </button>
@@ -295,7 +415,7 @@ const LoginPage = ({ onLogin }) => {
               <strong>Faculty:</strong> faculty.cs@example.com / Faculty123@
             </div>
             <div className="credential-item">
-              <strong>Student:</strong> student1.cs@example.com (No password required)
+              <strong>Student:</strong> student1.cs@example.com (Face recognition required)
             </div>
           </div>
         </div>
@@ -317,6 +437,7 @@ const LoginPage = ({ onLogin }) => {
         <div className="security-features">
           <h4>🔒 Security Features</h4>
           <ul>
+            <li>✅ Face recognition for students</li>
             <li>✅ Email whitelisting</li>
             <li>✅ JWT token authentication</li>
             <li>✅ Rate limiting protection</li>
@@ -339,6 +460,18 @@ const LoginPage = ({ onLogin }) => {
           )}
         </div>
       </div>
+
+      {/* Face Scan Modal */}
+      {showFaceScan && (
+        <FaceScanModal
+          isOpen={showFaceScan}
+          onClose={handleCloseFaceScan}
+          onFaceScan={handleFaceScan}
+          status={faceScanStatus}
+          userEmail={formData.email}
+          serviceStatus={faceServiceStatus}
+        />
+      )}
     </div>
   );
 };

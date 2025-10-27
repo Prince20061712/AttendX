@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import Navbar from '../components/common/Navbar';
 import FacultySidebar from '../components/faculty/FacultySidebar';
-import FacultyDashboard from '../components/faculty/Dashboard';
-import FacultyProfile from '../components/faculty/Profile';
+import Dashboard from '../components/faculty/Dashboard'; // ✅ Correct import
+import Profile from '../components/faculty/Profile';     // ✅ Correct import
 import AddStudent from '../components/faculty/AddStudent';
 import GenerateQR from '../components/faculty/GenerateQR';
 import AttendanceHistory from '../components/faculty/AttendanceHistory';
 import facultyService from '../services/facultyService';
 import LoadingSpinner from '../components/common/LoadingSpinner';
+import { Box, useTheme, useMediaQuery } from '@mui/material';
 import './FacultyPage.css';
 
 const FacultyPage = ({ user, onLogout }) => {
@@ -15,6 +16,8 @@ const FacultyPage = ({ user, onLogout }) => {
   const [dashboardData, setDashboardData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('lg'));
 
   const sidebarItems = [
     { id: 'dashboard', label: 'Dashboard', icon: '📊' },
@@ -31,7 +34,7 @@ const FacultyPage = ({ user, onLogout }) => {
   const loadDashboardData = async () => {
     try {
       setLoading(true);
-      const data = await facultyService.getDashboardData();
+      const data = await facultyService.getDashboardStats();
       setDashboardData(data);
     } catch (error) {
       console.error('Failed to load dashboard data:', error);
@@ -44,7 +47,7 @@ const FacultyPage = ({ user, onLogout }) => {
     console.log('Changing tab to:', tabId);
     setActiveTab(tabId);
     // Close sidebar on mobile after selection
-    if (window.innerWidth < 768) {
+    if (isMobile) {
       setSidebarOpen(false);
     }
   };
@@ -64,9 +67,9 @@ const FacultyPage = ({ user, onLogout }) => {
     
     switch (activeTab) {
       case 'dashboard':
-        return <FacultyDashboard data={dashboardData} loading={loading} />;
+        return <Dashboard data={dashboardData} loading={loading} />;
       case 'profile':
-        return <FacultyProfile user={user} />;
+        return <Profile user={user} />;
       case 'add-student':
         return <AddStudent />;
       case 'generate-qr':
@@ -74,12 +77,12 @@ const FacultyPage = ({ user, onLogout }) => {
       case 'attendance-history':
         return <AttendanceHistory />;
       default:
-        return <FacultyDashboard data={dashboardData} loading={loading} />;
+        return <Dashboard data={dashboardData} loading={loading} />;
     }
   };
 
   return (
-    <div className="faculty-page">
+    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
       <Navbar 
         user={user} 
         onLogout={onLogout} 
@@ -88,8 +91,8 @@ const FacultyPage = ({ user, onLogout }) => {
         showMenuButton={true}
       />
       
-      <div className="faculty-content-wrapper">
-        {/* Sidebar - Single instance with responsive behavior */}
+      <Box sx={{ display: 'flex', flexGrow: 1 }}>
+        {/* Sidebar */}
         <FacultySidebar
           user={user}
           open={sidebarOpen}
@@ -100,13 +103,23 @@ const FacultyPage = ({ user, onLogout }) => {
         />
         
         {/* Main Content Area */}
-        <main className="faculty-main-content">
-          <div className="content-area">
+        <Box 
+          component="main" 
+          sx={{ 
+            flexGrow: 1,
+            p: 3,
+            ml: { lg: 0 },
+            width: { lg: `calc(100% - 280px)` },
+            backgroundColor: '#f5f5f5',
+            minHeight: 'calc(100vh - 64px)'
+          }}
+        >
+          <Box sx={{ maxWidth: '1200px', mx: 'auto' }}>
             {loading && activeTab === 'dashboard' ? <LoadingSpinner /> : renderContent()}
-          </div>
-        </main>
-      </div>
-    </div>
+          </Box>
+        </Box>
+      </Box>
+    </Box>
   );
 };
 

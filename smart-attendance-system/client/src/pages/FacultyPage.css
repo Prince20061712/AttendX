@@ -915,3 +915,31 @@ body {
     display: none !important;
   }
 }
+@keyframes pulse {
+  0% { opacity: 1; }
+  50% { opacity: 0.5; }
+  100% { opacity: 1; }
+}
+
+.live-indicator {
+  animation: pulse 1.5s infinite;
+}
+
+/* QR code container styles */
+.qr-container {
+  position: relative;
+  display: inline-block;
+}
+
+.refresh-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(255, 255, 255, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+}

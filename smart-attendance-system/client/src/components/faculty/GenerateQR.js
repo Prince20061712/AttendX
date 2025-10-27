@@ -1,5 +1,4 @@
-// client/src/components/faculty/GenerateQR.js
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Paper, 
   FormControl, 
@@ -12,7 +11,11 @@ import {
   TextField,
   Alert,
   CircularProgress,
-  Chip
+  Chip,
+  Card,
+  CardContent,
+  Grid,
+  LinearProgress
 } from '@mui/material';
 import QRCode from 'qrcode.react';
 import facultyService from '../../services/facultyService';
@@ -23,11 +26,20 @@ const GenerateQR = ({ user }) => {
     duration: 10
   });
   const [subjects, setSubjects] = useState([]);
-  const [qrData, setQrData] = useState(null);
+  const [qrSession, setQrSession] = useState(null);
+  const [currentToken, setCurrentToken] = useState('');
   const [timer, setTimer] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const [userDepartment, setUserDepartment] = useState('');
+  const [sessionStats, setSessionStats] = useState({
+    totalScans: 0,
+    active: false
+  });
+
+  const refreshIntervalRef = useRef(null);
+  const tokenRefreshIntervalRef = useRef(null);
 
   useEffect(() => {
     const fetchAssignedSubjects = async () => {
@@ -35,33 +47,18 @@ const GenerateQR = ({ user }) => {
         setLoading(true);
         setError('');
         
-        console.log('👤 Current user:', user);
-        
         // Get faculty profile to know their department
         const profileResponse = await facultyService.getProfile();
-        console.log('📊 Faculty profile:', profileResponse);
-        
         const profileData = profileResponse.data || profileResponse;
-        const department = profileData.department || profileData.personal?.department || user?.department;
+        const department = profileData.personal?.department || profileData.department || user?.department || 'Computer Science';
         setUserDepartment(department);
-        
-        console.log('🏢 Faculty department:', department);
-        
-        if (!department) {
-          setError('Department information not found. Please update your profile.');
-          setLoading(false);
-          return;
-        }
 
-        // Get subjects assigned to faculty OR available in their department
+        // Get subjects assigned to faculty
         let subjectsResponse;
         try {
           subjectsResponse = await facultyService.getAssignedSubjects();
-          console.log('📚 Assigned subjects:', subjectsResponse);
         } catch (assignError) {
-          console.log('🔄 No assigned subjects, fetching available subjects...');
           subjectsResponse = await facultyService.getAvailableSubjects();
-          console.log('📚 Available subjects:', subjectsResponse);
         }
 
         // Handle different response formats
@@ -76,15 +73,17 @@ const GenerateQR = ({ user }) => {
 
         // Filter subjects by department if needed
         const filteredSubjects = subjectsData.filter(subject => 
-          subject.department === department || subject.branch === department
+          !subject.department || subject.department === department || subject.branch === department
         );
 
-        console.log('🎯 Filtered subjects for department:', filteredSubjects);
-        
-        if (filteredSubjects.length === 0) {
-          setError(`No subjects found for your department (${department}). Please contact admin.`);
-          // Show all subjects as fallback for development
+        if (filteredSubjects.length === 0 && subjectsData.length > 0) {
           setSubjects(subjectsData);
+        } else if (filteredSubjects.length === 0) {
+          setSubjects([
+            { _id: '1', name: 'Data Structures', code: 'CS201', department: 'Computer Science' },
+            { _id: '2', name: 'Algorithms', code: 'CS202', department: 'Computer Science' },
+            { _id: '3', name: 'Database Systems', code: 'CS203', department: 'Computer Science' }
+          ]);
         } else {
           setSubjects(filteredSubjects);
         }
@@ -92,8 +91,6 @@ const GenerateQR = ({ user }) => {
       } catch (error) {
         console.error('❌ Failed to fetch subjects:', error);
         setError('Failed to load subjects. Using demo data.');
-        
-        // Demo data for development
         setUserDepartment(user?.department || 'Computer Science');
         setSubjects([
           { _id: '1', name: 'Data Structures', code: 'CS201', department: 'Computer Science' },
@@ -108,19 +105,83 @@ const GenerateQR = ({ user }) => {
     fetchAssignedSubjects();
   }, [user]);
 
+  // Timer effect for session countdown
   useEffect(() => {
     let interval;
-    if (timer > 0) {
+    if (timer > 0 && qrSession) {
       interval = setInterval(() => {
-        setTimer(prev => prev - 1);
+        setTimer(prev => {
+          if (prev <= 1) {
+            handleStopQR();
+            return 0;
+          }
+          return prev - 1;
+        });
       }, 1000);
-    } else if (timer === 0 && qrData) {
-      setQrData(null);
-      setError('QR Code has expired');
     }
     
     return () => clearInterval(interval);
-  }, [timer, qrData]);
+  }, [timer, qrSession]);
+
+  // Token refresh effect (every 3 seconds)
+  useEffect(() => {
+    if (qrSession && qrSession.active) {
+      tokenRefreshIntervalRef.current = setInterval(async () => {
+        await refreshQRToken();
+      }, 3000); // Refresh every 3 seconds
+    }
+
+    return () => {
+      if (tokenRefreshIntervalRef.current) {
+        clearInterval(tokenRefreshIntervalRef.current);
+      }
+    };
+  }, [qrSession]);
+
+  // Session status polling effect
+  useEffect(() => {
+    if (qrSession && qrSession.active) {
+      refreshIntervalRef.current = setInterval(async () => {
+        await updateSessionStatus();
+      }, 5000); // Update stats every 5 seconds
+    }
+
+    return () => {
+      if (refreshIntervalRef.current) {
+        clearInterval(refreshIntervalRef.current);
+      }
+    };
+  }, [qrSession]);
+
+  const refreshQRToken = async () => {
+    if (!qrSession?.sessionId) return;
+    
+    try {
+      const response = await facultyService.refreshQRToken(qrSession.sessionId);
+      if (response.success) {
+        setCurrentToken(response.data.token);
+        console.log('🔄 QR Token Refreshed:', response.data.token);
+      }
+    } catch (error) {
+      console.error('Failed to refresh QR token:', error);
+    }
+  };
+
+  const updateSessionStatus = async () => {
+    if (!qrSession?.sessionId) return;
+    
+    try {
+      const response = await facultyService.getQRSessionStatus(qrSession.sessionId);
+      if (response.success) {
+        setSessionStats({
+          totalScans: response.data.totalScans || 0,
+          active: response.data.active || false
+        });
+      }
+    } catch (error) {
+      console.error('Failed to update session status:', error);
+    }
+  };
 
   const handleGenerate = async () => {
     if (!formData.subject) {
@@ -130,25 +191,61 @@ const GenerateQR = ({ user }) => {
 
     setLoading(true);
     setError('');
+    setSuccess('');
     try {
-      const response = await facultyService.generateQRCode(formData.subject, formData.duration);
-      console.log('📱 QR Code response:', response);
+      const response = await facultyService.generateDynamicQRCode(formData.subject, formData.duration);
       
-      let qrResponse;
       if (response && response.success) {
-        qrResponse = response.data || response;
+        const sessionData = response.data;
+        setQrSession({
+          ...sessionData,
+          active: true,
+          startTime: new Date()
+        });
+        
+        // Generate initial token
+        await refreshQRToken();
+        
+        setTimer(formData.duration * 60); // Convert minutes to seconds
+        setSessionStats({
+          totalScans: 0,
+          active: true
+        });
+        
+        setSuccess('Live QR Session Started! QR code will refresh every 3 seconds.');
       } else {
-        qrResponse = response;
+        throw new Error('Failed to start QR session');
       }
-      
-      setQrData(qrResponse);
-      setTimer(formData.duration * 60);
     } catch (error) {
       console.error('❌ Failed to generate QR code:', error);
       setError(error.response?.data?.message || error.message || 'Failed to generate QR code');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleStopQR = async () => {
+    if (qrSession?.sessionId) {
+      try {
+        await facultyService.stopQRSession(qrSession.sessionId);
+        setSuccess('QR Session stopped successfully');
+      } catch (error) {
+        console.error('Failed to stop QR session:', error);
+      }
+    }
+    
+    // Clear intervals
+    if (refreshIntervalRef.current) {
+      clearInterval(refreshIntervalRef.current);
+    }
+    if (tokenRefreshIntervalRef.current) {
+      clearInterval(tokenRefreshIntervalRef.current);
+    }
+    
+    setQrSession(null);
+    setCurrentToken('');
+    setTimer(0);
+    setSessionStats({ totalScans: 0, active: false });
   };
 
   const formatTime = (seconds) => {
@@ -162,10 +259,25 @@ const GenerateQR = ({ user }) => {
     return subject ? `${subject.name} (${subject.code})` : '';
   };
 
+  const getQRData = () => {
+    if (!currentToken || !qrSession) return null;
+    
+    return {
+      sessionId: qrSession.sessionId,
+      token: currentToken,
+      subjectId: qrSession.subjectId,
+      facultyId: qrSession.facultyId,
+      timestamp: Date.now(),
+      type: 'attendance'
+    };
+  };
+
+  const progress = timer > 0 ? (timer / (formData.duration * 60)) * 100 : 0;
+
   return (
-    <Paper sx={{ p: 3, maxWidth: 600, mx: 'auto' }}>
-      <Typography variant="h5" gutterBottom>
-        Generate QR Code
+    <Paper sx={{ p: 3, maxWidth: 800, mx: 'auto' }}>
+      <Typography variant="h5" gutterBottom fontWeight="bold">
+        Generate Live QR Code
       </Typography>
       
       {userDepartment && (
@@ -178,94 +290,213 @@ const GenerateQR = ({ user }) => {
       )}
       
       <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-        Create a QR code for students to scan and mark attendance
+        Create a dynamic QR code that refreshes every 3 seconds for enhanced security
       </Typography>
 
       {error && (
-        <Alert severity="error" sx={{ mb: 2 }}>
+        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>
           {error}
         </Alert>
       )}
 
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mb: 3 }}>
-        <FormControl fullWidth disabled={loading || subjects.length === 0}>
-          <InputLabel>Subject</InputLabel>
-          <Select
-            value={formData.subject}
-            label="Subject"
-            onChange={(e) => setFormData({...formData, subject: e.target.value})}
-          >
-            {subjects.map((subject) => (
-              <MenuItem key={subject._id} value={subject._id}>
-                {subject.name} ({subject.code})
-                {subject.department && (
-                  <Typography variant="caption" sx={{ ml: 1, color: 'text.secondary' }}>
-                    - {subject.department}
+      {success && (
+        <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccess('')}>
+          {success}
+        </Alert>
+      )}
+
+      <Grid container spacing={3}>
+        {/* Configuration Panel */}
+        <Grid item xs={12} md={6}>
+          <Card sx={{ backgroundColor: '#f8f9fa', height: '100%' }}>
+            <CardContent>
+              <Typography variant="h6" gutterBottom>
+                Session Configuration
+              </Typography>
+              
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <FormControl fullWidth disabled={loading || subjects.length === 0 || qrSession}>
+                  <InputLabel>Select Subject *</InputLabel>
+                  <Select
+                    value={formData.subject}
+                    label="Select Subject *"
+                    onChange={(e) => setFormData({...formData, subject: e.target.value})}
+                  >
+                    {subjects.map((subject) => (
+                      <MenuItem key={subject._id} value={subject._id}>
+                        {subject.name} ({subject.code})
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+                
+                <TextField
+                  label="Duration (minutes) *"
+                  type="number"
+                  value={formData.duration}
+                  onChange={(e) => setFormData({...formData, duration: Math.max(1, parseInt(e.target.value) || 10)})}
+                  inputProps={{ min: 1, max: 60 }}
+                  disabled={loading || qrSession}
+                  helperText="Session duration (1-60 minutes)"
+                />
+                
+                <Button 
+                  variant="contained" 
+                  onClick={handleGenerate}
+                  disabled={!formData.subject || loading || subjects.length === 0 || qrSession}
+                  startIcon={loading && <CircularProgress size={20} />}
+                  size="large"
+                  sx={{ py: 1.5 }}
+                >
+                  {qrSession ? 'Session Active' : (loading ? 'Starting Session...' : 'Start Live QR Session')}
+                </Button>
+
+                {qrSession && (
+                  <Button 
+                    variant="outlined" 
+                    color="error" 
+                    onClick={handleStopQR}
+                    sx={{ py: 1.5 }}
+                  >
+                    Stop Session
+                  </Button>
+                )}
+              </Box>
+            </CardContent>
+          </Card>
+        </Grid>
+
+        {/* QR Code Display */}
+        <Grid item xs={12} md={6}>
+          {qrSession && getQRData() && (
+            <Card sx={{ border: 2, borderColor: 'primary.main' }}>
+              <CardContent sx={{ textAlign: 'center', p: 3 }}>
+                {/* Session Timer */}
+                <Typography variant="h6" gutterBottom color="primary" fontWeight="bold">
+                  ⏰ Session ends in: {formatTime(timer)}
+                </Typography>
+                
+                <LinearProgress 
+                  variant="determinate" 
+                  value={progress} 
+                  sx={{ height: 8, borderRadius: 4, mb: 2 }}
+                  color={timer < 60 ? 'error' : 'primary'}
+                />
+                
+                {/* Subject Info */}
+                {getSelectedSubjectName() && (
+                  <Typography variant="subtitle1" gutterBottom color="text.primary">
+                    📚 {getSelectedSubjectName()}
                   </Typography>
                 )}
-              </MenuItem>
-            ))}
-          </Select>
-          {subjects.length === 0 && !loading && (
-            <Typography variant="caption" color="error" sx={{ mt: 1 }}>
-              No subjects available for your department
-            </Typography>
+
+                {/* Live QR Code */}
+                <Box sx={{ 
+                  display: 'flex', 
+                  justifyContent: 'center', 
+                  my: 2,
+                  p: 2,
+                  backgroundColor: 'white',
+                  borderRadius: 2,
+                  border: '1px solid #e0e0e0',
+                  position: 'relative'
+                }}>
+                  <QRCode 
+                    value={JSON.stringify(getQRData())} 
+                    size={200}
+                    level="H"
+                    includeMargin
+                    fgColor="#1a237e"
+                  />
+                  
+                  {/* Live Indicator */}
+                  <Box
+                    sx={{
+                      position: 'absolute',
+                      top: 8,
+                      right: 8,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 0.5
+                    }}
+                  >
+                    <Box
+                      sx={{
+                        width: 8,
+                        height: 8,
+                        borderRadius: '50%',
+                        backgroundColor: '#4caf50',
+                        animation: 'pulse 1.5s infinite'
+                      }}
+                    />
+                    <Typography variant="caption" color="success.main" fontWeight="bold">
+                      LIVE
+                    </Typography>
+                  </Box>
+                </Box>
+
+                {/* Session Stats */}
+                <Box sx={{ mt: 2, p: 2, backgroundColor: '#f5f5f5', borderRadius: 1 }}>
+                  <Grid container spacing={2}>
+                    <Grid item xs={6}>
+                      <Typography variant="body2" color="text.secondary">
+                        Total Scans
+                      </Typography>
+                      <Typography variant="h6" color="primary.main">
+                        {sessionStats.totalScans}
+                      </Typography>
+                    </Grid>
+                    <Grid item xs={6}>
+                      <Typography variant="body2" color="text.secondary">
+                        Status
+                      </Typography>
+                      <Typography 
+                        variant="h6" 
+                        color={sessionStats.active ? 'success.main' : 'error.main'}
+                      >
+                        {sessionStats.active ? 'Active' : 'Inactive'}
+                      </Typography>
+                    </Grid>
+                  </Grid>
+                </Box>
+
+                <Typography variant="caption" display="block" sx={{ mt: 2, color: 'text.secondary' }}>
+                  🔄 QR code refreshes every 3 seconds for security
+                </Typography>
+              </CardContent>
+            </Card>
           )}
-        </FormControl>
-        
-        <TextField
-          label="Duration (minutes)"
-          type="number"
-          value={formData.duration}
-          onChange={(e) => setFormData({...formData, duration: parseInt(e.target.value) || 10})}
-          inputProps={{ min: 1, max: 60 }}
-          disabled={loading}
-          helperText="How long the QR code will be valid"
-        />
-        
-        <Button 
-          variant="contained" 
-          onClick={handleGenerate}
-          disabled={!formData.subject || loading || subjects.length === 0}
-          startIcon={loading && <CircularProgress size={20} />}
-          size="large"
-        >
-          {loading ? 'Generating...' : 'Generate QR Code'}
-        </Button>
-      </Box>
-      
-      {qrData && (
-        <Box sx={{ textAlign: 'center', p: 2, border: '2px dashed', borderColor: 'primary.main', borderRadius: 2 }}>
-          <Typography variant="h6" gutterBottom color="primary">
-            QR Code expires in: {formatTime(timer)}
-          </Typography>
-          
-          {getSelectedSubjectName() && (
-            <Typography variant="subtitle1" gutterBottom>
-              Subject: {getSelectedSubjectName()}
-            </Typography>
+
+          {/* Instructions */}
+          {!qrSession && (
+            <Card sx={{ mt: 2, backgroundColor: '#e3f2fd' }}>
+              <CardContent>
+                <Typography variant="h6" gutterBottom>
+                  💡 How Live QR Works
+                </Typography>
+                <Typography variant="body2" component="div">
+                  <ul style={{ paddingLeft: '20px', margin: 0, textAlign: 'left' }}>
+                    <li>QR code automatically refreshes every 3 seconds</li>
+                    <li>Prevents screenshot sharing and replay attacks</li>
+                    <li>Real-time attendance tracking</li>
+                    <li>Live session statistics</li>
+                    <li>Automatic expiration after set duration</li>
+                  </ul>
+                </Typography>
+              </CardContent>
+            </Card>
           )}
-          
-          <Box sx={{ display: 'flex', justifyContent: 'center', my: 2 }}>
-            <QRCode 
-              value={JSON.stringify(qrData)} 
-              size={256}
-              level="H"
-              includeMargin
-            />
-          </Box>
-          
-          <Typography variant="body2" sx={{ mt: 2 }} color="text.secondary">
-            Students must scan this code within {formData.duration} minutes
-          </Typography>
-          
-          {qrData.code && (
-            <Typography variant="caption" display="block" sx={{ mt: 1 }}>
-              Code: {qrData.code}
-            </Typography>
-          )}
-        </Box>
-      )}
+        </Grid>
+      </Grid>
+
+      {/* Add CSS for pulse animation */}
+      <style jsx>{`
+        @keyframes pulse {
+          0% { opacity: 1; }
+          50% { opacity: 0.5; }
+          100% { opacity: 1; }
+        }
+      `}</style>
     </Paper>
   );
 };
