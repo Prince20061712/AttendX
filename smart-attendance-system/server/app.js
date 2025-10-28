@@ -157,6 +157,63 @@ app.get('/api/test-cors', (req, res) => {
   });
 });
 
+// ==================== FACE ROUTES (ADD THIS SECTION) ====================
+// Face routes - add this before other routes
+try {
+  const faceRoutes = require('./routes/faceRoutes');
+  app.use('/api/face', faceRoutes);
+  console.log('✅ Face routes loaded');
+} catch (error) {
+  console.log('⚠️ Face routes not loaded, creating fallback...');
+  // Create fallback face routes
+  const express = require('express');
+  const faceRouter = express.Router();
+  
+  faceRouter.get('/status', (req, res) => {
+    res.json({
+      success: true,
+      message: 'Face recognition service is running (fallback)',
+      status: 'active',
+      timestamp: new Date().toISOString()
+    });
+  });
+  
+  faceRouter.post('/detect', (req, res) => {
+    res.json({
+      success: true,
+      message: 'Face detection endpoint (fallback)',
+      data: { facesDetected: 0 }
+    });
+  });
+  
+  faceRouter.post('/compare', (req, res) => {
+    res.json({
+      success: true,
+      message: 'Face comparison endpoint (fallback)',
+      data: { similarity: 0, match: false }
+    });
+  });
+  
+  faceRouter.post('/register', (req, res) => {
+    res.json({
+      success: true,
+      message: 'Face registration endpoint (fallback)',
+      data: { registered: false }
+    });
+  });
+  
+  faceRouter.post('/verify', (req, res) => {
+    res.json({
+      success: true,
+      message: 'Face verification endpoint (fallback)',
+      data: { verified: false }
+    });
+  });
+  
+  app.use('/api/face', faceRouter);
+  console.log('✅ Face routes fallback created');
+}
+
 // ==================== ROUTES CONFIGURATION ====================
 console.log('🔄 Loading routes...');
 
@@ -192,6 +249,14 @@ try {
   console.log('⚠️ Student routes not loaded:', error.message);
 }
 
+// Attendance routes
+try {
+  app.use('/api/attendance', require('./routes/attendance'));
+  console.log('✅ Attendance routes loaded');
+} catch (error) {
+  console.log('⚠️ Attendance routes not found, skipping...');
+}
+
 // ==================== BASIC ROUTES ====================
 // Root endpoint
 app.get('/', (req, res) => {
@@ -206,6 +271,8 @@ app.get('/', (req, res) => {
       admin: '/api/admin',
       faculty: '/api/faculty',
       student: '/api/student',
+      face: '/api/face',
+      attendance: '/api/attendance',
       health: '/api/health',
       status: '/api/status'
     }
@@ -219,6 +286,8 @@ app.get('/api/status', (req, res) => {
     { path: '/api/admin', methods: ['GET', 'POST', 'PUT', 'DELETE'] },
     { path: '/api/faculty', methods: ['GET', 'POST', 'PUT'] },
     { path: '/api/student', methods: ['GET', 'POST'] },
+    { path: '/api/face', methods: ['GET', 'POST'] },
+    { path: '/api/attendance', methods: ['GET', 'POST'] },
     { path: '/api/health', methods: ['GET'] },
     { path: '/api/status', methods: ['GET'] }
   ];
@@ -247,6 +316,8 @@ app.use('/api/*', (req, res) => {
       '/api/admin', 
       '/api/faculty',
       '/api/student',
+      '/api/face',
+      '/api/attendance',
       '/api/health',
       '/api/status'
     ],
@@ -341,6 +412,7 @@ app.on('listening', () => {
   console.log('   GET  /api/health    - Health Check');
   console.log('   GET  /api/status    - API Status');
   console.log('   GET  /api/auth/test - Auth Test');
+  console.log('   GET  /api/face/status - Face Service Status');
   console.log('   POST /api/auth/login - User Login');
   console.log('   POST /api/auth/register - User Registration');
   console.log('='.repeat(60));

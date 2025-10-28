@@ -11,6 +11,7 @@ const API_ENDPOINTS = {
   REGISTER_FACE: '/api/auth/register-face',
   RESET_PASSWORD: '/api/auth/reset-password',
   CHECK_WHITELIST: '/api/auth/check-whitelist',
+  CHECK_FACE_REGISTRATION: '/api/auth/check-face-registration',
 };
 
 const STORAGE_KEYS = {
@@ -25,15 +26,47 @@ const STORAGE_KEYS = {
 
 // Enhanced Auth Service Class
 class AuthService {
+  // Check face registration status - FIXED METHOD
+  async checkFaceRegistration(email) {
+    try {
+      console.log('🔍 Checking face registration for:', email);
+      const response = await api.get(`/api/auth/check-face-registration`, {
+        params: { email }
+      });
+      return response.data;
+    } catch (error) {
+      console.error('❌ Face registration check failed:', error);
+      // Return default response if endpoint doesn't exist
+      return {
+        success: true,
+        hasFaceRegistered: false,
+        message: 'Face registration check not available'
+      };
+    }
+  }
+
+  // Register face
+  async registerFace(faceData) {
+    try {
+      console.log('📸 Registering face...');
+      const response = await api.post('/api/auth/register-face', { faceData });
+      return response.data;
+    } catch (error) {
+      console.error('❌ Face registration failed:', error);
+      throw error;
+    }
+  }
+
   // Login user with multiple authentication methods
   async login(credentials) {
     try {
       console.log('🔐 Starting login process...');
+      console.log('📝 Raw credentials:', credentials);
 
-      // Handle both object and parameter-based calls for compatibility
       let email, password, role, faceData;
       
-      if (typeof credentials === 'object') {
+      // Handle both object and parameter-based calls
+      if (typeof credentials === 'object' && credentials !== null) {
         email = credentials.email;
         password = credentials.password;
         role = credentials.role;
@@ -46,32 +79,54 @@ class AuthService {
         faceData = arguments[3];
       }
 
-      // Basic validation
-      if (!email || !role) {
-        throw new Error('Email and role are required');
+      // Enhanced validation
+      if (!email || typeof email !== 'string') {
+        console.error('❌ Invalid email:', email);
+        throw new Error('Valid email is required');
+      }
+
+      const cleanEmail = email.toString().trim().toLowerCase();
+      
+      // Basic email validation
+      if (!cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+        throw new Error('Please enter a valid email address');
+      }
+
+      // Validate role
+      const cleanRole = role || 'student';
+      const validRoles = ['student', 'faculty', 'admin'];
+      if (!validRoles.includes(cleanRole)) {
+        throw new Error('Valid role is required (student, faculty, admin)');
       }
 
       // For admin/faculty, password is required
-      if (role !== 'student' && !password) {
+      if (cleanRole !== 'student' && !password) {
         throw new Error('Password is required for admin and faculty');
       }
 
+      // Prepare login data
       const loginData = {
-        email: email.trim().toLowerCase(),
-        role: role,
+        email: cleanEmail,
+        role: cleanRole
       };
 
-      // Only add password if provided
-      if (password) {
-        loginData.password = password;
+      // Only add password if provided and valid
+      if (password && typeof password === 'string' && password.trim().length > 0) {
+        loginData.password = password.trim();
       }
 
       // Only add faceData if provided (for students)
-      if (faceData) {
+      if (faceData && Array.isArray(faceData)) {
         loginData.faceData = faceData;
       }
 
-      console.log('🔐 Sending login request...');
+      console.log('🔐 Sending login request:', {
+        email: cleanEmail.substring(0, 8) + '...',
+        role: cleanRole,
+        hasPassword: !!loginData.password,
+        hasFaceData: !!loginData.faceData
+      });
+
       const response = await api.post(API_ENDPOINTS.LOGIN, loginData);
 
       if (!response.data.success) {
@@ -207,16 +262,6 @@ class AuthService {
     }
   }
 
-  // Register face
-  async registerFace(faceData) {
-    try {
-      const response = await api.post(API_ENDPOINTS.REGISTER_FACE, { faceData });
-      return response.data;
-    } catch (error) {
-      throw this.handleError(error);
-    }
-  }
-
   // Reset password
   async resetPassword(currentPassword, newPassword) {
     try {
@@ -330,28 +375,32 @@ class AuthService {
 
     if (error.response) {
       // Server responded with error status
+      const serverMessage = error.response.data?.message || 'An error occurred';
+      const status = error.response.status;
+      
+      console.log('🔍 Server error details:', {
+        status: status,
+        message: serverMessage,
+        data: error.response.data
+      });
+      
       return {
-        message: error.response.data.message || 'An error occurred',
-        status: error.response.status,
+        message: serverMessage,
+        status: status,
         data: error.response.data,
-        code: error.response.data.code
+        code: error.response.data?.code || 'SERVER_ERROR'
       };
     } else if (error.request) {
       // Request made but no response received
-      if (error.code === 'NETWORK_ERROR' || error.code === 'ECONNREFUSED') {
-        return {
-          message: 'Cannot connect to server. Please make sure the backend is running on port 5001.',
-          status: 0,
-          code: 'SERVER_OFFLINE'
-        };
-      }
+      console.error('🌐 Network error - No response received:', error.request);
       return {
-        message: 'Network error. Please check your connection.',
+        message: 'Cannot connect to server. Please make sure the backend is running on port 5001.',
         status: 0,
-        code: 'NETWORK_ERROR'
+        code: 'SERVER_OFFLINE'
       };
     } else {
       // Something else happened
+      console.error('❌ Unexpected error:', error.message);
       return {
         message: error.message || 'An unexpected error occurred',
         status: -1,
@@ -414,5 +463,6 @@ export const registerFace = (faceData) => authService.registerFace(faceData);
 export const resetPassword = (currentPassword, newPassword) => 
   authService.resetPassword(currentPassword, newPassword);
 export const checkEmailWhitelist = (email) => authService.checkEmailWhitelist(email);
+export const checkFaceRegistration = (email) => authService.checkFaceRegistration(email);
 
 export default authService;

@@ -130,6 +130,24 @@ const seedAdmin = async () => {
   }
 };
 
+// Temporary fix for admin password - add this after database connection
+const fixAdminPassword = async () => {
+  try {
+    const User = require('./models/User');
+    const bcrypt = require('bcryptjs');
+    
+    const admin = await User.findOne({ email: 'princegupta09372@gmail.com' });
+    if (admin && !admin.password) {
+      console.log('🔄 Fixing admin password...');
+      admin.password = await bcrypt.hash('Admin123@', 12);
+      await admin.save();
+      console.log('✅ Admin password fixed');
+    }
+  } catch (error) {
+    console.error('❌ Error fixing admin password:', error);
+  }
+};
+
 // ==================== SAMPLE DATA SEEDING ====================
 const seedSampleData = async () => {
   try {
@@ -250,6 +268,11 @@ const seedSampleData = async () => {
           year: 2, // Required field
           section: 'A',
           batch: '2024'
+        },
+        faceData: {
+          isRegistered: true,
+          registeredAt: new Date(),
+          faceId: 'face_cs_001'
         }
       },
       {
@@ -269,6 +292,11 @@ const seedSampleData = async () => {
           year: 3, // Required field
           section: 'B',
           batch: '2024'
+        },
+        faceData: {
+          isRegistered: true,
+          registeredAt: new Date(),
+          faceId: 'face_it_001'
         }
       }
     ];
@@ -320,24 +348,6 @@ const seedSampleData = async () => {
   }
 };
 
-// ==================== ROUTE REGISTRATION ====================
-const registerRoutes = () => {
-  try {
-    console.log('🛣️  Registering routes...');
-    
-    // Import route files
-    const facultyAssignmentRoutes = require('./routes/admin/facultyAssignments');
-    
-    // Register routes
-    app.use('/api/admin/faculty-assignments', facultyAssignmentRoutes);
-    
-    console.log('✅ Faculty assignments routes registered');
-  } catch (error) {
-    console.error('❌ Error registering faculty assignments routes:', error);
-    // Don't stop server startup if route registration fails
-  }
-};
-
 // ==================== SERVER STARTUP ====================
 const startServer = async () => {
   try {
@@ -346,14 +356,14 @@ const startServer = async () => {
     console.log('   1. 🔌 Connect to MongoDB');
     console.log('   2. 👤 Seed admin user');
     console.log('   3. 📚 Seed sample data (development only)');
-    console.log('   4. 🛣️  Register routes');
-    console.log('   5. 🌐 Start HTTP server');
+    console.log('   4. 🌐 Start HTTP server');
     console.log('='.repeat(50));
 
     // Step 1: Connect to database
     await connectDatabase();
     
-    // Step 2: Seed admin user
+    // Step 2: Fix admin password and seed admin user
+    await fixAdminPassword();
     await seedAdmin();
     
     // Step 3: Seed sample data (development only)
@@ -361,10 +371,7 @@ const startServer = async () => {
       await seedSampleData();
     }
 
-    // Step 4: Register routes
-    registerRoutes();
-
-    // Step 5: Start server
+    // Step 4: Start server
     const PORT = process.env.PORT || 5001;
     const HOST = process.env.HOST || '0.0.0.0';
     
@@ -386,7 +393,7 @@ const startServer = async () => {
       console.log('   POST    /api/auth/register     - User Registration');
       console.log('   POST    /api/auth/logout       - User Logout');
       console.log('   POST    /api/auth/refresh-token - Refresh Token');
-      console.log('   POST    /api/auth/verify-face  - Face Verification');
+      console.log('   GET     /api/auth/check-face-registration - Check Face Registration');
       
       console.log('\n   FACE RECOGNITION');
       console.log('   GET     /api/face/status       - Service Status');
@@ -399,7 +406,7 @@ const startServer = async () => {
       console.log('   GET     /api/admin/dashboard   - Dashboard Data');
       console.log('   GET     /api/admin/users       - User Management');
       console.log('   POST    /api/admin/users       - Add User');
-      console.log('   GET     /api/admin/faculty-assignments - Faculty Assignments'); // ADD THIS LINE
+      console.log('   GET     /api/admin/faculty-assignments - Faculty Assignments');
       console.log('   GET     /api/admin/attendance  - Attendance Reports');
       
       console.log('\n   FACULTY ROUTES');
@@ -506,19 +513,6 @@ const setupGracefulShutdown = (server) => {
     console.log(`🔚 Process exiting with code: ${code}`);
   });
 };
-
-// ==================== HEALTH CHECK ENDPOINT ====================
-// Add a basic health check endpoint
-app.get('/api/health', (req, res) => {
-  res.json({
-    success: true,
-    message: 'Server is healthy',
-    timestamp: new Date().toISOString(),
-    uptime: process.uptime(),
-    environment: process.env.NODE_ENV || 'development',
-    database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected'
-  });
-});
 
 // ==================== START THE APPLICATION ====================
 const main = async () => {

@@ -1,6 +1,6 @@
 const User = require('../models/User');
-const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 
 // ===== ENHANCED SECURITY CONFIGURATION =====
@@ -299,8 +299,116 @@ const validateRegisterInput = (userData) => {
   return errors;
 };
 
-// ===== ENHANCED AUTHENTICATION FUNCTIONS =====
-const login = async (req, res) => {
+// ===== ENHANCED FACE COMPARISON FUNCTION =====
+const compareFaces = async (storedFace, incomingFace) => {
+  try {
+    if (!storedFace || !incomingFace) {
+      console.error('❌ Face data missing for comparison');
+      return false;
+    }
+
+    if (!Array.isArray(storedFace) || !Array.isArray(incomingFace)) {
+      console.error('❌ Invalid face data format for comparison');
+      return false;
+    }
+
+    if (storedFace.length !== incomingFace.length) {
+      console.error('❌ Face descriptor length mismatch for comparison');
+      return false;
+    }
+
+    // Simple similarity calculation
+    let sum = 0;
+    for (let i = 0; i < Math.min(storedFace.length, incomingFace.length); i++) {
+      sum += 1 - Math.abs(storedFace[i] - incomingFace[i]);
+    }
+
+    const similarity = sum / Math.min(storedFace.length, incomingFace.length);
+    const result = similarity >= SECURITY_CONFIG.FACE_SIMILARITY_THRESHOLD;
+
+    console.log(`🔍 Face comparison result: ${result ? 'MATCH' : 'NO_MATCH'} (similarity: ${similarity.toFixed(3)})`);
+
+    return result;
+
+  } catch (error) {
+    console.error('❌ Face comparison error:', error);
+    return false;
+  }
+};
+
+// ===== MAIN AUTHENTICATION CONTROLLERS =====
+
+// Test endpoint
+exports.test = (req, res) => {
+  res.json({
+    success: true,
+    message: 'Auth routes are working!',
+    timestamp: new Date().toISOString()
+  });
+};
+
+// Status endpoint
+exports.status = (req, res) => {
+  res.json({
+    success: true,
+    message: 'Auth API is running',
+    timestamp: new Date().toISOString(),
+    version: '1.0.0'
+  });
+};
+
+// Face service status endpoint
+exports.faceStatus = (req, res) => {
+  res.json({
+    success: true,
+    available: true,
+    mode: 'demo',
+    message: 'Face recognition service is available in demo mode',
+    endpoints: {
+      login: '/api/auth/login',
+      faceLogin: '/api/auth/login-face',
+      register: '/api/auth/register-face'
+    }
+  });
+};
+
+// Check face registration status endpoint
+exports.checkFaceRegistration = async (req, res) => {
+  try {
+    const { email } = req.params;
+    
+    console.log('🔍 Checking face registration for:', email);
+    
+    const user = await User.findOne({ 
+      email: email.toLowerCase().trim(),
+      role: 'student'
+    }).select('faceRegistered faceDescriptor');
+    
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'Student not found'
+      });
+    }
+    
+    res.json({
+      success: true,
+      faceRegistered: user.faceRegistered || false,
+      hasDescriptor: !!user.faceDescriptor,
+      message: user.faceRegistered ? 'Face is registered' : 'Face not registered yet'
+    });
+    
+  } catch (error) {
+    console.error('❌ Face registration check error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error checking face registration'
+    });
+  }
+};
+
+// Enhanced Login controller
+exports.login = async (req, res) => {
   const startTime = Date.now();
 
   try {
@@ -329,7 +437,7 @@ const login = async (req, res) => {
       });
     }
 
-    // Enhanced rate limiting with whitelist check
+    // Enhanced rate limiting
     if (securityStore.isAccountLocked(sanitizedEmail)) {
       const attempt = securityStore.getLoginAttempts(sanitizedEmail);
       const timeLeft = Math.ceil((SECURITY_CONFIG.LOCKOUT_TIME - (Date.now() - attempt.lastAttempt)) / 60000);
@@ -348,7 +456,7 @@ const login = async (req, res) => {
       });
     }
 
-    // Enhanced user lookup with whitelist fields
+    // Enhanced user lookup
     const user = await User.findOne({
       email: sanitizedEmail,
       role: sanitizedRole
@@ -365,7 +473,7 @@ const login = async (req, res) => {
       });
     }
 
-    // Enhanced account status checks with whitelist logic
+    // Enhanced account status checks
     if (!user.isActive) {
       console.log('🚫 Account deactivated:', user.email);
       return res.status(401).json({
@@ -375,7 +483,7 @@ const login = async (req, res) => {
       });
     }
 
-    // Check if user can login (whitelisted, system admin, or non-pending)
+    // Check if user can login
     if (!user.canLogin()) {
       console.log('🚫 Login denied - user not authorized:', user.email);
       return res.status(403).json({
@@ -475,16 +583,15 @@ const login = async (req, res) => {
         });
       }
 
-      console.log('🔑 EMERGENCY FIX: Using DIRECT bcrypt compare');
+      console.log('🔑 Using direct bcrypt compare');
       console.log('📝 Input password length:', password?.length);
       console.log('💾 Stored hash length:', user.password?.length);
-      console.log('🔍 Stored hash type:', user.password?.startsWith('$2') ? 'bcrypt' : 'unknown');
 
       try {
-        // EMERGENCY FIX: Bypass user method and use direct bcrypt
+        // Direct bcrypt comparison for reliability
         isAuthenticated = await bcrypt.compare(password, user.password);
         
-        console.log('🔑 DIRECT bcrypt compare result:', isAuthenticated);
+        console.log('🔑 Direct bcrypt compare result:', isAuthenticated);
         
         if (isAuthenticated) {
           // Update user stats manually
@@ -594,7 +701,133 @@ const login = async (req, res) => {
   }
 };
 
-const register = async (req, res) => {
+// Enhanced face login endpoint
+exports.loginFace = async (req, res) => {
+  try {
+    const { email, role, faceData } = req.body;
+
+    if (!email || typeof email !== 'string') {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid email is required'
+      });
+    }
+
+    const cleanEmail = email.toLowerCase().trim();
+    console.log('🎭 Dedicated face login attempt for:', cleanEmail);
+
+    if (!faceData) {
+      return res.status(400).json({
+        success: false,
+        message: 'Face data is required'
+      });
+    }
+
+    // Default to student role for face login
+    const userRole = role || 'student';
+
+    if (userRole !== 'student') {
+      return res.status(400).json({
+        success: false,
+        message: 'Face login is only available for students'
+      });
+    }
+
+    // Find student user
+    const user = await User.findOne({ 
+      email: cleanEmail,
+      role: 'student'
+    }).select('+faceDescriptor +faceRegistered');
+
+    if (!user) {
+      console.log('❌ Student not found:', cleanEmail);
+      return res.status(401).json({
+        success: false,
+        message: 'Student not found or account inactive'
+      });
+    }
+
+    // Check if user is active
+    if (!user.isActive) {
+      return res.status(401).json({
+        success: false,
+        message: 'Account is deactivated. Please contact administrator.'
+      });
+    }
+
+    // Check if face is registered
+    if (!user.faceRegistered || !user.faceDescriptor) {
+      return res.status(400).json({
+        success: false,
+        message: 'Face not registered. Please register your face first.'
+      });
+    }
+
+    console.log('🔍 Face verification for:', cleanEmail);
+    console.log('📊 Stored descriptor length:', user.faceDescriptor?.length);
+    console.log('📊 Incoming descriptor length:', faceData?.length);
+
+    // Face verification
+    const faceMatch = await compareFaces(user.faceDescriptor, faceData);
+
+    if (!faceMatch) {
+      console.log('❌ Face verification failed for:', cleanEmail);
+      return res.status(401).json({
+        success: false,
+        message: 'Face verification failed'
+      });
+    }
+
+    // Generate tokens
+    const deviceFingerprint = generateDeviceFingerprint(req);
+    const token = generateSecureToken(user._id, user.role, { fingerprint: deviceFingerprint });
+    const refreshToken = generateSecureRefreshToken(user._id, { fingerprint: deviceFingerprint });
+
+    // Update last login
+    user.lastLogin = new Date();
+    user.loginCount = (user.loginCount || 0) + 1;
+    await user.save();
+
+    console.log('✅ Face login successful for:', cleanEmail);
+
+    // Prepare user response
+    const userResponse = {
+      _id: user._id,
+      email: user.email,
+      role: user.role,
+      fullName: user.fullName,
+      profile: user.profile,
+      faceRegistered: user.faceRegistered,
+      lastLogin: user.lastLogin,
+      isActive: user.isActive,
+      isVerified: user.isVerified,
+      rollNumber: user.rollNumber,
+      branch: user.branch,
+      semester: user.semester
+    };
+
+    res.json({
+      success: true,
+      message: 'Face login successful',
+      token,
+      refreshToken,
+      user: userResponse,
+      authMethod: 'face_recognition',
+      timestamp: new Date().toISOString()
+    });
+
+  } catch (error) {
+    console.error('❌ Face login error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Internal server error during face login',
+      timestamp: new Date().toISOString()
+    });
+  }
+};
+
+// Enhanced Register controller
+exports.register = async (req, res) => {
   const startTime = Date.now();
 
   try {
@@ -647,7 +880,6 @@ const register = async (req, res) => {
     };
 
     // Enhanced input validation
-    // Build a validation payload that includes top-level fullName and role-specific fields
     const validationData = {
       fullName: profileData.fullName || name,
       email,
@@ -732,11 +964,9 @@ const register = async (req, res) => {
     }
 
     if (profileData.dateOfBirth) {
-      // Accept dateOfBirth from profileData (ISO string or parsable date)
       try {
         whitelistedUser.profile.dateOfBirth = new Date(profileData.dateOfBirth);
       } catch (err) {
-        // ignore invalid date formats; do not block registration
         console.warn('Invalid dateOfBirth provided, skipping:', profileData.dateOfBirth);
       }
     }
@@ -851,11 +1081,13 @@ const register = async (req, res) => {
   }
 };
 
-// ===== ENHANCED SUPPORTING FUNCTIONS =====
-const registerFace = async (req, res) => {
+// Face Registration endpoint
+exports.registerFace = async (req, res) => {
   try {
     const { faceData } = req.body;
-    const userId = req.userId;
+    const userId = req.user._id;
+
+    console.log('📸 Face registration attempt for user:', userId);
 
     if (!faceData) {
       return res.status(400).json({
@@ -864,6 +1096,14 @@ const registerFace = async (req, res) => {
       });
     }
 
+    if (!Array.isArray(faceData) || faceData.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid face data format'
+      });
+    }
+
+    // Find user
     const user = await User.findById(userId);
     if (!user) {
       return res.status(404).json({
@@ -879,33 +1119,15 @@ const registerFace = async (req, res) => {
       });
     }
 
-    if (!Array.isArray(faceData) || faceData.length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid face data format. Expected array of face descriptors.'
-      });
-    }
-
-    if (faceData.length < 128) {
-      return res.status(400).json({
-        success: false,
-        message: 'Face descriptor appears to be incomplete or invalid'
-      });
-    }
-
-    // Enhanced face registration
+    // Store face descriptor
     user.faceDescriptor = faceData;
     user.faceRegistered = true;
     user.faceRegistrationDate = new Date();
     user.faceRegistrationCount = (user.faceRegistrationCount || 0) + 1;
+
     await user.save();
 
-    console.log('✅ Face registered successfully:', {
-      userId: user._id,
-      email: user.email,
-      descriptorLength: faceData.length,
-      registrationCount: user.faceRegistrationCount
-    });
+    console.log('✅ Face registration successful for:', user.email);
 
     res.json({
       success: true,
@@ -913,58 +1135,23 @@ const registerFace = async (req, res) => {
       data: {
         faceRegistered: true,
         registrationDate: user.faceRegistrationDate,
-        descriptorLength: faceData.length,
-        registrationCount: user.faceRegistrationCount
-      }
+        descriptorLength: faceData.length
+      },
+      timestamp: new Date().toISOString()
     });
 
   } catch (error) {
     console.error('❌ Face registration error:', error);
     res.status(500).json({
       success: false,
-      message: 'Server error during face registration'
+      message: 'Internal server error during face registration',
+      timestamp: new Date().toISOString()
     });
   }
 };
 
-// Enhanced face comparison function
-const compareFaces = async (storedFace, incomingFace) => {
-  try {
-    if (!storedFace || !incomingFace) {
-      console.error('❌ Face data missing for comparison');
-      return false;
-    }
-
-    if (!Array.isArray(storedFace) || !Array.isArray(incomingFace)) {
-      console.error('❌ Invalid face data format for comparison');
-      return false;
-    }
-
-    if (storedFace.length !== incomingFace.length) {
-      console.error('❌ Face descriptor length mismatch for comparison');
-      return false;
-    }
-
-    // Simple similarity calculation
-    let sum = 0;
-    for (let i = 0; i < Math.min(storedFace.length, incomingFace.length); i++) {
-      sum += 1 - Math.abs(storedFace[i] - incomingFace[i]);
-    }
-
-    const similarity = sum / Math.min(storedFace.length, incomingFace.length);
-    const result = similarity >= SECURITY_CONFIG.FACE_SIMILARITY_THRESHOLD;
-
-    console.log(`🔍 Face comparison result: ${result ? 'MATCH' : 'NO_MATCH'} (similarity: ${similarity.toFixed(3)})`);
-
-    return result;
-
-  } catch (error) {
-    console.error('❌ Face comparison error:', error);
-    return false;
-  }
-};
-
-const verifyToken = async (req, res) => {
+// Token verification endpoint
+exports.verifyToken = async (req, res) => {
   try {
     const token = req.header('Authorization')?.replace('Bearer ', '');
     const clientDeviceFingerprint = req.header('X-Device-Fingerprint');
@@ -1059,7 +1246,98 @@ const verifyToken = async (req, res) => {
   }
 };
 
-const logout = async (req, res) => {
+// Verify endpoint (GET)
+exports.verify = async (req, res) => {
+  try {
+    console.log('🔐 Token verification request for:', req.user.email);
+    
+    res.json({
+      success: true,
+      user: {
+        id: req.user._id,
+        email: req.user.email,
+        role: req.user.role,
+        fullName: req.user.fullName,
+        isActive: req.user.isActive,
+        isVerified: req.user.isVerified,
+        employeeId: req.user.employeeId,
+        rollNumber: req.user.rollNumber,
+        branch: req.user.branch,
+        semester: req.user.semester,
+        department: req.user.department,
+        designation: req.user.designation,
+        faceRegistered: req.user.faceRegistered,
+        lastLogin: req.user.lastLogin
+      },
+      message: 'Token is valid'
+    });
+  } catch (error) {
+    console.error('❌ Token verification error:', error);
+    res.status(401).json({
+      success: false,
+      message: 'Invalid token'
+    });
+  }
+};
+
+// Refresh token controller
+exports.refreshToken = async (req, res) => {
+  try {
+    const { refreshToken } = req.body;
+
+    if (!refreshToken) {
+      return res.status(400).json({
+        success: false,
+        message: 'Refresh token is required'
+      });
+    }
+
+    const decoded = jwt.verify(
+      refreshToken,
+      process.env.JWT_REFRESH_SECRET || 'fallback_refresh_secret_development'
+    );
+
+    // Find user
+    const user = await User.findById(decoded.userId);
+    if (!user || !user.isActive) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid refresh token'
+      });
+    }
+
+    // Generate new tokens
+    const deviceFingerprint = generateDeviceFingerprint(req);
+    const newToken = generateSecureToken(user._id, user.role, { fingerprint: deviceFingerprint });
+    const newRefreshToken = generateSecureRefreshToken(user._id, { fingerprint: deviceFingerprint });
+
+    res.json({
+      success: true,
+      message: 'Token refreshed successfully',
+      token: newToken,
+      refreshToken: newRefreshToken,
+      user: {
+        _id: user._id,
+        email: user.email,
+        role: user.role,
+        fullName: user.fullName,
+        profile: user.profile
+      },
+      timestamp: new Date().toISOString()
+    });
+
+  } catch (error) {
+    console.error('❌ Token refresh error:', error);
+    res.status(401).json({
+      success: false,
+      message: 'Invalid refresh token',
+      timestamp: new Date().toISOString()
+    });
+  }
+};
+
+// Logout controller
+exports.logout = async (req, res) => {
   try {
     const token = req.header('Authorization')?.replace('Bearer ', '');
     const refreshToken = req.body.refreshToken;
@@ -1120,56 +1398,52 @@ const logout = async (req, res) => {
   }
 };
 
-const refreshToken = async (req, res) => {
+// Check whitelist endpoint
+exports.checkWhitelist = async (req, res) => {
   try {
-    const { refreshToken } = req.body;
-
-    if (!refreshToken) {
+    const { email } = req.query;
+    
+    if (!email) {
       return res.status(400).json({
         success: false,
-        message: 'Refresh token is required'
+        message: 'Email is required'
       });
     }
 
-    const decoded = jwt.verify(
-      refreshToken,
-      process.env.JWT_REFRESH_SECRET || 'fallback_refresh_secret_development'
-    );
+    const user = await User.findOne({ 
+      email: email.toLowerCase().trim() 
+    }).select('isWhitelisted isActive isPending role');
 
-    const user = await User.findById(decoded.userId);
-    if (!user || !user.isActive) {
-      return res.status(401).json({
+    if (!user) {
+      return res.status(404).json({
         success: false,
-        message: 'Invalid refresh token'
+        message: 'Email not found in system',
+        isWhitelisted: false
       });
     }
-
-    const deviceFingerprint = generateDeviceFingerprint(req);
-    const newToken = generateSecureToken(user._id, user.role, { fingerprint: deviceFingerprint });
-    const newRefreshToken = generateSecureRefreshToken(user._id, { fingerprint: deviceFingerprint });
 
     res.json({
       success: true,
-      token: newToken,
-      refreshToken: newRefreshToken,
-      user: {
-        id: user._id,
-        email: user.email,
-        role: user.role,
-        profile: user.profile
-      }
+      isWhitelisted: user.isWhitelisted,
+      isActive: user.isActive,
+      isPending: user.isPending,
+      role: user.role,
+      message: user.isWhitelisted ? 
+        'Email is whitelisted and can register' : 
+        'Email is not whitelisted for registration'
     });
 
   } catch (error) {
-    console.error('Token refresh error:', error);
-    res.status(401).json({
+    console.error('❌ Whitelist check error:', error);
+    res.status(500).json({
       success: false,
-      message: 'Invalid refresh token'
+      message: 'Error checking whitelist status'
     });
   }
 };
 
-const resetUserPassword = async (req, res) => {
+// Password reset controller
+exports.resetUserPassword = async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
     const userId = req.userId;
@@ -1196,7 +1470,7 @@ const resetUserPassword = async (req, res) => {
       });
     }
 
-    const isCurrentPasswordValid = await user.comparePassword(currentPassword);
+    const isCurrentPasswordValid = await bcrypt.compare(currentPassword, user.password);
     if (!isCurrentPasswordValid) {
       return res.status(401).json({
         success: false,
@@ -1212,7 +1486,7 @@ const resetUserPassword = async (req, res) => {
       });
     }
 
-    user.password = newPassword;
+    user.password = await bcrypt.hash(newPassword, 12);
     await user.save();
 
     console.log('✅ Password reset successful:', { userId: user._id, email: user.email });
@@ -1232,7 +1506,8 @@ const resetUserPassword = async (req, res) => {
   }
 };
 
-const getSecurityReport = async (req, res) => {
+// Security report (admin only)
+exports.getSecurityReport = async (req, res) => {
   try {
     if (req.user.role !== 'admin') {
       return res.status(403).json({
@@ -1263,16 +1538,6 @@ const getSecurityReport = async (req, res) => {
   }
 };
 
-module.exports = {
-  register,
-  login,
-  registerFace,
-  verifyFace: compareFaces,
-  verifyToken,
-  logout,
-  refreshToken,
-  resetUserPassword,
-  compareFaces,
-  getSecurityReport,
-  securityStore // Export for testing/monitoring
-};
+// Export utility functions for testing
+exports.compareFaces = compareFaces;
+exports.securityStore = securityStore;

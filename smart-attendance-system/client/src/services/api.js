@@ -23,12 +23,10 @@ api.interceptors.request.use(
     }
 
     // Log request for debugging
-    if (process.env.NODE_ENV === 'development') {
-      console.log(`🚀 API Request: ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`, {
-        data: config.data,
-        headers: config.headers
-      });
-    }
+    console.log(`🚀 API Request: ${config.method?.toUpperCase()} ${config.url}`, {
+      data: config.data,
+      baseURL: config.baseURL
+    });
     
     return config;
   },
@@ -42,9 +40,7 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => {
     // Log successful response
-    if (process.env.NODE_ENV === 'development') {
-      console.log(`✅ API Response: ${response.status} ${response.config.url}`);
-    }
+    console.log(`✅ API Response: ${response.status} ${response.config.url}`, response.data);
     return response;
   },
   async (error) => {
@@ -53,32 +49,50 @@ api.interceptors.response.use(
       url: error.config?.url,
       method: error.config?.method,
       status: error.response?.status,
-      message: error.response?.data?.message || error.message,
+      data: error.response?.data,
+      message: error.message,
       code: error.code
     });
 
     // Handle network/CORS errors
     if (error.code === 'ERR_NETWORK' || error.message?.includes('Network Error')) {
       console.error('🌐 Network Error: Backend server might be down');
-      return Promise.reject({
+      const networkError = {
         message: 'Cannot connect to server. Please make sure:',
         details: [
           'Backend server is running on port 5001',
           'Check terminal for server errors',
           'Refresh page after starting server'
         ],
-        code: 'NETWORK_ERROR'
-      });
+        code: 'NETWORK_ERROR',
+        status: 0
+      };
+      return Promise.reject(networkError);
     }
 
     // Handle 404 errors specifically
     if (error.response?.status === 404) {
       console.error('🔍 Endpoint not found:', error.config?.url);
-      return Promise.reject({
+      const notFoundError = {
         message: `Server endpoint not found: ${error.config?.url}`,
         code: 'ENDPOINT_NOT_FOUND',
+        status: 404,
         details: 'The requested API endpoint does not exist'
-      });
+      };
+      return Promise.reject(notFoundError);
+    }
+
+    // Handle 400 Bad Request errors
+    if (error.response?.status === 400) {
+      console.error('🔍 Bad Request:', error.response.data);
+      const badRequestError = {
+        message: error.response.data?.message || 'Invalid request data',
+        code: 'BAD_REQUEST',
+        status: 400,
+        details: error.response.data,
+        validationErrors: error.response.data?.errors
+      };
+      return Promise.reject(badRequestError);
     }
 
     // Handle specific HTTP errors
@@ -90,7 +104,16 @@ api.interceptors.response.use(
       }
     }
 
-    return Promise.reject(error);
+    // Enhanced error object for consistent handling
+    const enhancedError = {
+      message: error.response?.data?.message || error.message || 'API request failed',
+      status: error.response?.status,
+      code: error.response?.data?.code || error.code,
+      data: error.response?.data,
+      originalError: error
+    };
+
+    return Promise.reject(enhancedError);
   }
 );
 
@@ -100,6 +123,8 @@ function clearAuthData() {
     'smart_attendance_token',
     'smart_attendance_user', 
     'smart_attendance_refresh_token',
+    'smart_attendance_user_role',
+    'smart_attendance_device_fingerprint',
     'token',
     'user',
     'refresh_token'
@@ -109,12 +134,17 @@ function clearAuthData() {
     localStorage.removeItem(item);
     sessionStorage.removeItem(item);
   });
+
+  // Remove authorization header
+  delete api.defaults.headers.common['Authorization'];
 }
 
-// Health check function - FIXED: Use correct endpoint
+// Health check function
 export const checkServerHealth = async () => {
   try {
-    const response = await api.get('/api/health'); // ✅ Fixed endpoint
+    console.log('🔍 Checking server health...');
+    const response = await api.get('/api/health');
+    console.log('✅ Server health check passed:', response.data);
     return response.data;
   } catch (error) {
     console.error('❌ Server health check failed:', error);
@@ -125,7 +155,9 @@ export const checkServerHealth = async () => {
 // Test server connection
 export const testServerConnection = async () => {
   try {
-    const response = await api.get('/api/status'); // ✅ Fixed endpoint
+    console.log('🔍 Testing server connection...');
+    const response = await api.get('/api/status');
+    console.log('✅ Server connection test passed:', response.data);
     return response.data;
   } catch (error) {
     console.error('❌ Server connection test failed:', error);
@@ -133,10 +165,12 @@ export const testServerConnection = async () => {
   }
 };
 
-// Test auth endpoint
+// Test auth endpoint - ADDED THIS MISSING EXPORT
 export const testAuthEndpoint = async () => {
   try {
-    const response = await api.get('/api/auth/test'); // ✅ Fixed endpoint
+    console.log('🔍 Testing auth endpoint...');
+    const response = await api.get('/api/auth/verify');
+    console.log('✅ Auth endpoint test passed:', response.data);
     return response.data;
   } catch (error) {
     console.error('❌ Auth endpoint test failed:', error);
@@ -144,16 +178,38 @@ export const testAuthEndpoint = async () => {
   }
 };
 
-// Auth service functions
+// Enhanced auth service functions
 export const authService = {
-  async login(email, password) {
+  async login(credentials) {
     try {
-      console.log('🔐 Attempting login...', { email });
-      const response = await api.post('/api/auth/login', { email, password }); // ✅ Fixed endpoint
+      console.log('🔐 Attempting login...', { 
+        email: credentials.email?.substring(0, 8) + '...',
+        role: credentials.role,
+        hasPassword: !!credentials.password,
+        hasFaceData: !!credentials.faceData
+      });
+
+      const response = await api.post('/api/auth/login', credentials);
       
       if (response.data.success && response.data.token) {
+        // Store token and user data
         localStorage.setItem('smart_attendance_token', response.data.token);
         localStorage.setItem('smart_attendance_user', JSON.stringify(response.data.user));
+        localStorage.setItem('smart_attendance_user_role', response.data.user.role);
+        
+        // Store refresh token if available
+        if (response.data.refreshToken) {
+          localStorage.setItem('smart_attendance_refresh_token', response.data.refreshToken);
+        }
+        
+        // Store device fingerprint if available
+        if (response.data.deviceFingerprint) {
+          localStorage.setItem('smart_attendance_device_fingerprint', response.data.deviceFingerprint);
+        }
+
+        // Update axios default headers
+        api.defaults.headers.common['Authorization'] = `Bearer ${response.data.token}`;
+        
         console.log('✅ Login successful', response.data.user);
       }
       
@@ -166,11 +222,23 @@ export const authService = {
 
   async register(userData) {
     try {
-      const response = await api.post('/api/auth/register', userData); // ✅ Fixed endpoint
+      console.log('🔐 Attempting registration...', {
+        email: userData.email?.substring(0, 8) + '...',
+        role: userData.role
+      });
+
+      const response = await api.post('/api/auth/register', userData);
       
       if (response.data.success && response.data.token) {
+        // Store token and user data
         localStorage.setItem('smart_attendance_token', response.data.token);
         localStorage.setItem('smart_attendance_user', JSON.stringify(response.data.user));
+        localStorage.setItem('smart_attendance_user_role', response.data.user.role);
+        
+        // Update axios default headers
+        api.defaults.headers.common['Authorization'] = `Bearer ${response.data.token}`;
+        
+        console.log('✅ Registration successful', response.data.user);
       }
       
       return response.data;
@@ -182,7 +250,9 @@ export const authService = {
 
   async verifyToken() {
     try {
-      const response = await api.post('/api/auth/verify-token'); // ✅ Fixed endpoint
+      console.log('🔐 Verifying token...');
+      const response = await api.get('/api/auth/verify');
+      console.log('✅ Token verification successful');
       return response.data;
     } catch (error) {
       console.error('❌ Token verification failed:', error);
@@ -190,9 +260,18 @@ export const authService = {
     }
   },
 
-  logout() {
-    clearAuthData();
-    return api.post('/api/auth/logout'); // ✅ Fixed endpoint
+  async logout() {
+    try {
+      console.log('🔐 Logging out...');
+      const response = await api.post('/api/auth/logout');
+      clearAuthData();
+      console.log('✅ Logout successful');
+      return response.data;
+    } catch (error) {
+      console.error('❌ Logout API call failed:', error);
+      clearAuthData(); // Clear auth data even if API call fails
+      throw error;
+    }
   },
 
   getToken() {
@@ -204,11 +283,43 @@ export const authService = {
     return userStr ? JSON.parse(userStr) : null;
   },
 
+  getUserRole() {
+    return localStorage.getItem('smart_attendance_user_role');
+  },
+
   isAuthenticated() {
     const token = this.getToken();
-    return !!token;
+    if (!token) return false;
+
+    try {
+      // Basic token expiration check
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      const isExpired = payload.exp * 1000 < Date.now();
+      return !isExpired;
+    } catch (error) {
+      console.error('❌ Token validation error:', error);
+      return false;
+    }
+  },
+
+  // Get session info for debugging
+  getSessionInfo() {
+    return {
+      isAuthenticated: this.isAuthenticated(),
+      user: this.getCurrentUser(),
+      role: this.getUserRole(),
+      hasToken: !!this.getToken(),
+      loginTime: localStorage.getItem('smart_attendance_login_time')
+    };
   }
 };
+
+// Initialize auth header if token exists on app start
+const token = authService.getToken();
+if (token) {
+  api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+  console.log('🔐 Token initialized from storage');
+}
 
 export default api;
 export { clearAuthData };

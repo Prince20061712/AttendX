@@ -16,7 +16,7 @@ const LoadingSpinner = ({ size = 'medium' }) => (
   </div>
 );
 
-// Protected Route Component
+// Protected Route Component - FIXED VERSION
 const ProtectedRoute = ({ children, requiredRole }) => {
   const [authChecked, setAuthChecked] = useState(false);
   const [isAuthorized, setIsAuthorized] = useState(false);
@@ -25,31 +25,66 @@ const ProtectedRoute = ({ children, requiredRole }) => {
   useEffect(() => {
     const checkAuth = async () => {
       try {
+        console.log('🔐 ProtectedRoute: Checking authentication...');
+        
         if (!authService.isAuthenticated()) {
+          console.log('❌ ProtectedRoute: No token found');
           setIsAuthorized(false);
           setAuthChecked(true);
           return;
         }
 
-        // Verify token with server
-        try {
-          const verification = await authService.verifyToken();
-          if (!verification.success) {
-            throw new Error('Token verification failed');
+        // Get user from localStorage first (faster)
+        const storedUser = authService.getCurrentUser();
+        console.log('🔐 ProtectedRoute: Stored user:', storedUser);
+
+        if (storedUser) {
+          // Check if role matches
+          const roleMatches = !requiredRole || storedUser.role === requiredRole;
+          console.log(`🔐 ProtectedRoute: Role check - required: ${requiredRole}, user: ${storedUser.role}, matches: ${roleMatches}`);
+          
+          if (roleMatches) {
+            setUser(storedUser);
+            setIsAuthorized(true);
+            setAuthChecked(true);
+            return;
           }
-          setUser(verification.user);
-          setIsAuthorized(!requiredRole || verification.user.role === requiredRole);
+        }
+
+        // If role doesn't match or no stored user, try server verification
+        try {
+          console.log('🔐 ProtectedRoute: Verifying token with server...');
+          const verification = await authService.verifyToken();
+          console.log('🔐 ProtectedRoute: Server verification response:', verification);
+          
+          if (verification.success && verification.user) {
+            const roleMatches = !requiredRole || verification.user.role === requiredRole;
+            console.log(`🔐 ProtectedRoute: Server role check - matches: ${roleMatches}`);
+            
+            if (roleMatches) {
+              setUser(verification.user);
+              setIsAuthorized(true);
+            } else {
+              console.log('❌ ProtectedRoute: Role mismatch');
+              setIsAuthorized(false);
+            }
+          } else {
+            console.log('❌ ProtectedRoute: Token verification failed');
+            authService.logout();
+            setIsAuthorized(false);
+          }
         } catch (verifyError) {
-          console.error('❌ Token verification failed:', verifyError);
+          console.error('❌ ProtectedRoute: Token verification error:', verifyError);
           authService.logout();
           setIsAuthorized(false);
         }
       } catch (error) {
-        console.error('🔐 Auth check failed:', error);
+        console.error('🔐 ProtectedRoute: Auth check failed:', error);
         authService.logout();
         setIsAuthorized(false);
       } finally {
         setAuthChecked(true);
+        console.log('🔐 ProtectedRoute: Auth check completed - authorized:', isAuthorized);
       }
     };
 
@@ -66,43 +101,69 @@ const ProtectedRoute = ({ children, requiredRole }) => {
   }
 
   if (!isAuthorized) {
+    console.log('🔐 ProtectedRoute: Not authorized, redirecting to login');
     return <Navigate to="/login" replace />;
   }
 
+  console.log('🔐 ProtectedRoute: Authorized, rendering children');
   return React.cloneElement(children, { user });
 };
 
-// Public Route Component
+// Public Route Component - FIXED VERSION
 const PublicRoute = ({ children }) => {
   const [authChecked, setAuthChecked] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [user, setUser] = useState(null);
 
   useEffect(() => {
     const checkAuth = async () => {
       try {
+        console.log('🔐 PublicRoute: Checking if user is already authenticated...');
+        
         if (!authService.isAuthenticated()) {
+          console.log('🔐 PublicRoute: No authentication found');
           setIsAuthenticated(false);
           setAuthChecked(true);
           return;
         }
 
-        try {
-          const verification = await authService.verifyToken();
-          if (!verification.success) {
-            throw new Error('Token verification failed');
-          }
+        // Get user from localStorage first
+        const storedUser = authService.getCurrentUser();
+        console.log('🔐 PublicRoute: Found stored user:', storedUser);
+        
+        if (storedUser) {
+          setUser(storedUser);
           setIsAuthenticated(true);
+          setAuthChecked(true);
+          return;
+        }
+
+        // Fallback to server verification
+        try {
+          console.log('🔐 PublicRoute: Verifying token with server...');
+          const verification = await authService.verifyToken();
+          console.log('🔐 PublicRoute: Server verification response:', verification);
+          
+          if (verification.success && verification.user) {
+            setUser(verification.user);
+            setIsAuthenticated(true);
+          } else {
+            console.log('🔐 PublicRoute: Token invalid, clearing auth');
+            authService.logout();
+            setIsAuthenticated(false);
+          }
         } catch (verifyError) {
-          console.log('❌ Token invalid, clearing auth');
+          console.log('🔐 PublicRoute: Token verification failed, clearing auth');
           authService.logout();
           setIsAuthenticated(false);
         }
       } catch (error) {
-        console.error('❌ Public route auth check failed:', error);
+        console.error('🔐 PublicRoute: Auth check failed:', error);
         authService.logout();
         setIsAuthenticated(false);
       } finally {
         setAuthChecked(true);
+        console.log('🔐 PublicRoute: Auth check completed - authenticated:', isAuthenticated);
       }
     };
 
@@ -118,11 +179,12 @@ const PublicRoute = ({ children }) => {
     );
   }
 
-  if (isAuthenticated) {
-    const user = authService.getCurrentUser();
+  if (isAuthenticated && user) {
+    console.log('🔐 PublicRoute: User authenticated, redirecting to:', `/${user.role}/dashboard`);
     return <Navigate to={`/${user.role}/dashboard`} replace />;
   }
 
+  console.log('🔐 PublicRoute: No authentication, showing login page');
   return children;
 };
 
@@ -164,16 +226,24 @@ function App() {
           }
         }
 
-        // Check existing authentication
+        // Check existing authentication - SIMPLIFIED VERSION
         if (authService.isAuthenticated()) {
           try {
-            const verification = await authService.verifyToken();
-            if (verification.success) {
-              const userData = authService.getCurrentUser();
-              console.log('👤 App initialized with user:', userData);
-              setUser(userData);
+            const storedUser = authService.getCurrentUser();
+            console.log('👤 App initialized with stored user:', storedUser);
+            
+            if (storedUser) {
+              setUser(storedUser);
             } else {
-              authService.logout();
+              // Try server verification as fallback
+              const verification = await authService.verifyToken();
+              if (verification.success && verification.user) {
+                console.log('👤 App initialized with verified user:', verification.user);
+                setUser(verification.user);
+              } else {
+                console.log('👤 Token verification failed, clearing auth');
+                authService.logout();
+              }
             }
           } catch (verifyError) {
             console.error('❌ Token verification error:', verifyError);
@@ -187,6 +257,7 @@ function App() {
         authService.logout();
       } finally {
         setLoading(false);
+        console.log('🚀 App initialization completed');
       }
     };
 
@@ -196,6 +267,12 @@ function App() {
   const handleLogin = (userData) => {
     console.log('✅ Login successful in App:', userData);
     setUser(userData);
+    
+    // Force immediate redirect
+    setTimeout(() => {
+      console.log('🔄 App: Force redirecting to:', `/${userData.role}/dashboard`);
+      window.location.href = `/${userData.role}/dashboard`;
+    }, 100);
   };
 
   const handleLogout = async () => {
@@ -283,6 +360,32 @@ function App() {
             } 
           />
 
+          {/* Dashboard Redirect Routes */}
+          <Route 
+            path="/admin/dashboard" 
+            element={
+              <ProtectedRoute requiredRole="admin">
+                <AdminPage user={user} onLogout={handleLogout} />
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="/faculty/dashboard" 
+            element={
+              <ProtectedRoute requiredRole="faculty">
+                <FacultyPage user={user} onLogout={handleLogout} />
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="/student/dashboard" 
+            element={
+              <ProtectedRoute requiredRole="student">
+                <StudentPage user={user} onLogout={handleLogout} />
+              </ProtectedRoute>
+            } 
+          />
+
           {/* Default Route */}
           <Route 
             path="/" 
@@ -326,6 +429,22 @@ function App() {
                 >
                   Go to Login
                 </button>
+                {user && (
+                  <button 
+                    onClick={() => window.location.href = `/${user.role}/dashboard`}
+                    style={{
+                      padding: '10px 20px',
+                      backgroundColor: '#4caf50',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: '5px',
+                      cursor: 'pointer',
+                      margin: '5px'
+                    }}
+                  >
+                    Go to Dashboard
+                  </button>
+                )}
               </div>
             } 
           />

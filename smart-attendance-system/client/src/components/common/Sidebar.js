@@ -91,25 +91,25 @@ export const Sidebar = ({
 
   return (
     <Drawer
-      variant={variant}
-      open={open}
-      onClose={onClose}
-      ModalProps={{
-        keepMounted: true,
-      }}
-      sx={{
-        '& .MuiDrawer-paper': { 
-          boxSizing: 'border-box', 
-          width,
-          background: theme.palette.mode === 'dark' 
-            ? 'linear-gradient(180deg, #1e293b 0%, #0f172a 100%)'
-            : 'linear-gradient(180deg, #1e40af 0%, #1e3a8a 100%)',
-          color: 'white',
-          borderRight: 'none',
-          boxShadow: theme.shadows[8],
-        },
-      }}
-    >
+  variant={variant || "temporary"} // Default to temporary if not specified
+  open={open}
+  onClose={onClose}
+  ModalProps={{
+    keepMounted: true,
+  }}
+  sx={{
+    '& .MuiDrawer-paper': { 
+      boxSizing: 'border-box', 
+      width,
+      background: theme.palette.mode === 'dark' 
+        ? 'linear-gradient(180deg, #1e293b 0%, #0f172a 100%)'
+        : 'linear-gradient(180deg, #1e40af 0%, #1e3a8a 100%)',
+      color: 'white',
+      borderRight: 'none',
+      boxShadow: theme.shadows[8],
+    },
+  }}
+>
       {/* Header Section */}
       <Box sx={{ padding: 3, textAlign: 'center', borderBottom: `1px solid ${theme.palette.mode === 'dark' ? '#334155' : 'rgba(255,255,255,0.2)'}` }}>
         <Avatar 
