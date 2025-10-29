@@ -1,4 +1,6 @@
 const express = require('express');
+const jwt = require('jsonwebtoken');
+const User = require('../models/User');
 const router = express.Router();
 const authController = require('../controllers/authController');
 
@@ -16,7 +18,6 @@ const authMiddleware = async (req, res, next) => {
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback-secret-key-for-development');
     
-    // Find user
     const user = await User.findById(decoded.userId);
     if (!user) {
       return res.status(401).json({
@@ -25,7 +26,6 @@ const authMiddleware = async (req, res, next) => {
       });
     }
 
-    // Check if user is active
     if (!user.isActive) {
       return res.status(401).json({
         success: false,
@@ -33,7 +33,6 @@ const authMiddleware = async (req, res, next) => {
       });
     }
 
-    // Attach user to request
     req.user = user;
     next();
   } catch (error) {
@@ -52,8 +51,8 @@ router.get('/test', authController.test);
 router.get('/status', authController.status);
 router.get('/face/status', authController.faceStatus);
 
-// Authentication routes
-router.post('/login', authController.login);
+// Authentication routes - MAKE SURE THESE ARE POST
+router.post('/login', authController.login); // MUST BE POST
 router.post('/login-face', authController.loginFace);
 router.post('/register', authController.register);
 router.post('/register-face', authMiddleware, authController.registerFace);
@@ -64,8 +63,148 @@ router.post('/verify-token', authController.verifyToken);
 router.post('/refresh-token', authController.refreshToken);
 router.post('/logout', authController.logout);
 
+// Check face registration status
+router.post('/check-face-registration', async (req, res) => {
+  try {
+    const { email } = req.body;
+    
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email is required'
+      });
+    }
+
+    const user = await User.findOne({ email: email.toLowerCase() });
+    
+    if (!user) {
+      return res.json({
+        success: true,
+        hasFaceRegistered: false,
+        message: 'User not found'
+      });
+    }
+
+    const hasFaceRegistered = user.faceData?.isRegistered || false;
+    
+    res.json({
+      success: true,
+      hasFaceRegistered,
+      message: hasFaceRegistered ? 'Face is registered' : 'Face not registered'
+    });
+
+  } catch (error) {
+    console.error('❌ Face registration check error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error checking face registration',
+      hasFaceRegistered: false
+    });
+  }
+});
+
+// Check user login type
+router.post('/check-login-type', async (req, res) => {
+  try {
+    const { email } = req.body;
+    
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email is required'
+      });
+    }
+
+    const user = await User.findOne({ email: email.toLowerCase() });
+    
+    if (!user) {
+      return res.json({ 
+        success: true,
+        loginType: 'unknown',
+        hasFaceRegistered: false,
+        hasPassword: false,
+        message: 'User not found'
+      });
+    }
+    
+    const hasPassword = !!user.password;
+    const hasFaceRegistered = user.faceData?.isRegistered || false;
+    
+    let loginType = 'unknown';
+    if (hasPassword && hasFaceRegistered) {
+      loginType = 'both';
+    } else if (hasPassword) {
+      loginType = 'password';
+    } else if (hasFaceRegistered) {
+      loginType = 'face';
+    }
+    
+    res.json({
+      success: true,
+      loginType,
+      hasFaceRegistered,
+      hasPassword,
+      message: `Login type: ${loginType}`
+    });
+    
+  } catch (error) {
+    console.error('❌ Error checking login type:', error);
+    res.status(500).json({ 
+      success: false,
+      message: 'Error checking login type',
+      loginType: 'unknown',
+      hasFaceRegistered: false,
+      hasPassword: false
+    });
+  }
+});
+
+// Register face
+router.post('/register-face', async (req, res) => {
+  try {
+    const { userId, faceData } = req.body;
+    
+    if (!userId || !faceData) {
+      return res.status(400).json({
+        success: false,
+        message: 'User ID and face data are required'
+      });
+    }
+
+    const user = await User.findOne({ email: userId.toLowerCase() });
+    
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+
+    user.faceData = {
+      isRegistered: true,
+      registeredAt: new Date(),
+      faceId: `face_${user._id}_${Date.now()}`,
+      descriptor: faceData
+    };
+
+    await user.save();
+
+    res.json({
+      success: true,
+      message: 'Face registered successfully',
+      faceId: user.faceData.faceId
+    });
+
+  } catch (error) {
+    console.error('❌ Face registration error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error registering face'
+    });
+  }
+});
+
 // Utility routes
-router.get('/check-face-registration/:email', authController.checkFaceRegistration);
 router.get('/check-whitelist', authController.checkWhitelist);
 
 // Password management

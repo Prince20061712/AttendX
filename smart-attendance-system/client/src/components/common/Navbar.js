@@ -33,7 +33,8 @@ export const Navbar = ({
   onThemeToggle,
   darkMode = false,
   elevation = 1,
-  position = "static"
+  position = "static",
+  sidebarOpen = false
 }) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
@@ -98,6 +99,7 @@ export const Navbar = ({
         color: 'text.primary',
         borderBottom: `1px solid ${theme.palette.divider}`,
         backdropFilter: 'blur(10px)',
+        zIndex: (theme) => theme.zIndex.drawer + 1,
       }}
     >
       <Toolbar sx={{ minHeight: { xs: 56, sm: 64 } }}>
@@ -113,10 +115,38 @@ export const Navbar = ({
               color: 'text.secondary',
               '&:hover': {
                 backgroundColor: theme.palette.action.hover,
-              }
+              },
+              transform: sidebarOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+              transition: 'transform 0.3s ease',
             }}
           >
-            <MenuIcon />
+            {sidebarOpen ? (
+              <Box
+                sx={{
+                  width: 24,
+                  height: 24,
+                  position: 'relative',
+                  '&::before, &::after': {
+                    content: '""',
+                    position: 'absolute',
+                    width: '70%',
+                    height: 2,
+                    backgroundColor: 'currentColor',
+                    top: '50%',
+                    left: '15%',
+                    borderRadius: 1,
+                  },
+                  '&::before': {
+                    transform: 'rotate(45deg)',
+                  },
+                  '&::after': {
+                    transform: 'rotate(-45deg)',
+                  },
+                }}
+              />
+            ) : (
+              <MenuIcon />
+            )}
           </IconButton>
         )}
         

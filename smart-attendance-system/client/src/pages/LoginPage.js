@@ -23,17 +23,16 @@ const LoginPage = ({ onLogin }) => {
   const [faceScanStatus, setFaceScanStatus] = useState('');
   const [faceServiceStatus, setFaceServiceStatus] = useState('loading');
   const [faceRegistrationStatus, setFaceRegistrationStatus] = useState('unknown');
+  const [userLoginType, setUserLoginType] = useState('unknown');
 
   // Check server health and existing auth on component mount
   useEffect(() => {
     const initialize = async () => {
       try {
-        // Check server health first
         const health = await checkServerHealth();
         setServerStatus('online');
         console.log('✅ Server is online:', health);
 
-        // Initialize face recognition service
         try {
           await faceRecognitionService.loadModels();
           const status = await faceRecognitionService.getServiceStatus();
@@ -49,7 +48,6 @@ const LoginPage = ({ onLogin }) => {
         console.error('❌ Server is offline:', error.message);
       }
 
-      // Check if user is already logged in
       if (authService.isAuthenticated()) {
         try {
           console.log('🔐 Checking existing authentication...');
@@ -71,40 +69,59 @@ const LoginPage = ({ onLogin }) => {
     initialize();
   }, [navigate, onLogin, location]);
 
-  // Check face registration status when student email is entered
+  // Check user login type and face registration status
   useEffect(() => {
-    const checkFaceRegistration = async () => {
+    const checkUserLoginType = async () => {
       if (formData.role === 'student' && formData.email && formData.email.includes('@')) {
         try {
-          console.log('🔍 Checking face registration for:', formData.email);
-          const response = await authService.checkFaceRegistration(formData.email);
-          setFaceRegistrationStatus(response.hasFaceRegistered ? 'registered' : 'not_registered');
-          console.log('📊 Face registration status:', response);
+          console.log('🔍 Checking user login type for:', formData.email);
+          
+          const loginTypeResponse = await authService.checkUserLoginType(formData.email);
+          
+          if (loginTypeResponse.success) {
+            setUserLoginType(loginTypeResponse.loginType);
+            setFaceRegistrationStatus(loginTypeResponse.hasFaceRegistered ? 'registered' : 'not_registered');
+            console.log('📊 User login type detected:', loginTypeResponse.loginType);
+          } else {
+            // Fallback
+            const faceResponse = await authService.checkFaceRegistration(formData.email);
+            setFaceRegistrationStatus(faceResponse.hasFaceRegistered ? 'registered' : 'not_registered');
+            
+            if (faceResponse.hasFaceRegistered) {
+              setUserLoginType('face');
+            } else {
+              setUserLoginType('password');
+            }
+          }
+          
         } catch (error) {
-          console.log('❌ Face registration check failed:', error);
+          console.log('❌ User login type check failed:', error);
+          setUserLoginType('unknown');
           setFaceRegistrationStatus('unknown');
         }
+      } else {
+        setUserLoginType('unknown');
+        setFaceRegistrationStatus('unknown');
       }
     };
 
-    checkFaceRegistration();
+    checkUserLoginType();
   }, [formData.email, formData.role]);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     
-    console.log(`📝 Input change: ${name} =`, value, `(type: ${typeof value})`);
+    console.log(`📝 Input change: ${name} =`, value);
     
     setFormData(prev => ({
       ...prev,
       [name]: value
     }));
     
-    // Clear message when user starts typing
     if (message) setMessage('');
     
-    // Reset face registration status when email changes
     if (name === 'email') {
+      setUserLoginType('unknown');
       setFaceRegistrationStatus('unknown');
     }
   };
@@ -113,12 +130,23 @@ const LoginPage = ({ onLogin }) => {
   const testCredentials = {
     admin: { email: 'princegupta09372@gmail.com', password: 'Admin123@' },
     faculty: { email: 'faculty.cs@example.com', password: 'Faculty123@' },
-    student: { email: 'student1.cs@example.com', password: '' }
+    student: { 
+      both: { email: 'student1.cs@example.com', password: 'Student123@' },
+      faceOnly: { email: 'student2.it@example.com', password: '' },
+      passwordOnly: { email: 'student.password@example.com', password: 'Student123@' }
+    }
   };
 
-  const handleTestLogin = (role) => {
-    const credentials = testCredentials[role];
-    console.log(`🧪 Loading test credentials for ${role}:`, credentials);
+  const handleTestLogin = (role, studentType = 'both') => {
+    let credentials;
+    
+    if (role === 'student') {
+      credentials = testCredentials.student[studentType];
+      console.log(`🧪 Loading ${studentType} student credentials:`, credentials);
+    } else {
+      credentials = testCredentials[role];
+      console.log(`🧪 Loading test credentials for ${role}:`, credentials);
+    }
     
     setFormData(prev => ({
       ...prev,
@@ -126,7 +154,12 @@ const LoginPage = ({ onLogin }) => {
       password: credentials.password,
       role: role
     }));
-    setMessage(`✅ ${role.charAt(0).toUpperCase() + role.slice(1)} credentials loaded`);
+    
+    const roleDisplay = role === 'student' 
+      ? `${studentType} student`
+      : role;
+      
+    setMessage(`✅ ${roleDisplay.charAt(0).toUpperCase() + roleDisplay.slice(1)} credentials loaded`);
   };
 
   // Register face for student
@@ -134,7 +167,6 @@ const LoginPage = ({ onLogin }) => {
     try {
       setFaceScanStatus('registering');
       
-      // Detect face and get descriptor
       const faceDescriptor = await faceRecognitionService.detectFace(videoElement);
       
       if (!faceDescriptor) {
@@ -145,7 +177,6 @@ const LoginPage = ({ onLogin }) => {
       
       console.log('📸 Face registration for:', formData.email);
       
-      // Register face with server
       const result = await authService.registerFace({
         userId: formData.email,
         faceData: faceDescriptor
@@ -154,9 +185,9 @@ const LoginPage = ({ onLogin }) => {
       if (result.success) {
         setFaceScanStatus('registered');
         setFaceRegistrationStatus('registered');
+        setUserLoginType('both');
         setMessage('✅ Face registered successfully! You can now login with face recognition.');
         
-        // Close modal after success
         setTimeout(() => {
           setShowFaceScan(false);
           setFaceScanStatus('');
@@ -170,7 +201,6 @@ const LoginPage = ({ onLogin }) => {
       setFaceScanStatus('error');
       setMessage(`❌ ${error.message || 'Face registration failed. Please try again.'}`);
       
-      // Auto-clear error after 5 seconds
       setTimeout(() => {
         setFaceScanStatus('');
         setMessage('');
@@ -183,7 +213,6 @@ const LoginPage = ({ onLogin }) => {
     try {
       setFaceScanStatus('scanning');
       
-      // Detect face and get descriptor
       const faceDescriptor = await faceRecognitionService.detectFace(videoElement);
       
       if (!faceDescriptor) {
@@ -192,7 +221,6 @@ const LoginPage = ({ onLogin }) => {
 
       setFaceScanStatus('verifying');
       
-      // Prepare login data with face descriptor
       const loginCredentials = {
         email: formData.email,
         role: formData.role,
@@ -205,17 +233,14 @@ const LoginPage = ({ onLogin }) => {
         faceDataLength: faceDescriptor.length
       });
 
-      // Perform login with face data
       const result = await authService.login(loginCredentials);
 
       if (result.success) {
         setFaceScanStatus('success');
         setMessage('✅ Face verification successful! Logging in...');
         
-        // Notify parent component
         onLogin(result.user);
         
-        // Close modal and redirect
         setTimeout(() => {
           setShowFaceScan(false);
           console.log('🔄 Redirecting student to:', `/${result.user.role}/dashboard`);
@@ -229,15 +254,16 @@ const LoginPage = ({ onLogin }) => {
       console.error('❌ Face scan error:', error);
       setFaceScanStatus('error');
       
-      // Enhanced error handling for face login
       if (error.message?.includes('Face not registered')) {
         setMessage('❌ Face not registered. Please register your face first.');
         setFaceRegistrationStatus('not_registered');
+      } else if (error.message?.includes('password')) {
+        setMessage('❌ Face verification failed. Please try password login instead.');
+        setUserLoginType('password');
       } else {
         setMessage(`❌ ${error.message || 'Face verification failed. Please try again.'}`);
       }
       
-      // Auto-clear error after 5 seconds
       setTimeout(() => {
         setFaceScanStatus('');
         setMessage('');
@@ -245,76 +271,22 @@ const LoginPage = ({ onLogin }) => {
     }
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setMessage('');
+  // SIMPLIFIED: Handle all login types in one function
+  const handleLogin = async () => {
     setLoading(true);
+    setMessage('');
 
     try {
-      // Enhanced validation
-      if (!formData.email || typeof formData.email !== 'string') {
-        setMessage('❌ Please enter a valid email address');
-        setLoading(false);
-        return;
-      }
-
       const cleanEmail = formData.email.trim().toLowerCase();
       
-      // Basic email format validation
-      if (!cleanEmail.includes('@') || !cleanEmail.includes('.')) {
-        setMessage('❌ Please enter a valid email address');
-        setLoading(false);
-        return;
-      }
-
-      if (formData.role !== 'student' && !formData.password) {
-        setMessage('❌ Password is required for faculty/admin login');
-        setLoading(false);
-        return;
-      }
-
-      console.log('🚀 Sending login with:', {
+      console.log('🔐 Attempting login with:', {
         email: cleanEmail,
         role: formData.role,
         hasPassword: !!formData.password,
-        faceRegistrationStatus: faceRegistrationStatus
+        userLoginType: userLoginType
       });
 
-      // For student login, initiate face scan or registration
-      if (formData.role === 'student') {
-        setLoading(false);
-        
-        // Check if face service is ready
-        if (faceServiceStatus === 'loading') {
-          setMessage('🔄 Face recognition service is initializing...');
-          return;
-        }
-
-        // Check if face is registered
-        if (faceRegistrationStatus === 'not_registered') {
-          setMessage('📸 Face not registered. Please register your face first.');
-          setShowFaceScan(true);
-          return;
-        } else if (faceRegistrationStatus === 'unknown') {
-          // Try to check registration status
-          try {
-            const response = await authService.checkFaceRegistration(cleanEmail);
-            if (!response.hasFaceRegistered) {
-              setMessage('📸 Face not registered. Please register your face first.');
-              setFaceRegistrationStatus('not_registered');
-              setShowFaceScan(true);
-              return;
-            }
-          } catch (error) {
-            console.log('⚠️ Could not check face registration, proceeding with login');
-          }
-        }
-        
-        setShowFaceScan(true);
-        return;
-      }
-
-      // For faculty/admin, proceed with regular login
+      // For all roles, use the standard login method
       const result = await authService.login({
         email: cleanEmail,
         password: formData.password,
@@ -326,10 +298,8 @@ const LoginPage = ({ onLogin }) => {
       if (result.success) {
         setMessage('✅ Login successful! Redirecting...');
         
-        // Notify parent component
         onLogin(result.user);
         
-        // Redirect based on role with enhanced logging
         const redirectPath = `/${result.user.role}/dashboard`;
         console.log('🔄 Preparing redirect to:', redirectPath);
         
@@ -344,7 +314,6 @@ const LoginPage = ({ onLogin }) => {
     } catch (error) {
       console.error('❌ Login error:', error);
       
-      // Enhanced error handling
       if (error.code === 'NETWORK_ERROR' || error.code === 'SERVER_OFFLINE') {
         setMessage('🌐 Cannot connect to server. Please make sure the backend is running on port 5001.');
       } else if (error.status === 401) {
@@ -363,6 +332,79 @@ const LoginPage = ({ onLogin }) => {
     }
   };
 
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setMessage('');
+
+    // Basic validation
+    if (!formData.email || typeof formData.email !== 'string') {
+      setMessage('❌ Please enter a valid email address');
+      return;
+    }
+
+    const cleanEmail = formData.email.trim().toLowerCase();
+    
+    if (!cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+      setMessage('❌ Please enter a valid email address');
+      return;
+    }
+
+    // For faculty/admin, password is required
+    if (formData.role !== 'student' && !formData.password) {
+      setMessage('❌ Password is required for faculty/admin login');
+      return;
+    }
+
+    console.log('🚀 Login attempt with:', {
+      email: cleanEmail,
+      role: formData.role,
+      hasPassword: !!formData.password,
+      userLoginType: userLoginType,
+      faceRegistrationStatus: faceRegistrationStatus
+    });
+
+    // ========== SIMPLIFIED LOGIN LOGIC ==========
+    if (formData.role === 'student') {
+      // If password is provided, always try password login first
+      if (formData.password) {
+        await handleLogin();
+        return;
+      }
+      
+      // No password provided, check if face login is possible
+      if (userLoginType === 'password') {
+        setMessage('❌ Password is required for this student account');
+        return;
+      }
+      
+      if (userLoginType === 'face' || userLoginType === 'both') {
+        if (faceServiceStatus === 'loading') {
+          setMessage('🔄 Face recognition service is initializing...');
+          return;
+        }
+        
+        if (faceRegistrationStatus === 'not_registered') {
+          setMessage('📸 Face not registered. Please register your face first.');
+          setShowFaceScan(true);
+        } else {
+          setShowFaceScan(true);
+        }
+        return;
+      }
+      
+      // Unknown type - try face login if service is ready
+      if (faceServiceStatus !== 'loading') {
+        setShowFaceScan(true);
+      } else {
+        setMessage('🔄 Checking login options... Please wait.');
+      }
+      return;
+    }
+
+    // For faculty/admin, proceed with regular login
+    await handleLogin();
+  };
+
   const handleRegisterRedirect = () => {
     navigate('/register');
   };
@@ -372,12 +414,60 @@ const LoginPage = ({ onLogin }) => {
     setFaceScanStatus('');
   };
 
-  // Determine modal mode based on face registration status
   const getFaceModalMode = () => {
     if (faceRegistrationStatus === 'not_registered') {
       return 'registration';
     }
     return 'login';
+  };
+
+  const getStudentLoginInstructions = () => {
+    switch (userLoginType) {
+      case 'password':
+        return '🔑 Password Login: This student account requires password authentication.';
+      case 'face':
+        return '📸 Face Recognition Login: This student account requires face verification.';
+      case 'both':
+        return '🔑📸 Dual Login: This student account supports both password and face recognition.';
+      case 'unknown':
+      default:
+        return '🔄 Checking login type... Please enter your email to continue.';
+    }
+  };
+
+  const shouldShowStudentPasswordField = () => {
+    return formData.role === 'student' && 
+           (userLoginType === 'password' || 
+            userLoginType === 'both' || 
+            userLoginType === 'unknown');
+  };
+
+  const getLoginButtonText = () => {
+    if (loading) return 'Signing In...';
+    
+    if (formData.role === 'student') {
+      if (faceServiceStatus === 'loading' && userLoginType !== 'password') {
+        return '🔄 Initializing...';
+      }
+      
+      if (formData.password) {
+        return '🔑 Sign In with Password';
+      }
+      
+      switch (userLoginType) {
+        case 'password':
+          return 'Enter Password to Continue';
+        case 'face':
+          return faceRegistrationStatus === 'not_registered' ? '📸 Register Face' : '👤 Sign In with Face';
+        case 'both':
+          return '👤 Sign In with Face';
+        case 'unknown':
+        default:
+          return 'Sign In as Student';
+      }
+    }
+    
+    return 'Sign In';
   };
 
   return (
@@ -391,7 +481,6 @@ const LoginPage = ({ onLogin }) => {
           <p>Sign in to your account</p>
         </div>
 
-        {/* Server Status Alert */}
         {serverStatus === 'offline' && (
           <div className="server-error">
             <strong>⚠️ Server Connection Issue</strong>
@@ -404,7 +493,6 @@ const LoginPage = ({ onLogin }) => {
           </div>
         )}
 
-        {/* Face Service Status */}
         {faceServiceStatus === 'fallback' && (
           <div className="face-service-warning">
             <strong>⚠️ Face Recognition in Demo Mode</strong>
@@ -419,7 +507,6 @@ const LoginPage = ({ onLogin }) => {
         )}
 
         <form onSubmit={handleSubmit} className="login-form">
-          {/* Role Selection */}
           <div className="form-group">
             <label htmlFor="role">Login As *</label>
             <div className="role-selector">
@@ -440,7 +527,6 @@ const LoginPage = ({ onLogin }) => {
             </div>
           </div>
 
-          {/* Email Input */}
           <div className="form-group">
             <label htmlFor="email">Email Address *</label>
             <input
@@ -455,31 +541,49 @@ const LoginPage = ({ onLogin }) => {
             />
           </div>
 
-          {/* Password Input (for faculty/admin) */}
-          {formData.role !== 'student' && (
+          {(formData.role !== 'student' || shouldShowStudentPasswordField()) && (
             <div className="form-group">
-              <label htmlFor="password">Password *</label>
+              <label htmlFor="password">
+                Password {formData.role === 'student' && userLoginType === 'both' ? '(Optional)' : '*'}
+              </label>
               <input
                 type="password"
                 id="password"
                 name="password"
                 value={formData.password}
                 onChange={handleInputChange}
-                placeholder="Enter your password"
-                required
+                placeholder={
+                  formData.role === 'student' 
+                    ? userLoginType === 'both' 
+                      ? "Enter password (optional - or use face recognition)" 
+                      : "Enter your password"
+                    : "Enter your password"
+                }
+                required={formData.role !== 'student' || userLoginType === 'password'}
                 disabled={loading}
               />
+              {formData.role === 'student' && userLoginType === 'both' && (
+                <small className="password-hint">
+                  💡 You can use either password or face recognition
+                </small>
+              )}
             </div>
           )}
 
-          {/* Student Login Notice */}
           {formData.role === 'student' && (
             <div className="student-notice">
-              <p>📸 <strong>Face Recognition Login:</strong> Student login requires face verification for enhanced security.</p>
+              <p><strong>Student Login Information:</strong></p>
+              <p>{getStudentLoginInstructions()}</p>
               <ul>
-                <li>✅ Ensure good lighting</li>
-                <li>✅ Face the camera directly</li>
-                <li>✅ Remove sunglasses/hats</li>
+                <li>
+                  Login Type: 
+                  <span className={`login-type ${userLoginType}`}>
+                    {userLoginType === 'password' ? ' 🔑 Password Only' : 
+                     userLoginType === 'face' ? ' 📸 Face Only' : 
+                     userLoginType === 'both' ? ' 🔑📸 Both Methods' : 
+                     ' 🔄 Checking...'}
+                  </span>
+                </li>
                 <li>
                   Face Status: 
                   <span className={`face-status ${faceRegistrationStatus}`}>
@@ -500,32 +604,28 @@ const LoginPage = ({ onLogin }) => {
             </div>
           )}
 
-          {/* Login Button */}
           <button
             type="submit"
             className="btn btn-primary btn-login"
-            disabled={loading || serverStatus === 'offline' || (formData.role === 'student' && faceServiceStatus === 'loading')}
+            disabled={
+              loading || 
+              serverStatus === 'offline' || 
+              (formData.role === 'student' && 
+               ((userLoginType === 'face' && faceServiceStatus === 'loading') ||
+                (userLoginType === 'password' && !formData.password)))
+            }
           >
             {loading ? (
               <>
                 <LoadingSpinner size="small" />
                 Signing In...
               </>
-            ) : formData.role === 'student' ? (
-              faceServiceStatus === 'loading' ? (
-                '🔄 Initializing Face Recognition...'
-              ) : faceRegistrationStatus === 'not_registered' ? (
-                '📸 Register Face'
-              ) : (
-                '👤 Sign In with Face Recognition'
-              )
             ) : (
-              'Sign In'
+              getLoginButtonText()
             )}
           </button>
         </form>
 
-        {/* Quick Test Login Buttons */}
         <div className="test-logins">
           <h4>🚀 Quick Test Logins</h4>
           <div className="test-buttons">
@@ -547,16 +647,31 @@ const LoginPage = ({ onLogin }) => {
             </button>
             <button 
               type="button"
-              className="test-btn student"
-              onClick={() => handleTestLogin('student')}
+              className="test-btn student both"
+              onClick={() => handleTestLogin('student', 'both')}
               disabled={loading || faceServiceStatus === 'loading'}
             >
-              🎓 Student
+              🎓 Student (Both)
+            </button>
+            <button 
+              type="button"
+              className="test-btn student face-only"
+              onClick={() => handleTestLogin('student', 'faceOnly')}
+              disabled={loading || faceServiceStatus === 'loading'}
+            >
+              📸 Student (Face Only)
+            </button>
+            <button 
+              type="button"
+              className="test-btn student password-only"
+              onClick={() => handleTestLogin('student', 'passwordOnly')}
+              disabled={loading}
+            >
+              🔑 Student (Password Only)
             </button>
           </div>
         </div>
 
-        {/* Demo Credentials */}
         <div className="demo-credentials">
           <h4>🔐 Demo Credentials</h4>
           <div className="credentials-list">
@@ -567,12 +682,17 @@ const LoginPage = ({ onLogin }) => {
               <strong>Faculty:</strong> faculty.cs@example.com / Faculty123@
             </div>
             <div className="credential-item">
-              <strong>Student:</strong> student1.cs@example.com (Face recognition required)
+              <strong>Student (Both):</strong> student1.cs@example.com / Student123@ (Password or Face)
+            </div>
+            <div className="credential-item">
+              <strong>Student (Face Only):</strong> student2.it@example.com (Face recognition only)
+            </div>
+            <div className="credential-item">
+              <strong>Student (Password Only):</strong> student.password@example.com / Student123@ (Password only)
             </div>
           </div>
         </div>
 
-        {/* Registration Prompt */}
         <div className="register-prompt">
           <p>Don't have an account? Contact administrator to get whitelisted.</p>
           <button
@@ -585,11 +705,11 @@ const LoginPage = ({ onLogin }) => {
           </button>
         </div>
 
-        {/* Security Features Info */}
         <div className="security-features">
           <h4>🔒 Security Features</h4>
           <ul>
-            <li>✅ Face recognition for students</li>
+            <li>✅ Flexible student authentication (Face/Password/Both)</li>
+            <li>✅ Face recognition for enhanced security</li>
             <li>✅ Email whitelisting</li>
             <li>✅ JWT token authentication</li>
             <li>✅ Rate limiting protection</li>
@@ -597,7 +717,6 @@ const LoginPage = ({ onLogin }) => {
           </ul>
         </div>
 
-        {/* Server Status */}
         <div className="server-status">
           <p>
             <strong>Server Status:</strong> 
@@ -613,7 +732,6 @@ const LoginPage = ({ onLogin }) => {
         </div>
       </div>
 
-      {/* Face Scan Modal */}
       {showFaceScan && (
         <FaceScanModal
           isOpen={showFaceScan}
@@ -625,6 +743,7 @@ const LoginPage = ({ onLogin }) => {
           serviceStatus={faceServiceStatus}
           mode={getFaceModalMode()}
           faceRegistrationStatus={faceRegistrationStatus}
+          userLoginType={userLoginType}
         />
       )}
     </div>

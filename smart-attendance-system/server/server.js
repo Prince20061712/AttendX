@@ -13,7 +13,7 @@ const connectDatabase = async () => {
     const conn = await mongoose.connect(MONGODB_URI, {
       useNewUrlParser: true,
       useUnifiedTopology: true,
-      serverSelectionTimeoutMS: 10000, // Increased timeout
+      serverSelectionTimeoutMS: 10000,
       socketTimeoutMS: 45000,
       bufferCommands: false,
       maxPoolSize: 10,
@@ -41,7 +41,6 @@ const connectDatabase = async () => {
   } catch (error) {
     console.error('❌ MongoDB connection error:', error);
     
-    // Provide more specific error messages
     if (error.name === 'MongoNetworkError') {
       console.error('🌐 Network error: Please check your MongoDB connection string and network connectivity');
     } else if (error.name === 'MongooseServerSelectionError') {
@@ -76,7 +75,6 @@ const seedAdmin = async () => {
       console.log('🔑 Password:', adminPassword);
       console.log('👤 Role: Admin');
       
-      // Update password if it's the default (for security)
       if (adminPassword === 'Admin123@') {
         const isDefaultPassword = await existingAdmin.comparePassword('Admin123@');
         if (isDefaultPassword) {
@@ -106,7 +104,6 @@ const seedAdmin = async () => {
         department: 'Administration',
         designation: 'System Administrator'
       },
-      // Remove metadata.createdBy to avoid ObjectId validation issues
       metadata: {
         registrationCompleted: new Date()
       }
@@ -130,7 +127,7 @@ const seedAdmin = async () => {
   }
 };
 
-// Temporary fix for admin password - add this after database connection
+// Temporary fix for admin password
 const fixAdminPassword = async () => {
   try {
     const User = require('./models/User');
@@ -155,7 +152,7 @@ const seedSampleData = async () => {
     
     const User = require('./models/User');
     const Branch = require('./models/Branch');
-    const Subject = require('./models/Subject');
+    const bcrypt = require('bcryptjs');
 
     // Check if sample data already exists
     const sampleFacultyCount = await User.countDocuments({ 
@@ -241,7 +238,12 @@ const seedSampleData = async () => {
     for (const facultyData of facultyUsers) {
       const existingFaculty = await User.findOne({ email: facultyData.email });
       if (!existingFaculty) {
-        const user = new User(facultyData);
+        // Hash password before saving
+        const hashedPassword = await bcrypt.hash(facultyData.password, 12);
+        const user = new User({
+          ...facultyData,
+          password: hashedPassword
+        });
         await user.save();
         console.log(`   📧 ${facultyData.email} | 🔑 ${facultyData.password} | 🆔 ${facultyData.profile.employeeId}`);
       }
@@ -249,10 +251,11 @@ const seedSampleData = async () => {
 
     console.log('✅ Sample faculty users seeded');
 
-    // Seed sample students - FIXED: Add required academicInfo.year field
+    // FIXED: Seed sample students with proper password handling
     const studentUsers = [
       {
         email: 'student1.cs@example.com',
+        password: 'Student123@', // Can use both password OR face
         role: 'student',
         isWhitelisted: true,
         isActive: true,
@@ -265,7 +268,7 @@ const seedSampleData = async () => {
           semester: 3
         },
         academicInfo: {
-          year: 2, // Required field
+          year: 2,
           section: 'A',
           batch: '2024'
         },
@@ -289,7 +292,7 @@ const seedSampleData = async () => {
           semester: 5
         },
         academicInfo: {
-          year: 3, // Required field
+          year: 3,
           section: 'B',
           batch: '2024'
         },
@@ -298,6 +301,28 @@ const seedSampleData = async () => {
           registeredAt: new Date(),
           faceId: 'face_it_001'
         }
+      },
+      // FIXED: Password-only student with proper password
+      {
+        email: 'student.password@example.com',
+        password: 'Student123@', // Password only
+        role: 'student',
+        isWhitelisted: true,
+        isActive: true,
+        isPending: false,
+        isVerified: true,
+        profile: {
+          fullName: 'Charlie Brown',
+          rollNumber: 'CS2024002',
+          branch: cseBranch._id,
+          semester: 3
+        },
+        academicInfo: {
+          year: 2,
+          section: 'A',
+          batch: '2024'
+        }
+        // NO faceData - password-only student
       }
     ];
 
@@ -305,9 +330,19 @@ const seedSampleData = async () => {
     for (const studentData of studentUsers) {
       const existingStudent = await User.findOne({ email: studentData.email });
       if (!existingStudent) {
-        const user = new User(studentData);
+        // Hash password if provided
+        let userData = { ...studentData };
+        if (studentData.password) {
+          const hashedPassword = await bcrypt.hash(studentData.password, 12);
+          userData.password = hashedPassword;
+        }
+        
+        const user = new User(userData);
         await user.save();
-        console.log(`   📧 ${studentData.email} | 🆔 ${studentData.profile.rollNumber} | 📚 Semester ${studentData.profile.semester}`);
+        
+        const loginType = studentData.password ? '🔑 Password Login' : '📸 Face Login';
+        const passwordInfo = studentData.password ? ` | 🔑 ${studentData.password}` : '';
+        console.log(`   📧 ${studentData.email} | 🆔 ${studentData.profile.rollNumber} | ${loginType}${passwordInfo}`);
       }
     }
 
@@ -333,10 +368,14 @@ const seedSampleData = async () => {
     
     console.log('\n👨‍🎓 STUDENT USERS:');
     studentUsers.forEach(student => {
+      const loginType = student.password ? '🔑 Password' : '📸 Face Recognition';
       console.log(`   📧 ${student.email}`);
       console.log(`   👤 ${student.profile.fullName}`);
       console.log(`   🆔 ${student.profile.rollNumber}`);
-      console.log(`   📚 Semester ${student.profile.semester}`);
+      console.log(`   🔐 Login: ${loginType}`);
+      if (student.password) {
+        console.log(`   🔑 Password: ${student.password}`);
+      }
       console.log('   ---');
     });
     
@@ -344,7 +383,6 @@ const seedSampleData = async () => {
     
   } catch (error) {
     console.error('❌ Error seeding sample data:', error);
-    // Don't stop server startup for sample data errors
   }
 };
 
@@ -393,7 +431,9 @@ const startServer = async () => {
       console.log('   POST    /api/auth/register     - User Registration');
       console.log('   POST    /api/auth/logout       - User Logout');
       console.log('   POST    /api/auth/refresh-token - Refresh Token');
-      console.log('   GET     /api/auth/check-face-registration - Check Face Registration');
+      console.log('   POST    /api/auth/check-face-registration - Check Face Registration');
+      console.log('   POST    /api/auth/register-face - Register Face');
+      console.log('   POST    /api/auth/check-login-type - Check User Login Type');
       
       console.log('\n   FACE RECOGNITION');
       console.log('   GET     /api/face/status       - Service Status');
@@ -436,9 +476,15 @@ const startServer = async () => {
       console.log('   📧 Email: faculty.it@example.com');
       console.log('   🔑 Password: Faculty123@');
       
-      console.log('\n👨‍🎓 STUDENTS (Face Login):');
+      console.log('\n👨‍🎓 STUDENTS:');
       console.log('   📧 Email: student1.cs@example.com');
+      console.log('   🔑 Password: Student123@ (Password or Face)');
+      console.log('   ---');
       console.log('   📧 Email: student2.it@example.com');
+      console.log('   🔐 Face Recognition Only');
+      console.log('   ---');
+      console.log('   📧 Email: student.password@example.com');
+      console.log('   🔑 Password: Student123@ (Password Only)');
       console.log('==================\n');
       
       // Security notice

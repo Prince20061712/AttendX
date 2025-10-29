@@ -12,6 +12,7 @@ const API_ENDPOINTS = {
   RESET_PASSWORD: '/api/auth/reset-password',
   CHECK_WHITELIST: '/api/auth/check-whitelist',
   CHECK_FACE_REGISTRATION: '/api/auth/check-face-registration',
+  CHECK_LOGIN_TYPE: '/api/auth/check-login-type',
 };
 
 const STORAGE_KEYS = {
@@ -26,17 +27,32 @@ const STORAGE_KEYS = {
 
 // Enhanced Auth Service Class
 class AuthService {
-  // Check face registration status - FIXED METHOD
+  // Check user login type
+  async checkUserLoginType(email) {
+    try {
+      console.log('🔍 Checking user login type for:', email);
+      const response = await api.post('/api/auth/check-login-type', { email });
+      return response.data;
+    } catch (error) {
+      console.error('❌ User login type check failed:', error);
+      return {
+        success: true,
+        loginType: 'unknown',
+        hasFaceRegistered: false,
+        hasPassword: false,
+        message: 'Login type check not available'
+      };
+    }
+  }
+
+  // Check face registration status
   async checkFaceRegistration(email) {
     try {
       console.log('🔍 Checking face registration for:', email);
-      const response = await api.get(`/api/auth/check-face-registration`, {
-        params: { email }
-      });
+      const response = await api.post('/api/auth/check-face-registration', { email });
       return response.data;
     } catch (error) {
       console.error('❌ Face registration check failed:', error);
-      // Return default response if endpoint doesn't exist
       return {
         success: true,
         hasFaceRegistered: false,
@@ -49,7 +65,7 @@ class AuthService {
   async registerFace(faceData) {
     try {
       console.log('📸 Registering face...');
-      const response = await api.post('/api/auth/register-face', { faceData });
+      const response = await api.post('/api/auth/register-face', faceData);
       return response.data;
     } catch (error) {
       console.error('❌ Face registration failed:', error);
@@ -57,22 +73,19 @@ class AuthService {
     }
   }
 
-  // Login user with multiple authentication methods
+  // Login user with multiple authentication methods - FIXED
   async login(credentials) {
     try {
       console.log('🔐 Starting login process...');
-      console.log('📝 Raw credentials:', credentials);
 
       let email, password, role, faceData;
       
-      // Handle both object and parameter-based calls
       if (typeof credentials === 'object' && credentials !== null) {
         email = credentials.email;
         password = credentials.password;
         role = credentials.role;
         faceData = credentials.faceData;
       } else {
-        // Backward compatibility with old parameter style
         email = credentials;
         password = arguments[1];
         role = arguments[2];
@@ -81,18 +94,15 @@ class AuthService {
 
       // Enhanced validation
       if (!email || typeof email !== 'string') {
-        console.error('❌ Invalid email:', email);
         throw new Error('Valid email is required');
       }
 
       const cleanEmail = email.toString().trim().toLowerCase();
       
-      // Basic email validation
       if (!cleanEmail.includes('@') || !cleanEmail.includes('.')) {
         throw new Error('Please enter a valid email address');
       }
 
-      // Validate role
       const cleanRole = role || 'student';
       const validRoles = ['student', 'faculty', 'admin'];
       if (!validRoles.includes(cleanRole)) {
@@ -102,6 +112,11 @@ class AuthService {
       // For admin/faculty, password is required
       if (cleanRole !== 'student' && !password) {
         throw new Error('Password is required for admin and faculty');
+      }
+
+      // For students, either password OR faceData is required
+      if (cleanRole === 'student' && !password && !faceData) {
+        throw new Error('Student login requires either password or face recognition');
       }
 
       // Prepare login data
@@ -121,7 +136,7 @@ class AuthService {
       }
 
       console.log('🔐 Sending login request:', {
-        email: cleanEmail.substring(0, 8) + '...',
+        email: cleanEmail,
         role: cleanRole,
         hasPassword: !!loginData.password,
         hasFaceData: !!loginData.faceData
@@ -151,12 +166,47 @@ class AuthService {
     }
   }
 
+  // Direct password login for students
+  async studentPasswordLogin(email, password) {
+    try {
+      console.log('🔐 Student password login for:', email);
+      
+      const result = await this.login({
+        email: email,
+        password: password,
+        role: 'student'
+      });
+      
+      return result;
+    } catch (error) {
+      console.error('❌ Student password login failed:', error);
+      throw error;
+    }
+  }
+
+  // Direct face login for students
+  async studentFaceLogin(email, faceData) {
+    try {
+      console.log('📸 Student face login for:', email);
+      
+      const result = await this.login({
+        email: email,
+        faceData: faceData,
+        role: 'student'
+      });
+      
+      return result;
+    } catch (error) {
+      console.error('❌ Student face login failed:', error);
+      throw error;
+    }
+  }
+
   // Register user
   async register(userData) {
     try {
       console.log('🔐 Starting registration process...');
 
-      // Basic validation
       if (!userData.email || !userData.role) {
         throw new Error('Email and role are required');
       }
@@ -186,11 +236,9 @@ class AuthService {
 
       const { token, refreshToken, user, deviceFingerprint } = response.data;
 
-      // Store auth data
       this.setTokens(token, refreshToken, deviceFingerprint);
       this.setUser(user);
       
-      // Store registration timestamp
       localStorage.setItem(STORAGE_KEYS.REGISTRATION_TIME, new Date().toISOString());
 
       console.log('✅ Registration successful for:', user.email);
@@ -239,10 +287,7 @@ class AuthService {
       }
     } catch (error) {
       console.error('Token refresh failed:', error);
-      
-      // If refresh fails, clear auth data
       this.clearAuth();
-      
       throw this.handleError(error);
     }
   }
@@ -275,7 +320,7 @@ class AuthService {
     }
   }
 
-  // Check if email is whitelisted (for registration)
+  // Check if email is whitelisted
   async checkEmailWhitelist(email) {
     try {
       const response = await api.get(API_ENDPOINTS.CHECK_WHITELIST, {
@@ -297,7 +342,6 @@ class AuthService {
       localStorage.setItem(STORAGE_KEYS.DEVICE_FINGERPRINT, deviceFingerprint);
     }
 
-    // Set default authorization header
     api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
   }
 
@@ -332,7 +376,6 @@ class AuthService {
       localStorage.removeItem(key);
     });
     
-    // Also clear legacy storage keys for compatibility
     const legacyKeys = ['token', 'refreshToken', 'user', 'userRole', 'deviceFingerprint', 'loginTime', 'registrationTime'];
     legacyKeys.forEach(key => {
       localStorage.removeItem(key);
@@ -346,7 +389,6 @@ class AuthService {
     if (!token) return false;
 
     try {
-      // Basic token expiration check (without full validation)
       const payload = JSON.parse(atob(token.split('.')[1]));
       return payload.exp * 1000 > Date.now();
     } catch {
@@ -374,15 +416,8 @@ class AuthService {
     console.error('Auth Service Error:', error);
 
     if (error.response) {
-      // Server responded with error status
       const serverMessage = error.response.data?.message || 'An error occurred';
       const status = error.response.status;
-      
-      console.log('🔍 Server error details:', {
-        status: status,
-        message: serverMessage,
-        data: error.response.data
-      });
       
       return {
         message: serverMessage,
@@ -391,16 +426,12 @@ class AuthService {
         code: error.response.data?.code || 'SERVER_ERROR'
       };
     } else if (error.request) {
-      // Request made but no response received
-      console.error('🌐 Network error - No response received:', error.request);
       return {
         message: 'Cannot connect to server. Please make sure the backend is running on port 5001.',
         status: 0,
         code: 'SERVER_OFFLINE'
       };
     } else {
-      // Something else happened
-      console.error('❌ Unexpected error:', error.message);
       return {
         message: error.message || 'An unexpected error occurred',
         status: -1,
@@ -413,24 +444,20 @@ class AuthService {
 // Create singleton instance
 const authService = new AuthService();
 
-// Add token interceptor to handle automatic refresh
+// Add token interceptor
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
 
-    // If error is 401 and we haven't tried to refresh yet
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
 
       try {
         await authService.refreshToken();
-        
-        // Retry the original request with new token
         originalRequest.headers['Authorization'] = `Bearer ${authService.getToken()}`;
         return api(originalRequest);
       } catch (refreshError) {
-        // If refresh fails, redirect to login
         authService.clearAuth();
         if (!window.location.pathname.includes('/login')) {
           window.location.href = '/login?session=expired';
@@ -449,7 +476,7 @@ if (token) {
   api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
 }
 
-// Export individual functions for functional usage (compatibility)
+// Export individual functions
 export const login = (credentials) => authService.login(credentials);
 export const register = (userData) => authService.register(userData);
 export const logout = () => authService.logout();
@@ -464,5 +491,8 @@ export const resetPassword = (currentPassword, newPassword) =>
   authService.resetPassword(currentPassword, newPassword);
 export const checkEmailWhitelist = (email) => authService.checkEmailWhitelist(email);
 export const checkFaceRegistration = (email) => authService.checkFaceRegistration(email);
+export const checkUserLoginType = (email) => authService.checkUserLoginType(email);
+export const studentPasswordLogin = (email, password) => authService.studentPasswordLogin(email, password);
+export const studentFaceLogin = (email, faceData) => authService.studentFaceLogin(email, faceData);
 
 export default authService;

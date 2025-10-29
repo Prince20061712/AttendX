@@ -1,0 +1,1904 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Dashboard</title>
+    <style>
+        /* Reset and Base Styles */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        :root {
+            --primary: #4361ee;
+            --primary-light: #4895ef;
+            --secondary: #3f37c9;
+            --success: #4cc9f0;
+            --danger: #f72585;
+            --warning: #f8961e;
+            --dark: #212529;
+            --light: #f8f9fa;
+            --gray: #6c757d;
+            --gray-light: #e9ecef;
+            --border-radius: 12px;
+            --box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            --transition: all 0.3s ease;
+        }
+
+        body {
+            background-color: #f5f7fb;
+            color: var(--dark);
+            line-height: 1.6;
+        }
+
+        /* Layout */
+        .student-page {
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        /* Navbar */
+        .navbar {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .navbar-brand {
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+
+        .navbar-user {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background-color: rgba(255, 255, 255, 0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+
+        .logout-btn {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .logout-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        /* Main Content */
+        .student-content {
+            display: flex;
+            flex: 1;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 250px;
+            background: white;
+            box-shadow: var(--box-shadow);
+            padding: 1.5rem 0;
+            height: calc(100vh - 70px);
+            position: sticky;
+            top: 70px;
+            overflow-y: auto;
+        }
+
+        .tablist {
+            display: flex;
+            flex-direction: column;
+            list-style: none;
+        }
+
+        .sidebar-item {
+            padding: 0.8rem 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            cursor: pointer;
+            transition: var(--transition);
+            border-left: 4px solid transparent;
+            text-decoration: none;
+            color: inherit;
+            background: none;
+            border: none;
+            width: 100%;
+            text-align: left;
+            font-size: 1rem;
+        }
+
+        .sidebar-item:hover {
+            background-color: var(--gray-light);
+        }
+
+        .sidebar-item.active {
+            background-color: rgba(67, 97, 238, 0.1);
+            border-left-color: var(--primary);
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        .sidebar-icon {
+            font-size: 1.2rem;
+        }
+
+        /* Main Content Area */
+        .student-main {
+            flex: 1;
+            padding: 2rem;
+            overflow-y: auto;
+        }
+
+        /* Dashboard Styles */
+        .dashboard-header {
+            margin-bottom: 2rem;
+        }
+
+        .dashboard-header h2 {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+            color: var(--dark);
+        }
+
+        .dashboard-header p {
+            color: var(--gray);
+        }
+
+        .attendance-overview {
+            margin-bottom: 2rem;
+        }
+
+        .overall-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-card {
+            background: white;
+            border-radius: var(--border-radius);
+            padding: 1.5rem;
+            box-shadow: var(--box-shadow);
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            transition: var(--transition);
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-card.main-stat {
+            grid-column: span 2;
+            background: linear-gradient(135deg, var(--primary), var(--primary-light));
+            color: white;
+        }
+
+        .stat-icon {
+            font-size: 2.5rem;
+        }
+
+        .stat-info h3 {
+            font-size: 2rem;
+            margin-bottom: 0.2rem;
+        }
+
+        .stat-info h3.green {
+            color: #2ecc71;
+        }
+
+        .stat-info h3.orange {
+            color: #f39c12;
+        }
+
+        .stat-info h3.red {
+            color: #e74c3c;
+        }
+
+        .main-stat .stat-info h3 {
+            color: white;
+        }
+
+        .stat-info p {
+            opacity: 0.8;
+            font-size: 0.9rem;
+        }
+
+        /* Subjects Grid */
+        .subjects-grid {
+            background: white;
+            border-radius: var(--border-radius);
+            padding: 1.5rem;
+            box-shadow: var(--box-shadow);
+            margin-bottom: 2rem;
+        }
+
+        .subjects-grid h3 {
+            margin-bottom: 1.5rem;
+            color: var(--dark);
+        }
+
+        .subjects-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .subject-card {
+            border: 1px solid var(--gray-light);
+            border-radius: var(--border-radius);
+            padding: 1.5rem;
+            transition: var(--transition);
+        }
+
+        .subject-card:hover {
+            border-color: var(--primary-light);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+        }
+
+        .subject-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 1rem;
+        }
+
+        .subject-header h4 {
+            font-size: 1.2rem;
+            color: var(--dark);
+        }
+
+        .subject-code {
+            background: var(--gray-light);
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            color: var(--gray);
+        }
+
+        .subject-stats {
+            margin-bottom: 1rem;
+        }
+
+        .attendance-bar {
+            height: 8px;
+            background: var(--gray-light);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 0.5rem;
+        }
+
+        .attendance-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.5s ease;
+        }
+
+        .attendance-fill.green {
+            background: #2ecc71;
+        }
+
+        .attendance-fill.orange {
+            background: #f39c12;
+        }
+
+        .attendance-fill.red {
+            background: #e74c3c;
+        }
+
+        .attendance-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+        }
+
+        .attendance-percent {
+            font-weight: 600;
+        }
+
+        .attendance-percent.green {
+            color: #2ecc71;
+        }
+
+        .attendance-percent.orange {
+            color: #f39c12;
+        }
+
+        .attendance-percent.red {
+            color: #e74c3c;
+        }
+
+        .attendance-count {
+            color: var(--gray);
+        }
+
+        .subject-details {
+            display: flex;
+            flex-direction: column;
+            gap: 0.3rem;
+            font-size: 0.85rem;
+            color: var(--gray);
+        }
+
+        /* Attendance bar width classes */
+        .attendance-88 {
+            width: 88%;
+        }
+
+        .attendance-76 {
+            width: 76%;
+        }
+
+        .attendance-64 {
+            width: 64%;
+        }
+
+        /* Quick Actions */
+        .quick-actions {
+            background: white;
+            border-radius: var(--border-radius);
+            padding: 1.5rem;
+            box-shadow: var(--box-shadow);
+            margin-bottom: 2rem;
+        }
+
+        .quick-actions h3 {
+            margin-bottom: 1.5rem;
+            color: var(--dark);
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .action-btn {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.8rem 1.5rem;
+            border: none;
+            border-radius: 8px;
+            background: var(--gray-light);
+            color: var(--dark);
+            font-weight: 500;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .action-btn:hover {
+            background: var(--primary);
+            color: white;
+            transform: translateY(-2px);
+        }
+
+        .btn-icon {
+            font-size: 1.2rem;
+        }
+
+        /* Recent Attendance */
+        .recent-attendance {
+            background: white;
+            border-radius: var(--border-radius);
+            padding: 1.5rem;
+            box-shadow: var(--box-shadow);
+        }
+
+        .recent-attendance h3 {
+            margin-bottom: 1.5rem;
+            color: var(--dark);
+        }
+
+        .attendance-timeline {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .timeline-item {
+            display: flex;
+            gap: 1rem;
+            padding: 1rem;
+            border-radius: var(--border-radius);
+            background: var(--light);
+            transition: var(--transition);
+        }
+
+        .timeline-item:hover {
+            background: var(--gray-light);
+        }
+
+        .timeline-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-top: 0.5rem;
+        }
+
+        .timeline-dot.present {
+            background: #2ecc71;
+        }
+
+        .timeline-dot.absent {
+            background: #e74c3c;
+        }
+
+        .timeline-content {
+            flex: 1;
+        }
+
+        .timeline-content h4 {
+            margin-bottom: 0.3rem;
+            color: var(--dark);
+        }
+
+        .timeline-content p {
+            font-size: 0.9rem;
+            color: var(--gray);
+            margin-bottom: 0.5rem;
+        }
+
+        .timeline-date {
+            font-size: 0.8rem;
+            color: var(--gray);
+        }
+
+        .status-badge {
+            float: right;
+            padding: 0.3rem 0.8rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        .status-badge.present {
+            background: rgba(46, 204, 113, 0.2);
+            color: #2ecc71;
+        }
+
+        .status-badge.absent {
+            background: rgba(231, 76, 60, 0.2);
+            color: #e74c3c;
+        }
+
+        /* Profile Form */
+        .student-profile {
+            background: white;
+            border-radius: var(--border-radius);
+            padding: 2rem;
+            box-shadow: var(--box-shadow);
+        }
+
+        .profile-header {
+            margin-bottom: 2rem;
+        }
+
+        .profile-header h2 {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+            color: var(--dark);
+        }
+
+        .profile-header p {
+            color: var(--gray);
+        }
+
+        .message {
+            padding: 1rem;
+            border-radius: var(--border-radius);
+            margin-bottom: 1.5rem;
+            background: rgba(76, 201, 240, 0.2);
+            color: var(--success);
+            border-left: 4px solid var(--success);
+        }
+
+        .profile-form {
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+        }
+
+        .form-section {
+            border-bottom: 1px solid var(--gray-light);
+            padding-bottom: 2rem;
+        }
+
+        .form-section:last-child {
+            border-bottom: none;
+        }
+
+        .form-section h3 {
+            margin-bottom: 1.5rem;
+            color: var(--dark);
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .form-group label {
+            font-weight: 500;
+            color: var(--dark);
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            padding: 0.8rem 1rem;
+            border: 1px solid var(--gray-light);
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: var(--transition);
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(67, 97, 238, 0.1);
+        }
+
+        .readonly-field {
+            background: var(--gray-light);
+            color: var(--gray);
+        }
+
+        .save-btn {
+            align-self: flex-start;
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 0.8rem 2rem;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .save-btn:hover {
+            background: var(--secondary);
+            transform: translateY(-2px);
+        }
+
+        /* Scan QR Component */
+        .scan-qr {
+            background: white;
+            border-radius: var(--border-radius);
+            padding: 2rem;
+            box-shadow: var(--box-shadow);
+        }
+
+        .scan-header {
+            margin-bottom: 2rem;
+            text-align: center;
+        }
+
+        .scan-header h2 {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+            color: var(--dark);
+        }
+
+        .scan-header p {
+            color: var(--gray);
+        }
+
+        .scan-message {
+            padding: 1rem;
+            border-radius: var(--border-radius);
+            margin-bottom: 1.5rem;
+            text-align: center;
+            background: rgba(76, 201, 240, 0.2);
+            color: var(--success);
+            border-left: 4px solid var(--success);
+        }
+
+        .face-verification,
+        .qr-scanning,
+        .scan-success {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 2rem;
+        }
+
+        .verification-card,
+        .success-card {
+            background: var(--light);
+            border-radius: var(--border-radius);
+            padding: 2rem;
+            text-align: center;
+            max-width: 400px;
+            width: 100%;
+        }
+
+        .verification-icon,
+        .success-icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+        }
+
+        .verification-card h3,
+        .success-card h3 {
+            margin-bottom: 1rem;
+            color: var(--dark);
+        }
+
+        .verification-card p,
+        .success-card p {
+            margin-bottom: 1.5rem;
+            color: var(--gray);
+        }
+
+        .verify-btn,
+        .scan-btn,
+        .scan-again-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 0.8rem 2rem;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .verify-btn:hover,
+        .scan-btn:hover,
+        .scan-again-btn:hover {
+            background: var(--secondary);
+            transform: translateY(-2px);
+        }
+
+        .scan-area {
+            text-align: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .camera-frame {
+            width: 300px;
+            height: 300px;
+            background: var(--gray-light);
+            border-radius: var(--border-radius);
+            margin: 0 auto 1rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .scan-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .scan-box {
+            width: 200px;
+            height: 200px;
+            border: 2px dashed var(--primary);
+            border-radius: 12px;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { border-color: var(--primary); }
+            50% { border-color: var(--primary-light); }
+            100% { border-color: var(--primary); }
+        }
+
+        .success-details {
+            text-align: left;
+            background: white;
+            padding: 1rem;
+            border-radius: var(--border-radius);
+            margin-bottom: 1.5rem;
+        }
+
+        .success-details p {
+            margin-bottom: 0.5rem;
+        }
+
+        .scan-info {
+            background: var(--light);
+            border-radius: var(--border-radius);
+            padding: 1.5rem;
+        }
+
+        .scan-info h4 {
+            margin-bottom: 1rem;
+            color: var(--dark);
+        }
+
+        .scan-info ul {
+            list-style: none;
+        }
+
+        .scan-info li {
+            padding: 0.5rem 0;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        /* Attendance Sheet */
+        .attendance-sheet {
+            background: white;
+            border-radius: var(--border-radius);
+            padding: 2rem;
+            box-shadow: var(--box-shadow);
+        }
+
+        .sheet-header {
+            margin-bottom: 2rem;
+        }
+
+        .sheet-header h2 {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+            color: var(--dark);
+        }
+
+        .sheet-header p {
+            color: var(--gray);
+        }
+
+        .sheet-filters {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .sheet-filters select {
+            padding: 0.8rem 1rem;
+            border: 1px solid var(--gray-light);
+            border-radius: 8px;
+            font-size: 1rem;
+            background: white;
+        }
+
+        .subjects-attendance {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .subject-attendance-card {
+            border: 1px solid var(--gray-light);
+            border-radius: var(--border-radius);
+            padding: 1.5rem;
+            transition: var(--transition);
+        }
+
+        .subject-attendance-card:hover {
+            border-color: var(--primary-light);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+        }
+
+        .subject-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .subject-header h3 {
+            color: var(--dark);
+        }
+
+        .attendance-badge {
+            padding: 0.3rem 0.8rem;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+
+        .attendance-badge.good {
+            background: rgba(46, 204, 113, 0.2);
+            color: #2ecc71;
+        }
+
+        .attendance-badge.warning {
+            background: rgba(248, 150, 30, 0.2);
+            color: #f8961e;
+        }
+
+        .attendance-badge.danger {
+            background: rgba(231, 76, 60, 0.2);
+            color: #e74c3c;
+        }
+
+        .subject-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .stat {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.5rem 0;
+            border-bottom: 1px solid var(--gray-light);
+        }
+
+        .stat .label {
+            color: var(--gray);
+        }
+
+        .stat .value {
+            font-weight: 600;
+        }
+
+        .attendance-timeline h4 {
+            margin-bottom: 1rem;
+            color: var(--dark);
+        }
+
+        .timeline-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .timeline-record {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.8rem;
+            border-radius: 8px;
+            background: var(--light);
+        }
+
+        .timeline-record.present {
+            border-left: 4px solid #2ecc71;
+        }
+
+        .timeline-record.absent {
+            border-left: 4px solid #e74c3c;
+        }
+
+        .record-date,
+        .record-time {
+            color: var(--gray);
+            font-size: 0.9rem;
+        }
+
+        /* Class Schedule */
+        .class-schedule {
+            background: white;
+            border-radius: var(--border-radius);
+            padding: 2rem;
+            box-shadow: var(--box-shadow);
+        }
+
+        .schedule-header {
+            margin-bottom: 2rem;
+        }
+
+        .schedule-header h2 {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+            color: var(--dark);
+        }
+
+        .schedule-header p {
+            color: var(--gray);
+        }
+
+        .schedule-filters {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .schedule-filters button {
+            padding: 0.8rem 1.5rem;
+            border: 1px solid var(--gray-light);
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .schedule-filters button.active,
+        .schedule-filters button:hover {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .schedule-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .schedule-item {
+            display: flex;
+            gap: 1.5rem;
+            padding: 1.5rem;
+            border: 1px solid var(--gray-light);
+            border-radius: var(--border-radius);
+            transition: var(--transition);
+        }
+
+        .schedule-item:hover {
+            border-color: var(--primary-light);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+        }
+
+        .time-slot {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-width: 100px;
+            background: var(--light);
+            border-radius: 8px;
+            padding: 0.5rem;
+        }
+
+        .start-time,
+        .end-time {
+            font-weight: 600;
+        }
+
+        .start-time {
+            color: var(--primary);
+        }
+
+        .end-time {
+            color: var(--gray);
+            font-size: 0.9rem;
+        }
+
+        .class-info {
+            flex: 1;
+        }
+
+        .class-info h4 {
+            margin-bottom: 0.5rem;
+            color: var(--dark);
+        }
+
+        .class-info p {
+            margin-bottom: 0.3rem;
+            color: var(--gray);
+            font-size: 0.9rem;
+        }
+
+        .class-type {
+            display: inline-block;
+            padding: 0.2rem 0.8rem;
+            background: var(--gray-light);
+            border-radius: 20px;
+            font-size: 0.8rem;
+            color: var(--gray);
+        }
+
+        .class-actions {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 0.5rem;
+        }
+
+        .live-indicator {
+            color: #e74c3c;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .class-actions .scan-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .class-actions .scan-btn:hover {
+            background: var(--secondary);
+        }
+
+        .no-schedule {
+            text-align: center;
+            padding: 3rem;
+            color: var(--gray);
+        }
+
+        /* Tab Content */
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 1024px) {
+            .student-content {
+                flex-direction: column;
+            }
+            
+            .sidebar {
+                width: 100%;
+                height: auto;
+                position: static;
+                padding: 1rem;
+            }
+            
+            .tablist {
+                flex-direction: row;
+                overflow-x: auto;
+            }
+            
+            .sidebar-item {
+                flex-direction: column;
+                text-align: center;
+                min-width: 100px;
+                border-left: none;
+                border-bottom: 4px solid transparent;
+            }
+            
+            .sidebar-item.active {
+                border-left: none;
+                border-bottom-color: var(--primary);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .navbar {
+                padding: 1rem;
+            }
+            
+            .student-main {
+                padding: 1rem;
+            }
+            
+            .overall-stats {
+                grid-template-columns: 1fr;
+            }
+            
+            .stat-card.main-stat {
+                grid-column: span 1;
+            }
+            
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .sheet-filters {
+                flex-direction: column;
+            }
+            
+            .schedule-item {
+                flex-direction: column;
+            }
+            
+            .time-slot {
+                flex-direction: row;
+                justify-content: space-between;
+                min-width: auto;
+            }
+            
+            .class-actions {
+                flex-direction: row;
+                align-items: center;
+                justify-content: flex-start;
+            }
+        }
+
+        /* Accessibility improvements */
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+
+        /* Focus styles for better accessibility */
+        button:focus,
+        input:focus,
+        select:focus,
+        textarea:focus {
+            outline: 2px solid var(--primary);
+            outline-offset: 2px;
+        }
+
+        /* High contrast mode support */
+        @media (prefers-contrast: high) {
+            :root {
+                --primary: #0000ff;
+                --secondary: #000080;
+                --success: #008000;
+                --danger: #ff0000;
+                --warning: #ffa500;
+            }
+        }
+
+        /* Reduced motion support */
+        @media (prefers-reduced-motion: reduce) {
+            * {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="student-page">
+        <!-- Navbar -->
+        <nav class="navbar" role="navigation" aria-label="Main navigation">
+            <div class="navbar-brand">Student Portal</div>
+            <div class="navbar-user">
+                <div class="user-avatar" aria-label="User avatar">JS</div>
+                <span>John Student</span>
+                <button class="logout-btn">Logout</button>
+            </div>
+        </nav>
+
+        <div class="student-content">
+            <!-- Sidebar with proper ARIA tablist -->
+            <nav class="sidebar" role="navigation" aria-label="Dashboard navigation">
+                <ul class="tablist" role="tablist" aria-label="Dashboard sections">
+                    <li role="presentation">
+                        <button class="sidebar-item active" 
+                                role="tab" 
+                                aria-selected="true" 
+                                aria-controls="dashboard-content"
+                                id="dashboard-tab">
+                            <span class="sidebar-icon">📊</span>
+                            <span>Dashboard</span>
+                        </button>
+                    </li>
+                    <li role="presentation">
+                        <button class="sidebar-item" 
+                                role="tab" 
+                                aria-selected="false" 
+                                aria-controls="profile-content"
+                                id="profile-tab">
+                            <span class="sidebar-icon">👤</span>
+                            <span>My Profile</span>
+                        </button>
+                    </li>
+                    <li role="presentation">
+                        <button class="sidebar-item" 
+                                role="tab" 
+                                aria-selected="false" 
+                                aria-controls="scan-qr-content"
+                                id="scan-qr-tab">
+                            <span class="sidebar-icon">📱</span>
+                            <span>Scan QR Code</span>
+                        </button>
+                    </li>
+                    <li role="presentation">
+                        <button class="sidebar-item" 
+                                role="tab" 
+                                aria-selected="false" 
+                                aria-controls="attendance-sheet-content"
+                                id="attendance-sheet-tab">
+                            <span class="sidebar-icon">📋</span>
+                            <span>Attendance Sheet</span>
+                        </button>
+                    </li>
+                    <li role="presentation">
+                        <button class="sidebar-item" 
+                                role="tab" 
+                                aria-selected="false" 
+                                aria-controls="schedule-content"
+                                id="schedule-tab">
+                            <span class="sidebar-icon">📅</span>
+                            <span>Class Schedule</span>
+                        </button>
+                    </li>
+                </ul>
+            </nav>
+
+            <!-- Main Content -->
+            <main class="student-main" role="main">
+                <!-- Dashboard Content -->
+                <section id="dashboard-content" 
+                         class="tab-content active" 
+                         role="tabpanel" 
+                         aria-labelledby="dashboard-tab"
+                         tabindex="0">
+                    <div class="student-dashboard">
+                        <div class="dashboard-header">
+                            <h2>Student Dashboard</h2>
+                            <p>Welcome back, John! Here's your attendance overview</p>
+                        </div>
+
+                        <div class="attendance-overview">
+                            <div class="overall-stats">
+                                <div class="stat-card main-stat">
+                                    <div class="stat-icon">📊</div>
+                                    <div class="stat-info">
+                                        <h3 class="green">82%</h3>
+                                        <p>Overall Attendance</p>
+                                    </div>
+                                </div>
+
+                                <div class="stat-card">
+                                    <div class="stat-icon">📅</div>
+                                    <div class="stat-info">
+                                        <h3>45</h3>
+                                        <p>Total Lectures</p>
+                                    </div>
+                                </div>
+
+                                <div class="stat-card">
+                                    <div class="stat-icon">✅</div>
+                                    <div class="stat-info">
+                                        <h3>37</h3>
+                                        <p>Attended</p>
+                                    </div>
+                                </div>
+
+                                <div class="stat-card">
+                                    <div class="stat-icon">❌</div>
+                                    <div class="stat-info">
+                                        <h3>8</h3>
+                                        <p>Missed</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="subjects-grid">
+                            <h3>Subject-wise Attendance</h3>
+                            <div class="subjects-list">
+                                <div class="subject-card">
+                                    <div class="subject-header">
+                                        <h4>Data Structures</h4>
+                                        <span class="subject-code">CS201</span>
+                                    </div>
+                                    <div class="subject-stats">
+                                        <div class="attendance-bar">
+                                            <div class="attendance-fill green attendance-88"></div>
+                                        </div>
+                                        <div class="attendance-info">
+                                            <span class="attendance-percent green">88%</span>
+                                            <span class="attendance-count">22/25</span>
+                                        </div>
+                                    </div>
+                                    <div class="subject-details">
+                                        <span>Faculty: Dr. Smith</span>
+                                        <span>Semester: 3</span>
+                                    </div>
+                                </div>
+
+                                <div class="subject-card">
+                                    <div class="subject-header">
+                                        <h4>Database Systems</h4>
+                                        <span class="subject-code">CS202</span>
+                                    </div>
+                                    <div class="subject-stats">
+                                        <div class="attendance-bar">
+                                            <div class="attendance-fill orange attendance-76"></div>
+                                        </div>
+                                        <div class="attendance-info">
+                                            <span class="attendance-percent orange">76%</span>
+                                            <span class="attendance-count">19/25</span>
+                                        </div>
+                                    </div>
+                                    <div class="subject-details">
+                                        <span>Faculty: Dr. Johnson</span>
+                                        <span>Semester: 3</span>
+                                    </div>
+                                </div>
+
+                                <div class="subject-card">
+                                    <div class="subject-header">
+                                        <h4>Operating Systems</h4>
+                                        <span class="subject-code">CS203</span>
+                                    </div>
+                                    <div class="subject-stats">
+                                        <div class="attendance-bar">
+                                            <div class="attendance-fill red attendance-64"></div>
+                                        </div>
+                                        <div class="attendance-info">
+                                            <span class="attendance-percent red">64%</span>
+                                            <span class="attendance-count">16/25</span>
+                                        </div>
+                                    </div>
+                                    <div class="subject-details">
+                                        <span>Faculty: Dr. Williams</span>
+                                        <span>Semester: 3</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="quick-actions">
+                            <h3>Quick Actions</h3>
+                            <div class="action-buttons">
+                                <button class="action-btn scan-qr" data-tab="scan-qr">
+                                    <span class="btn-icon">📱</span>
+                                    Scan QR Code
+                                </button>
+                                <button class="action-btn view-sheet" data-tab="attendance-sheet">
+                                    <span class="btn-icon">📋</span>
+                                    View Full Sheet
+                                </button>
+                                <button class="action-btn schedule" data-tab="schedule">
+                                    <span class="btn-icon">📅</span>
+                                    Today's Schedule
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="recent-attendance">
+                            <h3>Recent Attendance</h3>
+                            <div class="attendance-timeline">
+                                <div class="timeline-item">
+                                    <div class="timeline-dot present"></div>
+                                    <div class="timeline-content">
+                                        <h4>Data Structures</h4>
+                                        <p>Dr. Smith</p>
+                                        <span class="timeline-date">Oct 15, 2023</span>
+                                        <span class="status-badge present">Present</span>
+                                    </div>
+                                </div>
+                                <div class="timeline-item">
+                                    <div class="timeline-dot present"></div>
+                                    <div class="timeline-content">
+                                        <h4>Database Systems</h4>
+                                        <p>Dr. Johnson</p>
+                                        <span class="timeline-date">Oct 14, 2023</span>
+                                        <span class="status-badge present">Present</span>
+                                    </div>
+                                </div>
+                                <div class="timeline-item">
+                                    <div class="timeline-dot absent"></div>
+                                    <div class="timeline-content">
+                                        <h4>Operating Systems</h4>
+                                        <p>Dr. Williams</p>
+                                        <span class="timeline-date">Oct 13, 2023</span>
+                                        <span class="status-badge absent">Absent</span>
+                                    </div>
+                                </div>
+                                <div class="timeline-item">
+                                    <div class="timeline-dot present"></div>
+                                    <div class="timeline-content">
+                                        <h4>Data Structures</h4>
+                                        <p>Dr. Smith</p>
+                                        <span class="timeline-date">Oct 12, 2023</span>
+                                        <span class="status-badge present">Present</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Profile Content -->
+                <section id="profile-content" class="tab-content" role="tabpanel" aria-labelledby="profile-tab" hidden tabindex="0">
+                    <div class="student-profile">
+                        <div class="profile-header">
+                            <h2>My Profile</h2>
+                            <p>Manage your personal and academic information</p>
+                        </div>
+
+                        <form class="profile-form">
+                            <div class="form-section">
+                                <h3>Personal Information</h3>
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label for="fullName">Full Name</label>
+                                        <input type="text" id="fullName" name="fullName" value="John Student" required>
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label for="rollNumber">Roll Number</label>
+                                        <input type="text" id="rollNumber" name="rollNumber" value="2021CS001" placeholder="e.g., 2021CS001" required>
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label for="dob">Date of Birth</label>
+                                        <input type="date" id="dob" name="dob" value="2002-05-15" required>
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label for="phoneNumber">Phone Number</label>
+                                        <input type="tel" id="phoneNumber" name="phoneNumber" value="+91 9876543210" placeholder="+91 9876543210" required>
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label for="email">Email Address</label>
+                                        <input type="email" id="email" name="email" value="john.student@university.edu" class="readonly-field" readonly>
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label for="emergencyContact">Emergency Contact</label>
+                                        <input type="tel" id="emergencyContact" name="emergencyContact" value="+91 9123456780" placeholder="Emergency contact number">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-section">
+                                <h3>Academic Information</h3>
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label for="year">Current Year</label>
+                                        <select id="year" name="year" required>
+                                            <option value="">Select Year</option>
+                                            <option value="1" selected>1 Year</option>
+                                            <option value="2">2 Year</option>
+                                            <option value="3">3 Year</option>
+                                            <option value="4">4 Year</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label for="semester">Current Semester</label>
+                                        <select id="semester" name="semester" required>
+                                            <option value="">Select Semester</option>
+                                            <option value="1">Semester 1</option>
+                                            <option value="2">Semester 2</option>
+                                            <option value="3" selected>Semester 3</option>
+                                            <option value="4">Semester 4</option>
+                                            <option value="5">Semester 5</option>
+                                            <option value="6">Semester 6</option>
+                                            <option value="7">Semester 7</option>
+                                            <option value="8">Semester 8</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label for="branch">Branch</label>
+                                        <select id="branch" name="branch" required>
+                                            <option value="">Select Branch</option>
+                                            <option value="computer-science" selected>Computer Science</option>
+                                            <option value="data-science">Data Science</option>
+                                            <option value="ai-ml">AI & ML</option>
+                                            <option value="information-technology">Information Technology</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-section">
+                                <h3>Address Information</h3>
+                                <div class="form-group">
+                                    <label for="address">Address</label>
+                                    <textarea id="address" name="address" rows="3" placeholder="Your complete address">123 University Avenue, College Town, State 12345</textarea>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="save-btn">Save Profile</button>
+                        </form>
+                    </div>
+                </section>
+
+                <!-- Scan QR Content -->
+                <section id="scan-qr-content" class="tab-content" role="tabpanel" aria-labelledby="scan-qr-tab" hidden tabindex="0">
+                    <div class="scan-qr">
+                        <div class="scan-header">
+                            <h2>Scan QR Code</h2>
+                            <p>Verify your identity and scan the QR code to mark attendance</p>
+                        </div>
+
+                        <div class="face-verification">
+                            <div class="verification-card">
+                                <div class="verification-icon">📷</div>
+                                <h3>Face Verification Required</h3>
+                                <p>Please verify your identity before scanning QR code</p>
+                                <button class="verify-btn">Start Face Verification</button>
+                            </div>
+                        </div>
+
+                        <div class="scan-info">
+                            <h4>Important Guidelines:</h4>
+                            <ul>
+                                <li>📱 Face verification is required for every QR scan</li>
+                                <li>📍 You must be within 25 meters of the QR code</li>
+                                <li>⏰ QR codes are time-limited and refresh frequently</li>
+                                <li>🚫 Proxy scanning is strictly prohibited</li>
+                                <li>⚡ Ensure good lighting for face verification</li>
+                            </ul>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Attendance Sheet Content -->
+                <section id="attendance-sheet-content" class="tab-content" role="tabpanel" aria-labelledby="attendance-sheet-tab" hidden tabindex="0">
+                    <div class="attendance-sheet">
+                        <div class="sheet-header">
+                            <h2>Attendance Sheet</h2>
+                            <p>View your detailed attendance records</p>
+                        </div>
+
+                        <div class="sheet-filters">
+                            <label for="semester-filter" class="sr-only">Filter by semester</label>
+                            <select id="semester-filter" aria-label="Filter by semester">
+                                <option value="">All Semesters</option>
+                                <option value="1">Semester 1</option>
+                                <option value="2">Semester 2</option>
+                                <option value="3" selected>Semester 3</option>
+                                <option value="4">Semester 4</option>
+                            </select>
+
+                            <label for="subject-filter" class="sr-only">Filter by subject</label>
+                            <select id="subject-filter" aria-label="Filter by subject">
+                                <option value="">All Subjects</option>
+                                <option value="ds">Data Structures</option>
+                                <option value="db">Database Systems</option>
+                                <option value="os">Operating Systems</option>
+                            </select>
+                        </div>
+
+                        <div class="subjects-attendance">
+                            <div class="subject-attendance-card">
+                                <div class="subject-header">
+                                    <h3>Data Structures</h3>
+                                    <span class="subject-code">CS201</span>
+                                    <span class="attendance-badge good">88%</span>
+                                </div>
+
+                                <div class="subject-stats">
+                                    <div class="stat">
+                                        <span class="label">Total Lectures:</span>
+                                        <span class="value">25</span>
+                                    </div>
+                                    <div class="stat">
+                                        <span class="label">Attended:</span>
+                                        <span class="value">22</span>
+                                    </div>
+                                    <div class="stat">
+                                        <span class="label">Missed:</span>
+                                        <span class="value">3</span>
+                                    </div>
+                                    <div class="stat">
+                                        <span class="label">Faculty:</span>
+                                        <span class="value">Dr. Smith</span>
+                                    </div>
+                                </div>
+
+                                <div class="attendance-timeline">
+                                    <h4>Recent Records</h4>
+                                    <div class="timeline-list">
+                                        <div class="timeline-record present">
+                                            <span class="record-date">Oct 15, 2023</span>
+                                            <span class="record-time">10:00 AM</span>
+                                            <span class="record-status present">✅</span>
+                                        </div>
+                                        <div class="timeline-record present">
+                                            <span class="record-date">Oct 12, 2023</span>
+                                            <span class="record-time">10:00 AM</span>
+                                            <span class="record-status present">✅</span>
+                                        </div>
+                                        <div class="timeline-record absent">
+                                            <span class="record-date">Oct 10, 2023</span>
+                                            <span class="record-time">10:00 AM</span>
+                                            <span class="record-status absent">❌</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="subject-attendance-card">
+                                <div class="subject-header">
+                                    <h3>Database Systems</h3>
+                                    <span class="subject-code">CS202</span>
+                                    <span class="attendance-badge warning">76%</span>
+                                </div>
+
+                                <div class="subject-stats">
+                                    <div class="stat">
+                                        <span class="label">Total Lectures:</span>
+                                        <span class="value">25</span>
+                                    </div>
+                                    <div class="stat">
+                                        <span class="label">Attended:</span>
+                                        <span class="value">19</span>
+                                    </div>
+                                    <div class="stat">
+                                        <span class="label">Missed:</span>
+                                        <span class="value">6</span>
+                                    </div>
+                                    <div class="stat">
+                                        <span class="label">Faculty:</span>
+                                        <span class="value">Dr. Johnson</span>
+                                    </div>
+                                </div>
+
+                                <div class="attendance-timeline">
+                                    <h4>Recent Records</h4>
+                                    <div class="timeline-list">
+                                        <div class="timeline-record present">
+                                            <span class="record-date">Oct 14, 2023</span>
+                                            <span class="record-time">02:00 PM</span>
+                                            <span class="record-status present">✅</span>
+                                        </div>
+                                        <div class="timeline-record absent">
+                                            <span class="record-date">Oct 11, 2023</span>
+                                            <span class="record-time">02:00 PM</span>
+                                            <span class="record-status absent">❌</span>
+                                        </div>
+                                        <div class="timeline-record present">
+                                            <span class="record-date">Oct 07, 2023</span>
+                                            <span class="record-time">02:00 PM</span>
+                                            <span class="record-status present">✅</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Schedule Content -->
+                <section id="schedule-content" class="tab-content" role="tabpanel" aria-labelledby="schedule-tab" hidden tabindex="0">
+                    <div class="class-schedule">
+                        <div class="schedule-header">
+                            <h2>Class Schedule</h2>
+                            <p>Your upcoming classes and lectures</p>
+                        </div>
+
+                        <div class="schedule-filters">
+                            <button class="active">Today</button>
+                            <button>Tomorrow</button>
+                            <button>This Week</button>
+                        </div>
+
+                        <div class="schedule-list">
+                            <div class="schedule-item">
+                                <div class="time-slot">
+                                    <span class="start-time">09:00</span>
+                                    <span class="end-time">10:30</span>
+                                </div>
+                                <div class="class-info">
+                                    <h4>Data Structures</h4>
+                                    <p>Faculty: Dr. Smith</p>
+                                    <p>Room: CS-101</p>
+                                    <span class="class-type">Lecture</span>
+                                </div>
+                                <div class="class-actions">
+                                    <span class="live-indicator">🔴 Live</span>
+                                    <button class="scan-btn">Scan QR</button>
+                                </div>
+                            </div>
+
+                            <div class="schedule-item">
+                                <div class="time-slot">
+                                    <span class="start-time">11:00</span>
+                                    <span class="end-time">12:30</span>
+                                </div>
+                                <div class="class-info">
+                                    <h4>Database Systems</h4>
+                                    <p>Faculty: Dr. Johnson</p>
+                                    <p>Room: CS-102</p>
+                                    <span class="class-type">Lab</span>
+                                </div>
+                                <div class="class-actions">
+                                    <button class="scan-btn">Scan QR</button>
+                                </div>
+                            </div>
+
+                            <div class="schedule-item">
+                                <div class="time-slot">
+                                    <span class="start-time">14:00</span>
+                                    <span class="end-time">15:30</span>
+                                </div>
+                                <div class="class-info">
+                                    <h4>Operating Systems</h4>
+                                    <p>Faculty: Dr. Williams</p>
+                                    <p>Room: CS-103</p>
+                                    <span class="class-type">Tutorial</span>
+                                </div>
+                                <div class="class-actions">
+                                    <button class="scan-btn">Scan QR</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const tabButtons = document.querySelectorAll('.sidebar-item[role="tab"]');
+            const tabPanels = document.querySelectorAll('.tab-content');
+            
+            function switchTab(selectedTab) {
+                // Update tab buttons
+                tabButtons.forEach(button => {
+                    const isSelected = button === selectedTab;
+                    button.setAttribute('aria-selected', isSelected);
+                    button.classList.toggle('active', isSelected);
+                    
+                    if (isSelected) {
+                        button.focus();
+                    }
+                });
+                
+                // Update tab panels
+                tabPanels.forEach(panel => {
+                    const isActive = panel.id === selectedTab.getAttribute('aria-controls');
+                    panel.classList.toggle('active', isActive);
+                    panel.hidden = !isActive;
+                });
+            }
+            
+            // Add click event listeners
+            tabButtons.forEach(button => {
+                button.addEventListener('click', () => switchTab(button));
+            });
+            
+            // Add keyboard navigation
+            tabButtons.forEach(button => {
+                button.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        switchTab(button);
+                    } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        const nextTab = button.parentElement.nextElementSibling?.querySelector('.sidebar-item');
+                        if (nextTab) switchTab(nextTab);
+                    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        const prevTab = button.parentElement.previousElementSibling?.querySelector('.sidebar-item');
+                        if (prevTab) switchTab(prevTab);
+                    } else if (e.key === 'Home') {
+                        e.preventDefault();
+                        const firstTab = document.querySelector('.sidebar-item');
+                        if (firstTab) switchTab(firstTab);
+                    } else if (e.key === 'End') {
+                        e.preventDefault();
+                        const lastTab = document.querySelector('.sidebar-item:last-child');
+                        if (lastTab) switchTab(lastTab);
+                    }
+                });
+            });
+            
+            // Quick action buttons functionality
+            const quickActionButtons = document.querySelectorAll('.action-btn');
+            quickActionButtons.forEach(button => {
+                button.addEventListener('click', function() {
+                    const tabId = this.getAttribute('data-tab');
+                    if (tabId) {
+                        const targetTab = document.getElementById(`${tabId}-tab`);
+                        if (targetTab) switchTab(targetTab);
+                    }
+                });
+            });
+            
+            // Schedule filter buttons
+            const scheduleFilters = document.querySelectorAll('.schedule-filters button');
+            scheduleFilters.forEach(button => {
+                button.addEventListener('click', function() {
+                    scheduleFilters.forEach(btn => btn.classList.remove('active'));
+                    this.classList.add('active');
+                });
+            });
+            
+            // Profile form submission
+            const profileForm = document.querySelector('.profile-form');
+            profileForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                alert('Profile updated successfully!');
+            });
+            
+            // Face verification button
+            const verifyBtn = document.querySelector('.verify-btn');
+            if (verifyBtn) {
+                verifyBtn.addEventListener('click', function() {
+                    this.textContent = 'Verifying...';
+                    this.disabled = true;
+                    
+                    // Simulate face verification process
+                    setTimeout(() => {
+                        const verificationCard = document.querySelector('.verification-card');
+                        verificationCard.innerHTML = `
+                            <div class="verification-icon">✅</div>
+                            <h3>Face Verified Successfully!</h3>
+                            <p>You can now scan the QR code</p>
+                            <div class="scan-area">
+                                <div class="camera-frame">
+                                    <div class="scan-overlay">
+                                        <div class="scan-box"></div>
+                                    </div>
+                                </div>
+                                <p>Position the QR code within the frame</p>
+                            </div>
+                            <button class="scan-btn">Start QR Scan</button>
+                        `;
+                        
+                        // Add event listener to the new scan button
+                        document.querySelector('.scan-btn').addEventListener('click', function() {
+                            this.textContent = 'Scanning...';
+                            this.disabled = true;
+                            
+                            // Simulate QR scanning
+                            setTimeout(() => {
+                                const scanQrContent = document.querySelector('#scan-qr-content .scan-qr');
+                                scanQrContent.innerHTML = `
+                                    <div class="scan-header">
+                                        <h2>Scan QR Code</h2>
+                                        <p>Verify your identity and scan the QR code to mark attendance</p>
+                                    </div>
+                                    <div class="scan-success">
+                                        <div class="success-card">
+                                            <div class="success-icon">🎉</div>
+                                            <h3>Attendance Marked!</h3>
+                                            <p>Your attendance has been successfully recorded</p>
+                                            <div class="success-details">
+                                                <p><strong>Date:</strong> ${new Date().toLocaleDateString()}</p>
+                                                <p><strong>Time:</strong> ${new Date().toLocaleTimeString()}</p>
+                                                <p><strong>Status:</strong> Present</p>
+                                            </div>
+                                            <button class="scan-again-btn">Scan Another QR Code</button>
+                                        </div>
+                                    </div>
+                                `;
+                                
+                                // Add event listener to scan again button
+                                document.querySelector('.scan-again-btn').addEventListener('click', function() {
+                                    location.reload();
+                                });
+                            }, 2000);
+                        });
+                    }, 2000);
+                });
+            }
+        });
+    </script>
+</body>
+</html>

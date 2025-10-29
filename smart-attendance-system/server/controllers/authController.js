@@ -225,13 +225,19 @@ const validateEmail = (email) => {
   return null;
 };
 
-const validateLoginInput = (email, password, role) => {
+const validateLoginInput = (email, password, role, faceData) => {
   const errors = [];
 
   const emailError = validateEmail(email);
   if (emailError) errors.push(emailError);
 
-  if (role !== 'student') {
+  // For students, either password OR faceData is required
+  if (role === 'student') {
+    if (!password && !faceData) {
+      errors.push('Student login requires either password or face recognition');
+    }
+  } else {
+    // For faculty/admin, password is always required
     if (!password || typeof password !== 'string') {
       errors.push('Password is required');
     } else if (password.length < 6) {
@@ -407,7 +413,7 @@ exports.checkFaceRegistration = async (req, res) => {
   }
 };
 
-// Enhanced Login controller
+// Enhanced Login controller - FIXED LOGIC
 exports.login = async (req, res) => {
   const startTime = Date.now();
 
@@ -423,10 +429,12 @@ exports.login = async (req, res) => {
       role: sanitizedRole,
       ip: clientIP,
       timestamp: new Date().toISOString(),
+      hasPassword: !!password,
       hasFaceData: !!faceData
     });
 
-    const validationErrors = validateLoginInput(sanitizedEmail, password, sanitizedRole);
+    // FIXED: Include faceData in validation for students
+    const validationErrors = validateLoginInput(sanitizedEmail, password, sanitizedRole, faceData);
     if (validationErrors.length > 0) {
       console.log('❌ Login validation failed:', validationErrors);
       return res.status(400).json({
@@ -521,57 +529,121 @@ exports.login = async (req, res) => {
     let isAuthenticated = false;
     let authMethod = 'unknown';
 
-    // Enhanced role-specific authentication
+    // FIXED: Enhanced role-specific authentication
     if (sanitizedRole === 'student') {
-      authMethod = 'face_recognition';
-
-      if (!faceData) {
-        return res.status(400).json({
-          success: false,
-          message: 'Face data is required for student login',
-          authMethod: 'face_recognition'
-        });
-      }
-
-      if (!user.faceRegistered) {
-        return res.status(400).json({
-          success: false,
-          message: 'Face not registered. Please register your face first.',
-          authMethod: 'face_recognition'
-        });
-      }
-
-      try {
-        // Use the enhanced face comparison function
-        const faceResult = await compareFaces(user.faceDescriptor, faceData);
-        isAuthenticated = faceResult;
-
-        console.log('👤 Face authentication result:', {
-          success: faceResult,
-          threshold: SECURITY_CONFIG.FACE_SIMILARITY_THRESHOLD
-        });
-
-        if (!isAuthenticated) {
+      // Student can login with either password OR face data
+      if (password) {
+        // Password login for student
+        authMethod = 'password';
+        
+        if (!user.password) {
+          console.log('❌ Student has no password set:', user.email);
           securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
-          console.log('❌ Face authentication failed for student:', user.email);
-
           return res.status(401).json({
             success: false,
-            message: 'Face authentication failed',
-            threshold: SECURITY_CONFIG.FACE_SIMILARITY_THRESHOLD
+            message: 'Password login not available for this student account'
           });
         }
-      } catch (faceError) {
-        console.error('❌ Face verification error:', faceError);
-        securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
 
-        return res.status(500).json({
+        console.log('🔑 Student password login attempt');
+        console.log('📝 Input password length:', password?.length);
+        console.log('💾 Stored hash length:', user.password?.length);
+
+        try {
+          // Direct bcrypt comparison for reliability
+          isAuthenticated = await bcrypt.compare(password, user.password);
+          
+          console.log('🔑 Student password compare result:', isAuthenticated);
+          
+          if (isAuthenticated) {
+            // Update user stats manually
+            user.failedLoginAttempts = 0;
+            user.accountLockedUntil = null;
+            user.lastLogin = new Date();
+            user.loginCount += 1;
+            await user.save();
+            console.log('✅ Student password login successful');
+          } else {
+            user.failedLoginAttempts += 1;
+            await user.save();
+            securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
+            console.log('❌ Student password login failed');
+            return res.status(401).json({
+              success: false,
+              message: 'Invalid email or password',
+              failedAttempts: user.failedLoginAttempts,
+              maxAttempts: 5
+            });
+          }
+        } catch (passwordError) {
+          console.error('❌ Student password comparison error:', passwordError);
+          securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
+          return res.status(500).json({
+            success: false,
+            message: 'Authentication system error'
+          });
+        }
+
+      } else if (faceData) {
+        // Face login for student
+        authMethod = 'face_recognition';
+
+        if (!user.faceRegistered) {
+          return res.status(400).json({
+            success: false,
+            message: 'Face not registered. Please register your face first.',
+            authMethod: 'face_recognition'
+          });
+        }
+
+        try {
+          // Use the enhanced face comparison function
+          const faceResult = await compareFaces(user.faceDescriptor, faceData);
+          isAuthenticated = faceResult;
+
+          console.log('👤 Face authentication result:', {
+            success: faceResult,
+            threshold: SECURITY_CONFIG.FACE_SIMILARITY_THRESHOLD
+          });
+
+          if (!isAuthenticated) {
+            securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
+            console.log('❌ Face authentication failed for student:', user.email);
+
+            return res.status(401).json({
+              success: false,
+              message: 'Face authentication failed',
+              threshold: SECURITY_CONFIG.FACE_SIMILARITY_THRESHOLD
+            });
+          }
+
+          // Update user stats for successful face login
+          user.failedLoginAttempts = 0;
+          user.accountLockedUntil = null;
+          user.lastLogin = new Date();
+          user.loginCount += 1;
+          await user.save();
+          console.log('✅ Student face login successful');
+
+        } catch (faceError) {
+          console.error('❌ Face verification error:', faceError);
+          securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
+
+          return res.status(500).json({
+            success: false,
+            message: 'Face verification system error'
+          });
+        }
+      } else {
+        // No authentication method provided for student
+        return res.status(400).json({
           success: false,
-          message: 'Face verification system error'
+          message: 'Student login requires either password or face recognition'
         });
       }
 
     } else {
+      // Faculty/Admin login (password only)
       authMethod = 'password';
 
       if (!user.password) {
@@ -583,7 +655,7 @@ exports.login = async (req, res) => {
         });
       }
 
-      console.log('🔑 Using direct bcrypt compare');
+      console.log('🔑 Faculty/Admin password login attempt');
       console.log('📝 Input password length:', password?.length);
       console.log('💾 Stored hash length:', user.password?.length);
 
@@ -591,7 +663,7 @@ exports.login = async (req, res) => {
         // Direct bcrypt comparison for reliability
         isAuthenticated = await bcrypt.compare(password, user.password);
         
-        console.log('🔑 Direct bcrypt compare result:', isAuthenticated);
+        console.log('🔑 Faculty/Admin password compare result:', isAuthenticated);
         
         if (isAuthenticated) {
           // Update user stats manually
@@ -600,21 +672,21 @@ exports.login = async (req, res) => {
           user.lastLogin = new Date();
           user.loginCount += 1;
           await user.save();
-          console.log('✅ Login successful with direct bcrypt');
+          console.log('✅ Faculty/Admin login successful with password');
         } else {
           user.failedLoginAttempts += 1;
           await user.save();
           securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
-          console.log('❌ Login failed with direct bcrypt');
+          console.log('❌ Faculty/Admin login failed with password');
           return res.status(401).json({
             success: false,
-            message: 'Invalid email, password, or role',
+            message: 'Invalid email or password',
             failedAttempts: user.failedLoginAttempts,
             maxAttempts: 5
           });
         }
       } catch (passwordError) {
-        console.error('❌ Direct bcrypt error:', passwordError);
+        console.error('❌ Faculty/Admin password comparison error:', passwordError);
         securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
         return res.status(500).json({
           success: false,
