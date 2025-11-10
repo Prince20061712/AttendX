@@ -712,7 +712,7 @@ const LoginPage = ({ onLogin }) => {
             <li>✅ Face recognition for enhanced security</li>
             <li>✅ Email whitelisting</li>
             <li>✅ JWT token authentication</li>
-            <li>✅ Rate limitingg protection</li>
+            <li>✅ Rate limiting protection</li>
             <li>✅ Secure password hashing</li>
           </ul>
         </div>
