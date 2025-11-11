@@ -711,7 +711,7 @@ const LoginPage = ({ onLogin }) => {
             <li>✅ Flexible student authentication (Face/Password/Both)</li>
             <li>✅ Face recognition for enhanced security</li>
             <li>✅ Email whitelisting</li>
-            <li>✅ JWT token authenticaton</li>
+            <li>✅ JWT token authentication</li>
             <li>✅ Rate limiting protection</li>
             <li>✅ Secure password hashing</li>
           </ul>
