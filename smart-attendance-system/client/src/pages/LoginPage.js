@@ -643,7 +643,7 @@ const LoginPage = ({ onLogin }) => {
               onClick={() => handleTestLogin('faculty')}
               disabled={loading}
             >
-              👨‍🏫 Faculty
+              👨‍🏫 Facculty
             </button>
             <button 
               type="button"
