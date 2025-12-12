@@ -1,5 +1,5 @@
 // Export all services from a single file
-export { adminService } from './adminService';
-export { facultyService } from './facultyService';
-export { studentService } from './studentService';
-export { authService } from './auth';
+export { default as adminService } from './adminService';
+export { default as facultyService } from './facultyService';
+export { default as studentService } from './studentService';
+export { default as authService } from './auth';

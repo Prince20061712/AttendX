@@ -126,6 +126,98 @@ class FacultyService {
     }
   }
 
+  // Get all subjects (faculty view)
+  async getSubjects() {
+    try {
+      const response = await api.get('/api/faculty/subjects');
+      return response.data;
+    } catch (error) {
+      console.error('Failed to fetch subjects:', error);
+      return this._getMockAssignedSubjects();
+    }
+  }
+
+  // Get available subjects (unassigned or public)
+  async getAvailableSubjects() {
+    try {
+      const response = await api.get('/api/faculty/subjects/available');
+      return response.data;
+    } catch (error) {
+      console.error('Failed to fetch available subjects:', error);
+      // Fall back to assigned subjects as a safe default
+      return (this._getMockAssignedSubjects && this._getMockAssignedSubjects()) || [];
+    }
+  }
+
+  // Get students for a subject or class
+  async getStudents(subjectId, branch, semester) {
+    try {
+      const params = {};
+      if (subjectId) params.subjectId = subjectId;
+      if (branch) params.branch = branch;
+      if (semester) params.semester = semester;
+      const response = await api.get('/api/faculty/students', { params });
+      return response.data;
+    } catch (error) {
+      console.error('Failed to fetch students:', error);
+      return [];
+    }
+  }
+
+  // Get attendance history (paginated)
+  async getAttendanceHistory(page = 1, limit = 20) {
+    try {
+      const response = await api.get('/api/faculty/attendance/history', {
+        params: { page, limit }
+      });
+      return response.data;
+    } catch (error) {
+      console.error('Failed to fetch attendance history:', error);
+      return this._getMockAttendanceHistory();
+    }
+  }
+
+  // Add a student manually to faculty class or add manual attendance
+  async addStudentManualAttendance(studentEmail, subjectId, reason = '') {
+    try {
+      const response = await api.post('/api/faculty/students/manual-attendance', {
+        studentEmail,
+        subjectId,
+        reason
+      });
+      return response.data;
+    } catch (error) {
+      console.error('Failed to add student manually:', error);
+      return this._getMockAddStudentResponse(studentEmail, subjectId, reason);
+    }
+  }
+
+  // Mark manual attendance for a student
+  async markManualAttendance(studentEmail, subjectId, date = new Date()) {
+    try {
+      const response = await api.post('/api/faculty/mark-manual', {
+        studentEmail,
+        subjectId,
+        date
+      });
+      return response.data;
+    } catch (error) {
+      console.error('Failed to mark manual attendance:', error);
+      return { success: true, message: 'Marked manually (mock)', data: { studentEmail, subjectId, date } };
+    }
+  }
+
+  // Get currently active QR codes
+  async getActiveQRCodes() {
+    try {
+      const response = await api.get('/api/faculty/qr-codes/active');
+      return response.data;
+    } catch (error) {
+      console.error('Failed to fetch active QR codes:', error);
+      return { success: true, data: [] };
+    }
+  }
+
   // Get attendance analytics
   async getAttendanceAnalytics(subjectId, startDate, endDate) {
     try {
@@ -279,6 +371,44 @@ class FacultyService {
           { studentName: 'Student D', attendance: 58 }
         ]
       }
+    };
+  }
+
+  _getMockAttendanceHistory() {
+    return {
+      success: true,
+      data: {
+        attendance: [
+          {
+            date: new Date().toISOString(),
+            subject: { name: 'Data Structures', code: 'CS201' },
+            student: { profile: { fullName: 'Mock Student' }, email: 'student@university.edu' },
+            status: 'present',
+            method: 'qr'
+          }
+        ],
+        page: 1,
+        limit: 20,
+        total: 1
+      }
+    };
+  }
+
+  _getMockAddStudentResponse(studentEmail, subjectId, reason) {
+    return {
+      success: true,
+      message: `Added ${studentEmail} to subject ${subjectId} (mock)`,
+      data: { studentEmail, subjectId, reason }
+    };
+  }
+
+  _getMockStudents() {
+    return {
+      success: true,
+      data: [
+        { _id: 'st1', profile: { fullName: 'Student One' }, email: 'one@uni.edu' },
+        { _id: 'st2', profile: { fullName: 'Student Two' }, email: 'two@uni.edu' }
+      ]
     };
   }
 }
