@@ -413,7 +413,7 @@ function App() {
                 textAlign: 'center',
                 fontFamily: 'Arial, sans-serif'
               }}>
-                <h2>404 - Pagee Not Found</h2>
+                <h2>404 - Page Not Found</h2>
                 <p>The page you're looking for doesn't exist.</p>
                 <button 
                   onClick={() => window.location.href = '/login'}
