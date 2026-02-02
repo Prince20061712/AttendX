@@ -49,23 +49,23 @@ router.get('/dashboard', async (req, res) => {
       User.countDocuments({ role: 'student', isWhitelisted: true }),
       User.countDocuments({ role: 'faculty', isWhitelisted: true }),
       User.countDocuments({ role: 'admin', isWhitelisted: true }),
-      User.countDocuments({ 
+      User.countDocuments({
         isWhitelisted: true,
         createdAt: { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) }
       }),
       User.countDocuments({ faceRegistered: true }),
-      User.countDocuments({ 
+      User.countDocuments({
         accountLockedUntil: { $gt: new Date() }
       })
     ]);
 
     // Get recent activity
-    const recentActivity = await User.find({ 
-      isWhitelisted: true 
+    const recentActivity = await User.find({
+      isWhitelisted: true
     })
-    .select('email role profile.fullName lastLogin createdAt')
-    .sort({ lastLogin: -1, createdAt: -1 })
-    .limit(5);
+      .select('email role profile.fullName lastLogin createdAt')
+      .sort({ lastLogin: -1, createdAt: -1 })
+      .limit(5);
 
     res.json({
       success: true,
@@ -178,7 +178,7 @@ router.post('/users', async (req, res) => {
 
     // Auto-generate IDs if not provided
     if (role === 'student' && !userData.profile.rollNumber) {
-      const deptCode = userData.profile.department ? 
+      const deptCode = userData.profile.department ?
         userData.profile.department.substring(0, 2).toUpperCase() : 'ST';
       userData.profile.rollNumber = `${deptCode}${Date.now().toString().slice(-6)}`;
     }
@@ -224,7 +224,7 @@ router.post('/users', async (req, res) => {
     res.status(201).json(response);
   } catch (error) {
     console.error('Create user error:', error);
-    
+
     // Handle validation errors
     if (error.name === 'ValidationError') {
       const errors = Object.values(error.errors).map(err => err.message);
@@ -253,26 +253,26 @@ router.post('/users', async (req, res) => {
 // Get all users with pagination and filtering
 router.get('/users', async (req, res) => {
   try {
-    const { 
-      page = 1, 
-      limit = 10, 
-      role, 
-      status, 
+    const {
+      page = 1,
+      limit = 10,
+      role,
+      status,
       search,
       department,
       sortBy = 'createdAt',
       order = 'desc'
     } = req.query;
-    
+
     const query = { isWhitelisted: true };
-    
+
     // Build query filters
     if (role) query.role = role;
     if (status === 'active') query.isActive = true;
     if (status === 'inactive') query.isActive = false;
     if (status === 'pending') query.isPending = true;
     if (department) query['profile.department'] = { $regex: department, $options: 'i' };
-    
+
     // Search across multiple fields
     if (search) {
       query.$or = [
@@ -375,8 +375,8 @@ router.put('/users/:userId', async (req, res) => {
     }
 
     const user = await User.findByIdAndUpdate(
-      userId, 
-      updateData, 
+      userId,
+      updateData,
       { new: true, runValidators: true }
     ).select('-password -faceDescriptor -temporaryPassword');
 
@@ -401,7 +401,7 @@ router.put('/users/:userId', async (req, res) => {
     res.json(response);
   } catch (error) {
     console.error('Update user error:', error);
-    
+
     if (error.name === 'ValidationError') {
       const errors = Object.values(error.errors).map(err => err.message);
       return res.status(400).json({
@@ -581,7 +581,7 @@ router.get('/faculty/for-assignment', async (req, res) => {
   try {
     const { page = 1, limit = 50, search } = req.query;
     const query = { role: 'faculty', isActive: true, isPending: false };
-    
+
     if (search) {
       query.$or = [
         { email: { $regex: search, $options: 'i' } },
@@ -596,15 +596,15 @@ router.get('/faculty/for-assignment', async (req, res) => {
       .skip((parseInt(page) - 1) * parseInt(limit))
       .sort({ 'profile.fullName': 1 });
 
-    res.json({ 
-      success: true, 
-      data: faculties 
+    res.json({
+      success: true,
+      data: faculties
     });
   } catch (error) {
     console.error('Get faculty for assignment error:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Error fetching faculty list' 
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching faculty list'
     });
   }
 });
@@ -614,7 +614,7 @@ router.get('/faculty/available-subjects', async (req, res) => {
   try {
     const { facultyId, year, semester, branch } = req.query;
     const filter = { isActive: true };
-    
+
     if (year) filter.year = parseInt(year);
     if (semester) filter.semester = parseInt(semester);
     if (branch) filter.branch = branch;
@@ -625,24 +625,24 @@ router.get('/faculty/available-subjects', async (req, res) => {
 
     // Filter out subjects already assigned to this faculty
     if (facultyId) {
-      const assignedSubjects = await FacultySubject.find({ 
-        faculty: facultyId, 
-        isActive: true 
+      const assignedSubjects = await FacultySubject.find({
+        faculty: facultyId,
+        isActive: true
       }).select('subject');
-      
+
       const assignedSubjectIds = assignedSubjects.map(a => a.subject.toString());
       subjects = subjects.filter(s => !assignedSubjectIds.includes(s._id.toString()));
     }
 
-    res.json({ 
-      success: true, 
-      data: subjects 
+    res.json({
+      success: true,
+      data: subjects
     });
   } catch (error) {
     console.error('Get available subjects error:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Error fetching subjects' 
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching subjects'
     });
   }
 });
@@ -653,46 +653,46 @@ router.post('/faculty/assign-subject', async (req, res) => {
     const { facultyId, subjectId, branch, year, semester, academicYear, teachingHours = 0, lectureSchedule = [] } = req.body;
 
     if (!facultyId || !subjectId || !branch || !year || !semester || !academicYear) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'Missing required fields' 
+      return res.status(400).json({
+        success: false,
+        message: 'Missing required fields'
       });
     }
 
     // Validate faculty exists and is active
-    const faculty = await User.findOne({ 
-      _id: facultyId, 
-      role: 'faculty', 
-      isActive: true 
+    const faculty = await User.findOne({
+      _id: facultyId,
+      role: 'faculty',
+      isActive: true
     });
-    
+
     if (!faculty) {
-      return res.status(404).json({ 
-        success: false, 
-        message: 'Faculty member not found or inactive' 
+      return res.status(404).json({
+        success: false,
+        message: 'Faculty member not found or inactive'
       });
     }
 
     // Validate subject exists
     const subject = await Subject.findById(subjectId);
     if (!subject) {
-      return res.status(404).json({ 
-        success: false, 
-        message: 'Subject not found' 
+      return res.status(404).json({
+        success: false,
+        message: 'Subject not found'
       });
     }
 
     // Check for duplicate active assignment
-    const existingAssignment = await FacultySubject.findOne({ 
-      faculty: facultyId, 
-      subject: subjectId, 
-      isActive: true 
+    const existingAssignment = await FacultySubject.findOne({
+      faculty: facultyId,
+      subject: subjectId,
+      isActive: true
     });
-    
+
     if (existingAssignment) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'This subject is already assigned to the faculty member' 
+      return res.status(400).json({
+        success: false,
+        message: 'This subject is already assigned to the faculty member'
       });
     }
 
@@ -714,16 +714,16 @@ router.post('/faculty/assign-subject', async (req, res) => {
     await assignment.populate('faculty', 'email profile.fullName profile.employeeId');
     await assignment.populate('subject', 'name code credits');
 
-    res.status(201).json({ 
-      success: true, 
-      message: 'Subject assigned to faculty successfully', 
-      data: assignment 
+    res.status(201).json({
+      success: true,
+      message: 'Subject assigned to faculty successfully',
+      data: assignment
     });
   } catch (error) {
     console.error('Assign subject error:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Error assigning subject to faculty' 
+    res.status(500).json({
+      success: false,
+      message: 'Error assigning subject to faculty'
     });
   }
 });
@@ -731,18 +731,18 @@ router.post('/faculty/assign-subject', async (req, res) => {
 // Get faculty assignments with pagination and filtering
 router.get('/faculty-assignments', async (req, res) => {
   try {
-    const { 
-      page = 1, 
-      limit = 50, 
-      facultyId, 
+    const {
+      page = 1,
+      limit = 50,
+      facultyId,
       branch,
       year,
       semester,
-      academicYear 
+      academicYear
     } = req.query;
-    
+
     const query = { isActive: true };
-    
+
     if (facultyId) query.faculty = facultyId;
     if (branch) query.branch = branch;
     if (year) query.year = parseInt(year);
@@ -759,8 +759,8 @@ router.get('/faculty-assignments', async (req, res) => {
 
     const total = await FacultySubject.countDocuments(query);
 
-    res.json({ 
-      success: true, 
+    res.json({
+      success: true,
       data: {
         assignments,
         pagination: {
@@ -773,9 +773,9 @@ router.get('/faculty-assignments', async (req, res) => {
     });
   } catch (error) {
     console.error('Get faculty assignments error:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Error fetching faculty assignments' 
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching faculty assignments'
     });
   }
 });
@@ -784,11 +784,11 @@ router.get('/faculty-assignments', async (req, res) => {
 router.put('/faculty/assignments/:assignmentId', async (req, res) => {
   try {
     const { assignmentId } = req.params;
-    
+
     if (!mongoose.Types.ObjectId.isValid(assignmentId)) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'Invalid assignment ID' 
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid assignment ID'
       });
     }
 
@@ -799,30 +799,30 @@ router.put('/faculty/assignments/:assignmentId', async (req, res) => {
     };
 
     const assignment = await FacultySubject.findByIdAndUpdate(
-      assignmentId, 
-      updateData, 
+      assignmentId,
+      updateData,
       { new: true, runValidators: true }
     )
-    .populate('faculty', 'email profile.fullName profile.employeeId')
-    .populate('subject', 'name code credits');
+      .populate('faculty', 'email profile.fullName profile.employeeId')
+      .populate('subject', 'name code credits');
 
     if (!assignment) {
-      return res.status(404).json({ 
-        success: false, 
-        message: 'Assignment not found' 
+      return res.status(404).json({
+        success: false,
+        message: 'Assignment not found'
       });
     }
 
-    res.json({ 
-      success: true, 
-      message: 'Assignment updated successfully', 
-      data: assignment 
+    res.json({
+      success: true,
+      message: 'Assignment updated successfully',
+      data: assignment
     });
   } catch (error) {
     console.error('Update assignment error:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Error updating assignment' 
+    res.status(500).json({
+      success: false,
+      message: 'Error updating assignment'
     });
   }
 });
@@ -831,37 +831,37 @@ router.put('/faculty/assignments/:assignmentId', async (req, res) => {
 router.delete('/faculty/assignments/:assignmentId', async (req, res) => {
   try {
     const { assignmentId } = req.params;
-    
+
     if (!mongoose.Types.ObjectId.isValid(assignmentId)) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'Invalid assignment ID' 
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid assignment ID'
       });
     }
 
     const assignment = await FacultySubject.findById(assignmentId);
     if (!assignment) {
-      return res.status(404).json({ 
-        success: false, 
-        message: 'Assignment not found' 
+      return res.status(404).json({
+        success: false,
+        message: 'Assignment not found'
       });
     }
 
     assignment.isActive = false;
     assignment.modifiedBy = req.user._id;
     assignment.modifiedAt = new Date();
-    
+
     await assignment.save();
 
-    res.json({ 
-      success: true, 
-      message: 'Assignment removed successfully' 
+    res.json({
+      success: true,
+      message: 'Assignment removed successfully'
     });
   } catch (error) {
     console.error('Remove assignment error:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Error removing assignment' 
+    res.status(500).json({
+      success: false,
+      message: 'Error removing assignment'
     });
   }
 });
@@ -925,5 +925,23 @@ router.get('/branches', adminController.getBranches);
 router.post('/branches', adminController.addBranch);
 router.get('/subjects', adminController.getSubjects);
 router.post('/subjects', adminController.addSubject);
+
+// ==================== SEARCH & BATCH OPERATIONS ====================
+router.get('/users/search', adminController.searchUsers);
+router.patch('/users/batch', adminController.batchUpdateUsers);
+router.post('/users/batch-delete', adminController.batchDeleteUsers);
+
+// ==================== ATTENDANCE MANAGEMENT ====================
+router.get('/attendance/student/:email', adminController.getStudentAttendance);
+router.get('/attendance/general', adminController.getGeneralAttendance);
+
+// ==================== REPORTS & ANALYTICS ====================
+router.post('/reports/generate', adminController.generateReport);
+router.get('/analytics', adminController.getAnalytics);
+
+// ==================== SYSTEM MANAGEMENT ====================
+router.get('/system/health', adminController.getSystemHealth);
+router.post('/backup', adminController.createBackup);
+router.get('/backups', adminController.getBackups);
 
 module.exports = router;

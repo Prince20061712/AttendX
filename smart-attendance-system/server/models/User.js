@@ -12,15 +12,15 @@ const userSchema = new mongoose.Schema({
     maxlength: [254, 'Email cannot exceed 254 characters'],
     index: true
   },
-  
+
   password: {
     type: String,
-    required: function() {
+    required: function () {
       // Only require password for faculty and admin who are not pending
       return (this.role === 'admin' || this.role === 'faculty') && !this.isPending;
     },
     validate: {
-      validator: function(password) {
+      validator: function (password) {
         // Only validate password strength for faculty/admin
         if (this.role === 'student') return true;
         return password && password.length >= 6;
@@ -29,7 +29,7 @@ const userSchema = new mongoose.Schema({
     },
     select: false
   },
-  
+
   role: {
     type: String,
     enum: ['admin', 'faculty', 'student'],
@@ -42,7 +42,7 @@ const userSchema = new mongoose.Schema({
     default: false,
     index: true
   },
-  
+
   isWhitelisted: {
     type: Boolean,
     default: false,
@@ -53,64 +53,64 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: true
   },
-  
+
   profile: {
     fullName: {
       type: String,
-      required: function() { 
+      required: function () {
         return !this.isPending;
       },
       trim: true,
       minlength: [2, 'Full name must be at least 2 characters long'],
       maxlength: [100, 'Full name cannot exceed 100 characters']
     },
-    
+
     rollNumber: {
       type: String,
       trim: true,
       uppercase: true,
       sparse: true,
       index: true,
-      required: function() {
+      required: function () {
         return this.role === 'student' && !this.isPending;
       }
     },
-    
+
     phoneNumber: {
       type: String,
       trim: true,
       match: [/^\+?[\d\s\-()]{10,15}$/, 'Please enter a valid phone number'],
       sparse: true
     },
-    
+
     employeeId: {
       type: String,
       trim: true,
       uppercase: true,
       sparse: true,
       index: true,
-      required: function() {
+      required: function () {
         return (this.role === 'admin' || this.role === 'faculty') && !this.isPending;
       }
     },
-    
+
     branch: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Branch',
-      required: function() {
+      required: function () {
         return this.role === 'student' && !this.isPending;
       }
     },
-    
+
     semester: {
       type: Number,
       min: [1, 'Semester must be at least 1'],
       max: [8, 'Semester cannot exceed 8'],
-      required: function() {
+      required: function () {
         return this.role === 'student' && !this.isPending;
       }
     },
-    
+
     dateOfBirth: Date,
     gender: {
       type: String,
@@ -123,15 +123,15 @@ const userSchema = new mongoose.Schema({
       state: String,
       pincode: String
     },
-    
+
     department: {
       type: String,
       trim: true,
-      required: function() {
+      required: function () {
         // Make department required for faculty and admin, optional for students
         return (this.role === 'faculty' || this.role === 'admin') && !this.isPending;
       },
-      default: function() {
+      default: function () {
         // Set default department based on role
         if (this.role === 'admin') return 'Administration';
         if (this.role === 'faculty') return 'Computer Science';
@@ -139,33 +139,33 @@ const userSchema = new mongoose.Schema({
         return 'General';
       }
     },
-    
+
     designation: {
       type: String,
       trim: true,
-      default: function() {
+      default: function () {
         // Set default designation based on role
         if (this.role === 'admin') return 'System Administrator';
         if (this.role === 'faculty') return 'Professor';
         return null;
       }
     },
-    
+
     qualification: {
       type: String,
       trim: true
     }
   },
-  
+
   academicInfo: {
     year: {
       type: Number,
       min: 1,
       max: 4,
-      required: function() {
+      required: function () {
         return this.role === 'student' && !this.isPending;
       },
-      default: function() {
+      default: function () {
         // Calculate year from semester for students
         if (this.role === 'student' && this.profile?.semester) {
           return Math.ceil(this.profile.semester / 2);
@@ -179,17 +179,17 @@ const userSchema = new mongoose.Schema({
     },
     batch: {
       type: String,
-      default: function() {
+      default: function () {
         return new Date().getFullYear().toString();
       }
     }
   },
-  
+
   assignedSubjects: [{
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Subject'
   }],
-  
+
   // Face recognition fields
   faceDescriptor: {
     type: [Number],
@@ -204,13 +204,13 @@ const userSchema = new mongoose.Schema({
     type: Number,
     default: 0
   },
-  
+
   isActive: {
     type: Boolean,
     default: true,
     index: true
   },
-  
+
   isVerified: {
     type: Boolean,
     default: false
@@ -222,19 +222,19 @@ const userSchema = new mongoose.Schema({
     index: true
   },
   lastLogout: Date,
-  
+
   loginCount: {
     type: Number,
     default: 0,
     min: 0
   },
-  
+
   failedLoginAttempts: {
     type: Number,
     default: 0,
     min: 0
   },
-  
+
   accountLockedUntil: Date,
 
   temporaryPassword: {
@@ -262,24 +262,24 @@ const userSchema = new mongoose.Schema({
   timestamps: true,
   toJSON: {
     virtuals: true,
-    transform: function(doc, ret) {
+    transform: function (doc, ret) {
       ret.id = ret._id;
-      
+
       // Remove sensitive fields
       const fieldsToDelete = [
-        'password', 
-        'temporaryPassword', 
-        'resetPasswordToken', 
-        'resetPasswordExpires', 
-        'faceDescriptor', 
-        '_id', 
+        'password',
+        'temporaryPassword',
+        'resetPasswordToken',
+        'resetPasswordExpires',
+        'faceDescriptor',
+        '_id',
         '__v'
       ];
-      
+
       fieldsToDelete.forEach(field => {
         delete ret[field];
       });
-      
+
       return ret;
     }
   }
@@ -299,7 +299,7 @@ userSchema.index({ createdAt: 1 });
 userSchema.index({ 'metadata.lastActive': 1 });
 
 // Virtuals
-userSchema.virtual('accountStatus').get(function() {
+userSchema.virtual('accountStatus').get(function () {
   if (!this.isActive) return 'deactivated';
   if (this.accountLockedUntil && this.accountLockedUntil > new Date()) return 'locked';
   if (this.isPending) return 'pending';
@@ -307,37 +307,37 @@ userSchema.virtual('accountStatus').get(function() {
   return 'active';
 });
 
-userSchema.virtual('loginEligibility').get(function() {
-  return this.isActive && 
-         !this.isPending && 
-         (this.isWhitelisted || this.isSystemAdmin || this.role === 'student') &&
-         (!this.accountLockedUntil || this.accountLockedUntil <= new Date());
+userSchema.virtual('loginEligibility').get(function () {
+  return this.isActive &&
+    !this.isPending &&
+    (this.isWhitelisted || this.isSystemAdmin || this.role === 'student') &&
+    (!this.accountLockedUntil || this.accountLockedUntil <= new Date());
 });
 
-userSchema.virtual('displayName').get(function() {
+userSchema.virtual('displayName').get(function () {
   if (this.profile?.fullName) return this.profile.fullName;
   if (this.role === 'student' && this.profile?.rollNumber) return `Student ${this.profile.rollNumber}`;
   if ((this.role === 'faculty' || this.role === 'admin') && this.profile?.employeeId) return `Staff ${this.profile.employeeId}`;
   return this.email.split('@')[0];
 });
 
-userSchema.virtual('requiresPassword').get(function() {
+userSchema.virtual('requiresPassword').get(function () {
   return (this.role === 'admin' || this.role === 'faculty') && !this.isPending;
 });
 
-userSchema.virtual('requiresFaceRegistration').get(function() {
+userSchema.virtual('requiresFaceRegistration').get(function () {
   return this.role === 'student' && !this.faceRegistered;
 });
 
 // Pre-save middleware with enhanced password logic
-userSchema.pre('save', async function(next) {
+userSchema.pre('save', async function (next) {
   try {
     console.log(`🔄 Pre-save for ${this.email} (role: ${this.role}, pending: ${this.isPending})`);
-    
+
     // Enhanced Password Handling Logic
     if (this.isModified('password')) {
       console.log('🔐 Password field modified');
-      
+
       // Faculty/Admin Password Handling
       if (!this.isPending && (this.role === 'admin' || this.role === 'faculty')) {
         if (this.password) {
@@ -346,18 +346,18 @@ userSchema.pre('save', async function(next) {
             console.log('🔐 Hashing plain text password for faculty/admin:', this.email);
             const saltRounds = 12;
             this.password = await bcrypt.hash(this.password, saltRounds);
-            
+
             // Update password history
             if (!this.metadata) this.metadata = {};
             if (!this.metadata.passwordHistory) {
               this.metadata.passwordHistory = [];
             }
-            
+
             this.metadata.passwordHistory.unshift(this.password);
             if (this.metadata.passwordHistory.length > 5) {
               this.metadata.passwordHistory = this.metadata.passwordHistory.slice(0, 5);
             }
-            
+
             this.metadata.lastPasswordChange = new Date();
             console.log('✅ Password hashed successfully for faculty/admin');
           } else {
@@ -367,12 +367,12 @@ userSchema.pre('save', async function(next) {
           console.log('⚠️ No password provided for faculty/admin');
         }
       }
-      
-      // Student Password Handling - Clear any password
-      if (this.role === 'student' && this.password) {
-        console.log('🎓 Clearing password for student:', this.email);
-        this.password = undefined;
-      }
+
+      // Student Password Handling - REMOVED to allow password login
+      // if (this.role === 'student' && this.password) {
+      //   console.log('🎓 Clearing password for student:', this.email);
+      //   this.password = undefined;
+      // }
     }
 
     // Auto-generate IDs for non-pending users
@@ -383,16 +383,16 @@ userSchema.pre('save', async function(next) {
         this.profile.employeeId = `${prefix}${Date.now().toString().slice(-6)}`;
         console.log('🎫 Generated employee ID:', this.profile.employeeId);
       }
-      
+
       // Generate Roll Number for Students
       if (this.role === 'student' && !this.profile.rollNumber) {
-        const deptCode = this.profile.department ? 
+        const deptCode = this.profile.department ?
           this.profile.department.substring(0, 2).toUpperCase() : 'ST';
         this.profile.rollNumber = `${deptCode}${Date.now().toString().slice(-6)}`;
         console.log('🎫 Generated roll number:', this.profile.rollNumber);
       }
     }
-    
+
     // Ensure profile.department has a default value
     if (!this.profile.department) {
       if (this.role === 'admin') {
@@ -403,19 +403,19 @@ userSchema.pre('save', async function(next) {
         this.profile.department = 'General';
       }
     }
-    
+
     // Ensure profile.designation has a default value for faculty/admin
     if ((this.role === 'admin' || this.role === 'faculty') && !this.profile.designation) {
       this.profile.designation = this.role === 'admin' ? 'System Administrator' : 'Professor';
     }
-    
+
     // Update metadata for completed registration
     if (this.isModified('isPending') && !this.isPending && !this.metadata?.registrationCompleted) {
       if (!this.metadata) this.metadata = {};
       this.metadata.registrationCompleted = new Date();
       console.log('✅ Registration marked as completed');
     }
-    
+
     // Update face registration date
     if (this.isModified('faceRegistered') && this.faceRegistered) {
       this.faceRegistrationDate = new Date();
@@ -430,7 +430,7 @@ userSchema.pre('save', async function(next) {
         this.profile.fullName = this.email.split('@')[0];
       }
     }
-    
+
     console.log('✅ Pre-save completed successfully');
     next();
   } catch (error) {
@@ -440,42 +440,45 @@ userSchema.pre('save', async function(next) {
 });
 
 // Post-save middleware for logging
-userSchema.post('save', function(doc) {
+userSchema.post('save', function (doc) {
   console.log(`✅ User saved: ${doc.email} (${doc.role})`);
 });
 
 // Password comparison method with enhanced logging and security
-userSchema.methods.comparePassword = async function(candidatePassword) {
+userSchema.methods.comparePassword = async function (candidatePassword) {
   try {
     console.log(`🔑 Password comparison for: ${this.email} (role: ${this.role})`);
-    
-    // For students, they don't have passwords - use face recognition instead
+
+    // For students, check if they have a password set
     if (this.role === 'student') {
-      console.log('❌ Students do not use password login - use face recognition');
-      return false;
+      if (!this.password) {
+        console.log('❌ Student has no password set - assuming face recognition only');
+        return false;
+      }
+      console.log('🎓 Student has password, proceeding with comparison');
     }
-    
+
     // Check if user has a password
     if (!this.password) {
       console.log('❌ No password set for user');
       return false;
     }
-    
+
     // Validate candidate password
     if (!candidatePassword || typeof candidatePassword !== 'string') {
       console.log('❌ Invalid candidate password format');
       return false;
     }
-    
+
     // Check account lock status
     if (this.accountLockedUntil && this.accountLockedUntil > new Date()) {
       console.log('🔒 Account is locked until:', this.accountLockedUntil);
       return false;
     }
-    
+
     console.log('🔐 Comparing passwords...');
     const isMatch = await bcrypt.compare(candidatePassword, this.password);
-    
+
     // Update login stats based on result
     if (isMatch) {
       console.log('✅ Password match successful');
@@ -483,26 +486,26 @@ userSchema.methods.comparePassword = async function(candidatePassword) {
       this.accountLockedUntil = null;
       this.lastLogin = new Date();
       this.loginCount += 1;
-      
+
       if (!this.metadata) this.metadata = {};
       this.metadata.lastActive = new Date();
-      
+
       console.log(`✅ Login successful. Total logins: ${this.loginCount}`);
     } else {
       this.failedLoginAttempts += 1;
       console.log(`❌ Password mismatch. Failed attempts: ${this.failedLoginAttempts}`);
-      
+
       // Lock account after 5 failed attempts for 30 minutes
       if (this.failedLoginAttempts >= 5) {
         this.accountLockedUntil = new Date(Date.now() + 30 * 60 * 1000);
         console.log('🔒 Account locked until:', this.accountLockedUntil);
       }
     }
-    
+
     // Save the updated document
     await this.save({ validateBeforeSave: false });
     return isMatch;
-    
+
   } catch (error) {
     console.error('❌ Password comparison error:', error);
     return false;
@@ -510,38 +513,38 @@ userSchema.methods.comparePassword = async function(candidatePassword) {
 };
 
 // Enhanced instance methods
-userSchema.methods.canLogin = function() {
+userSchema.methods.canLogin = function () {
   const now = new Date();
-  const eligible = this.isActive && 
-                  !this.isPending && 
-                  (this.isWhitelisted || this.isSystemAdmin || this.role === 'student') &&
-                  (!this.accountLockedUntil || this.accountLockedUntil <= now);
-  
+  const eligible = this.isActive &&
+    !this.isPending &&
+    (this.isWhitelisted || this.isSystemAdmin || this.role === 'student') &&
+    (!this.accountLockedUntil || this.accountLockedUntil <= now);
+
   console.log(`🔐 Login eligibility for ${this.email}: ${eligible}`);
   return eligible;
 };
 
-userSchema.methods.lockAccount = function(minutes = 30) {
+userSchema.methods.lockAccount = function (minutes = 30) {
   console.log(`🔒 Locking account for ${this.email} for ${minutes} minutes`);
   this.accountLockedUntil = new Date(Date.now() + minutes * 60 * 1000);
   return this.save({ validateBeforeSave: false });
 };
 
-userSchema.methods.unlockAccount = function() {
+userSchema.methods.unlockAccount = function () {
   console.log(`🔓 Unlocking account for ${this.email}`);
   this.accountLockedUntil = null;
   this.failedLoginAttempts = 0;
   return this.save({ validateBeforeSave: false });
 };
 
-userSchema.methods.generateTempPassword = async function() {
+userSchema.methods.generateTempPassword = async function () {
   const tempPassword = Math.random().toString(36).slice(-8) + 'A1!';
   this.temporaryPassword = await bcrypt.hash(tempPassword, 12);
   console.log(`🔑 Generated temporary password for ${this.email}`);
   return tempPassword;
 };
 
-userSchema.methods.verifyTempPassword = async function(candidatePassword) {
+userSchema.methods.verifyTempPassword = async function (candidatePassword) {
   if (!this.temporaryPassword) {
     console.log('❌ No temporary password set');
     return false;
@@ -550,7 +553,7 @@ userSchema.methods.verifyTempPassword = async function(candidatePassword) {
 };
 
 // Face recognition methods
-userSchema.methods.registerFace = function(descriptor) {
+userSchema.methods.registerFace = function (descriptor) {
   console.log(`📸 Registering face for ${this.email}`);
   this.faceDescriptor = descriptor;
   this.faceRegistered = true;
@@ -559,7 +562,7 @@ userSchema.methods.registerFace = function(descriptor) {
   return this.save({ validateBeforeSave: false });
 };
 
-userSchema.methods.clearFaceData = function() {
+userSchema.methods.clearFaceData = function () {
   console.log(`🗑️ Clearing face data for ${this.email}`);
   this.faceDescriptor = undefined;
   this.faceRegistered = false;
@@ -567,7 +570,7 @@ userSchema.methods.clearFaceData = function() {
   return this.save({ validateBeforeSave: false });
 };
 
-userSchema.methods.getLoginMethod = function() {
+userSchema.methods.getLoginMethod = function () {
   if (this.role === 'student') {
     return this.faceRegistered ? 'face' : 'pending_face_registration';
   } else {
@@ -576,64 +579,64 @@ userSchema.methods.getLoginMethod = function() {
 };
 
 // Static methods
-userSchema.statics.findByEmail = function(email) {
+userSchema.statics.findByEmail = function (email) {
   return this.findOne({ email: email.toLowerCase().trim() });
 };
 
-userSchema.statics.findActiveFaculty = function() {
-  return this.find({ 
-    role: 'faculty', 
-    isActive: true, 
-    isPending: false 
+userSchema.statics.findActiveFaculty = function () {
+  return this.find({
+    role: 'faculty',
+    isActive: true,
+    isPending: false
   }).select('profile.fullName email profile.employeeId profile.department profile.designation');
 };
 
-userSchema.statics.findStudentsByBranch = function(branchId, year = null, semester = null) {
-  const filter = { 
-    role: 'student', 
-    isActive: true, 
+userSchema.statics.findStudentsByBranch = function (branchId, year = null, semester = null) {
+  const filter = {
+    role: 'student',
+    isActive: true,
     isPending: false,
-    'profile.branch': branchId 
+    'profile.branch': branchId
   };
-  
+
   if (year) filter['academicInfo.year'] = year;
   if (semester) filter['profile.semester'] = semester;
-  
+
   return this.find(filter)
     .select('profile.fullName email profile.rollNumber profile.branch profile.semester academicInfo.year academicInfo.section faceRegistered')
     .sort({ 'profile.rollNumber': 1 });
 };
 
-userSchema.statics.findWhitelistedUsers = function() {
+userSchema.statics.findWhitelistedUsers = function () {
   return this.find({ isWhitelisted: true, isPending: false })
     .select('email role profile.fullName profile.employeeId profile.rollNumber isActive');
 };
 
-userSchema.statics.findPendingRegistrations = function() {
+userSchema.statics.findPendingRegistrations = function () {
   return this.find({ isPending: true })
     .select('email role profile.fullName createdAt metadata.registrationIp');
 };
 
-userSchema.statics.findByRole = function(role, includePending = false) {
+userSchema.statics.findByRole = function (role, includePending = false) {
   const filter = { role };
   if (!includePending) filter.isPending = false;
   return this.find(filter);
 };
 
 // Query helpers
-userSchema.query.active = function() {
+userSchema.query.active = function () {
   return this.where({ isActive: true });
 };
 
-userSchema.query.pending = function() {
+userSchema.query.pending = function () {
   return this.where({ isPending: true });
 };
 
-userSchema.query.byRole = function(role) {
+userSchema.query.byRole = function (role) {
   return this.where({ role: role });
 };
 
-userSchema.query.notLocked = function() {
+userSchema.query.notLocked = function () {
   return this.where({
     $or: [
       { accountLockedUntil: { $exists: false } },
@@ -643,21 +646,22 @@ userSchema.query.notLocked = function() {
   });
 };
 
-userSchema.query.whitelisted = function() {
+userSchema.query.whitelisted = function () {
   return this.where({ isWhitelisted: true });
 };
 
-userSchema.query.withFaceRegistration = function() {
+userSchema.query.withFaceRegistration = function () {
   return this.where({ faceRegistered: true });
 };
 
 // Middleware to handle student password cleanup on role change
-userSchema.pre('save', function(next) {
-  if (this.isModified('role') && this.role === 'student' && this.password) {
-    console.log('🎓 Role changed to student, clearing password');
-    this.password = undefined;
-  }
-  next();
-});
+// Middleware to handle student password cleanup on role change - REMOVED
+// userSchema.pre('save', function (next) {
+//   if (this.isModified('role') && this.role === 'student' && this.password) {
+//     console.log('🎓 Role changed to student, clearing password');
+//     this.password = undefined;
+//   }
+//   next();
+// });
 
 module.exports = mongoose.model('User', userSchema);

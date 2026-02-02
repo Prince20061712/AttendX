@@ -13,45 +13,45 @@ const AdminPage = ({ user, onLogout }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const sidebarItems = [
-    { 
-      id: 'dashboard', 
-      label: 'Dashboard', 
+    {
+      id: 'dashboard',
+      label: 'Dashboard',
       icon: '📊',
       badge: null
     },
-    { 
-      id: 'add-users', 
-      label: 'User Management', 
+    {
+      id: 'add-users',
+      label: 'User Management',
       icon: '👥',
       badge: '3 new'
     },
-    { 
-      id: 'add-subjects', 
-      label: 'Subject Management', 
+    {
+      id: 'add-subjects',
+      label: 'Subject Management',
       icon: '📚',
       badge: null
     },
-    { 
-      id: 'assign-subjects', 
-      label: 'Assign Subjects', 
+    {
+      id: 'assign-subjects',
+      label: 'Assign Subjects',
       icon: '📋',
       badge: null
     },
-    { 
-      id: 'view-attendance', 
-      label: 'Attendance View', 
+    {
+      id: 'view-attendance',
+      label: 'Attendance View',
       icon: '📋',
       badge: '12 low'
     },
-    { 
-      id: 'reports', 
-      label: 'Reports & Analytics', 
+    {
+      id: 'reports',
+      label: 'Reports & Analytics',
       icon: '📈',
       badge: 'new'
     },
-    { 
-      id: 'settings', 
-      label: 'System Settings', 
+    {
+      id: 'settings',
+      label: 'System Settings',
       icon: '⚙️',
       badge: null
     }
@@ -59,7 +59,7 @@ const AdminPage = ({ user, onLogout }) => {
 
   useEffect(() => {
     loadDashboardData();
-    
+
     const handleResize = () => {
       if (window.innerWidth >= 768) {
         setSidebarOpen(true);
@@ -109,23 +109,23 @@ const AdminPage = ({ user, onLogout }) => {
           { day: 'Fri', attendance: 78, date: '2024-01-19' }
         ],
         recentActivities: [
-          { 
-            time: '2 hours ago', 
+          {
+            time: '2 hours ago',
             message: 'New student registered: John Doe (CS2024001)',
             type: 'registration'
           },
-          { 
-            time: '4 hours ago', 
+          {
+            time: '4 hours ago',
             message: 'QR attendance marked for Data Structures class',
             type: 'attendance'
           },
-          { 
-            time: '1 day ago', 
+          {
+            time: '1 day ago',
             message: 'Monthly attendance report generated for December',
             type: 'report'
           },
-          { 
-            time: '2 days ago', 
+          {
+            time: '2 days ago',
             message: 'New faculty member added: Dr. Sarah Wilson',
             type: 'registration'
           }
@@ -174,35 +174,35 @@ const AdminPage = ({ user, onLogout }) => {
   };
 
   // In the AdminPage return statement, update the Navbar component:
-return (
-  <div className="admin-page">
-    <Navbar 
-      user={user} 
-      onLogout={onLogout} 
-      onMenuToggle={handleMenuToggle}
-      title="Smart Attendance - Admin"
-      showMenuButton={true}
-      sidebarOpen={sidebarOpen}
-    />
-    <div className="admin-content">
-      <Sidebar
+  return (
+    <div className="admin-page">
+      <Navbar
         user={user}
-        open={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-        items={sidebarItems}
-        activeItem={activeTab}
-        onItemClick={handleSidebarItemClick}
-        variant={window.innerWidth >= 768 ? "persistent" : "temporary"}
-        width={280}
+        onLogout={onLogout}
+        onMenuToggle={handleMenuToggle}
+        title="Smart Attendance - Admin"
+        showMenuButton={true}
+        sidebarOpen={sidebarOpen}
       />
-      <main className={`admin-main ${sidebarOpen && window.innerWidth >= 768 ? 'sidebar-open' : 'sidebar-closed'}`}>
-        <div className="content-wrapper">
-          {renderContent()}
-        </div>
-      </main>
+      <div className="admin-content">
+        <Sidebar
+          user={user}
+          open={sidebarOpen}
+          onClose={() => setSidebarOpen(false)}
+          items={sidebarItems}
+          activeItem={activeTab}
+          onItemClick={handleSidebarItemClick}
+          variant={window.innerWidth >= 768 ? "persistent" : "temporary"}
+          width={280}
+        />
+        <main className={`admin-main ${sidebarOpen && window.innerWidth >= 768 ? 'sidebar-open' : 'sidebar-closed'}`}>
+          <div className="content-wrapper">
+            {renderContent()}
+          </div>
+        </main>
+      </div>
     </div>
-  </div>
-);
+  );
 };
 
 // Dashboard Component
@@ -528,7 +528,7 @@ const AddUsersComponent = () => {
 
   const departments = [
     'Computer Science',
-    'Information Technology', 
+    'Information Technology',
     'Artificial Intelligence',
     'Data Science',
     'Electronics & Communication',
@@ -567,7 +567,7 @@ const AddUsersComponent = () => {
 
       await adminService.addUser(userData);
       setMessage(`${userType.charAt(0).toUpperCase() + userType.slice(1)} added successfully!`);
-      
+
       setEmail('');
       setName('');
       setPassword('');
@@ -586,7 +586,7 @@ const AddUsersComponent = () => {
     const emails = bulkEmails.split('\n')
       .map(email => email.trim())
       .filter(email => email.length > 0);
-    
+
     if (emails.length === 0) {
       setMessage('Please enter at least one email');
       return;
@@ -594,14 +594,13 @@ const AddUsersComponent = () => {
 
     setLoading(true);
     try {
-      await adminService.addBulkUsers({
-        users: emails.map(email => ({ 
-          email, 
-          role: userType,
-          department: department || 'Computer Science'
-        })),
-        role: userType
-      });
+      const usersList = emails.map(email => ({
+        email,
+        role: userType,
+        department: department || 'Computer Science'
+      }));
+
+      await adminService.addBulkUsers(usersList);
       setMessage(`${emails.length} ${userType}s added successfully!`);
       setBulkEmails('');
     } catch (error) {
@@ -654,7 +653,7 @@ const AddUsersComponent = () => {
                 required
               />
             </div>
-            
+
             <div className="form-group">
               <label>Email Address *</label>
               <input
@@ -710,7 +709,7 @@ const AddUsersComponent = () => {
                   required
                 />
               </div>
-              
+
               <div className="form-group">
                 <label>Year *</label>
                 <select
@@ -743,7 +742,7 @@ const AddUsersComponent = () => {
               </div>
               <div className="form-group">
                 <label>&nbsp;</label>
-                <div style={{paddingTop: '8px'}}>
+                <div style={{ paddingTop: '8px' }}>
                   <small>Leave empty for auto-generation</small>
                 </div>
               </div>
@@ -771,7 +770,7 @@ const AddUsersComponent = () => {
             ))}
           </select>
         </div>
-        
+
         <div className="form-group">
           <label>Email Addresses (one per line) *</label>
           <textarea
@@ -783,7 +782,7 @@ const AddUsersComponent = () => {
           />
           <small>Each email will be used to create a user account</small>
         </div>
-        
+
         <button onClick={addBulkUsers} disabled={loading || !department} className="btn btn-primary">
           {loading ? `Adding ${userType}s...` : `Add ${userType}s`}
         </button>
@@ -849,7 +848,7 @@ const ViewAttendanceComponent = () => {
       alert('Please enter student email');
       return;
     }
-    
+
     setLoading(true);
     try {
       const data = await adminService.getStudentAttendance(searchEmail);
@@ -924,15 +923,15 @@ const ViewAttendanceComponent = () => {
               placeholder="Enter student email"
               className="form-control"
             />
-            <button 
-              onClick={searchStudentAttendance} 
+            <button
+              onClick={searchStudentAttendance}
               disabled={loading}
               className="btn btn-primary"
             >
               {loading ? 'Searching...' : 'Search'}
             </button>
           </div>
-          
+
           {attendanceData && (
             <div className="attendance-results">
               <h4>Attendance for {attendanceData.student?.name || searchEmail}</h4>
@@ -955,10 +954,10 @@ const ViewAttendanceComponent = () => {
                         <td>{subject.percentage}%</td>
                       </tr>
                     )) || (
-                      <tr>
-                        <td colSpan="4" className="text-center">No attendance data found</td>
-                      </tr>
-                    )}
+                        <tr>
+                          <td colSpan="4" className="text-center">No attendance data found</td>
+                        </tr>
+                      )}
                   </tbody>
                 </table>
               </div>
@@ -971,8 +970,8 @@ const ViewAttendanceComponent = () => {
         <div className="general-filters card">
           <h3>General Attendance View</h3>
           <div className="filters-grid">
-            <select 
-              value={selectedYear} 
+            <select
+              value={selectedYear}
               onChange={(e) => setSelectedYear(e.target.value)}
               className="form-control"
             >
@@ -982,8 +981,8 @@ const ViewAttendanceComponent = () => {
               ))}
             </select>
 
-            <select 
-              value={selectedSemester} 
+            <select
+              value={selectedSemester}
               onChange={(e) => setSelectedSemester(e.target.value)}
               className="form-control"
             >
@@ -993,8 +992,8 @@ const ViewAttendanceComponent = () => {
               ))}
             </select>
 
-            <select 
-              value={selectedBranch} 
+            <select
+              value={selectedBranch}
               onChange={(e) => setSelectedBranch(e.target.value)}
               className="form-control"
             >
@@ -1006,8 +1005,8 @@ const ViewAttendanceComponent = () => {
               ))}
             </select>
 
-            <select 
-              value={selectedSubject} 
+            <select
+              value={selectedSubject}
               onChange={(e) => setSelectedSubject(e.target.value)}
               className="form-control"
             >
@@ -1019,8 +1018,8 @@ const ViewAttendanceComponent = () => {
               ))}
             </select>
 
-            <button 
-              onClick={getGeneralAttendance} 
+            <button
+              onClick={getGeneralAttendance}
               disabled={loading}
               className="btn btn-primary"
             >
@@ -1052,10 +1051,10 @@ const ViewAttendanceComponent = () => {
                         <td>{student.percentage}%</td>
                       </tr>
                     )) || (
-                      <tr>
-                        <td colSpan="5" className="text-center">No attendance data found</td>
-                      </tr>
-                    )}
+                        <tr>
+                          <td colSpan="5" className="text-center">No attendance data found</td>
+                        </tr>
+                      )}
                   </tbody>
                 </table>
               </div>
@@ -1112,7 +1111,7 @@ const ReportsComponent = () => {
         branch: selectedBranch
       });
       setReportData(data.data || data);
-      
+
       // Show PDF viewer instead of downloading
       setShowPdfViewer(true);
     } catch (error) {
@@ -1217,7 +1216,7 @@ const ReportsComponent = () => {
               </button>
             </div>
           </div>
-          
+
           <div className="report-summary">
             <div className="summary-grid">
               <div className="summary-item">
@@ -1240,7 +1239,7 @@ const ReportsComponent = () => {
               </div>
             </div>
           </div>
-          
+
           <div className="report-table">
             <table>
               <thead>
@@ -1264,10 +1263,10 @@ const ReportsComponent = () => {
                     </td>
                   </tr>
                 )) || (
-                  <tr>
-                    <td colSpan="5" className="text-center">No report data available</td>
-                  </tr>
-                )}
+                    <tr>
+                      <td colSpan="5" className="text-center">No report data available</td>
+                    </tr>
+                  )}
               </tbody>
             </table>
           </div>
@@ -1290,8 +1289,8 @@ const ReportsComponent = () => {
               </div>
             </div>
             <div className="pdf-viewer-body">
-              <iframe 
-                src="/Student_Attendance_Report.pdf" 
+              <iframe
+                src="/Student_Attendance_Report.pdf"
                 title="Student Attendance Report"
                 className="pdf-iframe"
               />
@@ -1311,7 +1310,7 @@ const SettingsComponent = () => {
         <h1>System Settings</h1>
         <p>Configure system preferences and settings</p>
       </div>
-      
+
       <div className="settings-grid">
         <div className="setting-card">
           <h3>⚙️ General Settings</h3>
@@ -1386,8 +1385,8 @@ const BranchAttendanceChart = ({ data }) => {
       <div className="chart-bars">
         {data.map((item, index) => (
           <div key={index} className="chart-bar-container">
-            <div 
-              className="chart-bar" 
+            <div
+              className="chart-bar"
               style={{ height: `${item.percentage}%` }}
               title={`${item.branch}: ${item.percentage}%`}
             >
@@ -1413,8 +1412,8 @@ const WeeklyTrendChart = ({ data }) => {
       <div className="chart-line">
         {data.map((item, index) => (
           <div key={index} className="chart-point-container">
-            <div 
-              className="chart-point" 
+            <div
+              className="chart-point"
               style={{ bottom: `${(item.attendance / maxAttendance) * 100}%` }}
               title={`${item.day}: ${item.attendance}%`}
             >

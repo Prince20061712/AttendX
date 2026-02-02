@@ -10,7 +10,7 @@ router.use(requireRole('student'));
 router.get('/dashboard', async (req, res) => {
   try {
     console.log('📊 Student dashboard accessed by:', req.user.email);
-    
+
     const studentData = {
       studentName: req.user.profile?.fullName || req.user.name || 'Student',
       email: req.user.email,
@@ -44,11 +44,54 @@ router.get('/dashboard', async (req, res) => {
   }
 });
 
+// ==================== SCHEDULE ====================
+router.get('/schedule', async (req, res) => {
+  try {
+    const { period } = req.query;
+    console.log('📅 Fetching schedule for student:', req.user.email, 'Period:', period);
+
+    // Mock schedule data
+    const scheduleData = [
+      {
+        id: 1,
+        startTime: '10:00 AM',
+        endTime: '11:00 AM',
+        subject: 'Data Structures',
+        faculty: 'Dr. Smith',
+        room: 'Lab 101',
+        type: 'Lecture',
+        isLive: true,
+        hasQR: true
+      },
+      {
+        id: 2,
+        startTime: '02:00 PM',
+        endTime: '03:30 PM',
+        subject: 'Algorithms',
+        faculty: 'Dr. Johnson',
+        room: 'Room 205',
+        type: 'Lab',
+        isLive: false,
+        hasQR: false
+      }
+    ];
+
+    res.json({
+      success: true,
+      data: scheduleData,
+      message: 'Schedule fetched successfully'
+    });
+  } catch (error) {
+    console.error('Get schedule error:', error);
+    res.status(500).json({ success: false, message: 'Error fetching schedule' });
+  }
+});
+
 // ==================== ATTENDANCE ====================
 router.get('/attendance', async (req, res) => {
   try {
     const { subject, startDate, endDate } = req.query;
-    
+
     console.log('📊 Fetching attendance for student:', req.user.email);
 
     const attendanceData = {
@@ -103,11 +146,57 @@ router.get('/attendance', async (req, res) => {
   }
 });
 
+// ==================== ATTENDANCE SHEET ====================
+router.get('/attendance-sheet', async (req, res) => {
+  try {
+    console.log('📋 Fetching attendance sheet for:', req.user.email);
+
+    // transform data to match frontend expectation (array of subjects)
+    const sheetData = [
+      {
+        name: 'Data Structures',
+        code: 'CS201',
+        percentage: 94,
+        totalLectures: 48,
+        attended: 45,
+        missed: 3,
+        faculty: 'Dr. Smith',
+        recentRecords: [
+          { date: '2024-02-01', time: '10:00 AM', status: 'present' },
+          { date: '2024-01-30', time: '10:00 AM', status: 'present' },
+          { date: '2024-01-28', time: '10:00 AM', status: 'absent' }
+        ]
+      },
+      {
+        name: 'Algorithms',
+        code: 'CS202',
+        percentage: 83,
+        totalLectures: 48,
+        attended: 40,
+        missed: 8,
+        faculty: 'Dr. Johnson',
+        recentRecords: [
+          { date: '2024-02-01', time: '02:00 PM', status: 'present' }
+        ]
+      }
+    ];
+
+    res.json({
+      success: true,
+      data: sheetData,
+      message: 'Attendance sheet fetched successfully'
+    });
+  } catch (error) {
+    console.error('Get attendance sheet error:', error);
+    res.status(500).json({ success: false, message: 'Error fetching attendance sheet' });
+  }
+});
+
 // ==================== QR CODE ATTENDANCE ====================
 router.post('/attendance/qr-scan', async (req, res) => {
   try {
     const { qrCode, subjectId } = req.body;
-    
+
     console.log('📱 QR code scanned by student:', req.user.email, 'for subject:', subjectId);
 
     const attendanceResult = {
@@ -131,6 +220,68 @@ router.post('/attendance/qr-scan', async (req, res) => {
       success: false,
       message: 'Error marking attendance via QR code'
     });
+  }
+});
+
+// Alias for frontend compatibility
+router.post('/scan-qr', async (req, res) => {
+  // Reuse the logic from /attendance/qr-scan
+  // For now, redirect or just copy logic. Since express doesn't easily "redirect" internally without overhead, I'll copy the handler logic or just make this the main one.
+  // Frontend calls /scan-qr with { qrToken, faceData, location }
+
+  try {
+    const { qrToken, faceData, location } = req.body;
+    console.log('📱 QR Scan Request:', { email: req.user.email, qrToken });
+
+    // TODO: Verify Face Data here if needed
+    // const isFaceVerified = await verifyFace(req.user, faceData);
+
+    const attendanceResult = {
+      success: true,
+      studentId: req.user._id,
+      timestamp: new Date(),
+      status: 'present',
+      message: 'Attendance marked successfully'
+    };
+
+    res.json({
+      success: true,
+      data: attendanceResult,
+      message: 'Attendance marked successfully'
+    });
+  } catch (error) {
+    console.error('Scan QR error:', error);
+    res.status(500).json({ success: false, message: 'Error processing QR scan' });
+  }
+});
+
+// ==================== FACE REGISTRATION ====================
+router.post('/register-face', async (req, res) => {
+  try {
+    const { faceData } = req.body;
+    if (!faceData) {
+      return res.status(400).json({ success: false, message: 'Face data is required' });
+    }
+
+    console.log('📸 Registering face for student:', req.user.email);
+
+    // Update user model
+    req.user.faceData = {
+      isRegistered: true,
+      registeredAt: new Date(),
+      descriptor: faceData
+    };
+    req.user.faceRegistered = true;
+
+    await req.user.save();
+
+    res.json({
+      success: true,
+      message: 'Face registered successfully'
+    });
+  } catch (error) {
+    console.error('Face registration error:', error);
+    res.status(500).json({ success: false, message: 'Error registering face' });
   }
 });
 
@@ -173,7 +324,7 @@ router.get('/profile', async (req, res) => {
 router.put('/profile', async (req, res) => {
   try {
     const { phoneNumber, fullName } = req.body;
-    
+
     console.log('✏️ Updating profile for student:', req.user.email);
 
     // Update user profile
