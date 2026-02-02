@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { register } from '../../services/auth';
-import { LoadingSpinner } from '../common/LoadingSpinner';
+import { register } from '../services/auth';
+import { LoadingSpinner } from '../components/common/LoadingSpinner';
 
 const Register = ({ onRegisterSuccess, onSwitchToLogin }) => {
   const [formData, setFormData] = useState({
@@ -40,12 +40,16 @@ const Register = ({ onRegisterSuccess, onSwitchToLogin }) => {
     try {
       const { confirmPassword, ...registrationData } = formData;
       const response = await register(registrationData);
-      
+
       if (response.success) {
         localStorage.setItem('token', response.token);
         localStorage.setItem('refreshToken', response.refreshToken);
         localStorage.setItem('user', JSON.stringify(response.user));
         onRegisterSuccess(response.user);
+        // Add navigation if onRegisterSuccess doesn't redirect
+        setTimeout(() => {
+          window.location.href = `/${response.user.role}/dashboard`;
+        }, 1500);
       } else {
         setError(response.message || 'Registration failed');
       }
@@ -72,7 +76,7 @@ const Register = ({ onRegisterSuccess, onSwitchToLogin }) => {
     <div className="register-container">
       <div className="register-card">
         <h2>Create Account</h2>
-        
+
         {error && <div className="error-message">{error}</div>}
 
         <form onSubmit={handleSubmit}>
@@ -104,7 +108,7 @@ const Register = ({ onRegisterSuccess, onSwitchToLogin }) => {
 
           <div className="form-group">
             <label htmlFor="role">Role</label>
-            <select 
+            <select
               id="role"
               name="role"
               value={formData.role}

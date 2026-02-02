@@ -4,6 +4,7 @@ import './App.css';
 
 // Import components
 import LoginPage from './pages/LoginPage';
+import Register from './pages/Register';
 import AdminPage from './pages/AdminPage';
 import FacultyPage from './pages/FacultyPage';
 import StudentPage from './pages/StudentPage';
@@ -26,7 +27,7 @@ const ProtectedRoute = ({ children, requiredRole }) => {
     const checkAuth = async () => {
       try {
         console.log('🔐 ProtectedRoute: Checking authentication...');
-        
+
         if (!authService.isAuthenticated()) {
           console.log('❌ ProtectedRoute: No token found');
           setIsAuthorized(false);
@@ -42,7 +43,7 @@ const ProtectedRoute = ({ children, requiredRole }) => {
           // Check if role matches
           const roleMatches = !requiredRole || storedUser.role === requiredRole;
           console.log(`🔐 ProtectedRoute: Role check - required: ${requiredRole}, user: ${storedUser.role}, matches: ${roleMatches}`);
-          
+
           if (roleMatches) {
             setUser(storedUser);
             setIsAuthorized(true);
@@ -56,11 +57,11 @@ const ProtectedRoute = ({ children, requiredRole }) => {
           console.log('🔐 ProtectedRoute: Verifying token with server...');
           const verification = await authService.verifyToken();
           console.log('🔐 ProtectedRoute: Server verification response:', verification);
-          
+
           if (verification.success && verification.user) {
             const roleMatches = !requiredRole || verification.user.role === requiredRole;
             console.log(`🔐 ProtectedRoute: Server role check - matches: ${roleMatches}`);
-            
+
             if (roleMatches) {
               setUser(verification.user);
               setIsAuthorized(true);
@@ -119,7 +120,7 @@ const PublicRoute = ({ children }) => {
     const checkAuth = async () => {
       try {
         console.log('🔐 PublicRoute: Checking if user is already authenticated...');
-        
+
         if (!authService.isAuthenticated()) {
           console.log('🔐 PublicRoute: No authentication found');
           setIsAuthenticated(false);
@@ -130,7 +131,7 @@ const PublicRoute = ({ children }) => {
         // Get user from localStorage first
         const storedUser = authService.getCurrentUser();
         console.log('🔐 PublicRoute: Found stored user:', storedUser);
-        
+
         if (storedUser) {
           setUser(storedUser);
           setIsAuthenticated(true);
@@ -143,7 +144,7 @@ const PublicRoute = ({ children }) => {
           console.log('🔐 PublicRoute: Verifying token with server...');
           const verification = await authService.verifyToken();
           console.log('🔐 PublicRoute: Server verification response:', verification);
-          
+
           if (verification.success && verification.user) {
             setUser(verification.user);
             setIsAuthenticated(true);
@@ -198,7 +199,7 @@ function App() {
     const initializeApp = async () => {
       try {
         console.log('🚀 Initializing Smart Attendance System...');
-        
+
         // Check server health with multiple endpoints
         try {
           const health = await checkServerHealth();
@@ -213,7 +214,7 @@ function App() {
             setServerMessage('Server is running (auth endpoint working)');
           } catch (authError) {
             setServerStatus('offline');
-            
+
             if (healthError.code === 'ENDPOINT_NOT_FOUND') {
               setServerMessage('Server is running but health endpoint not found');
             } else if (healthError.code === 'NETWORK_ERROR') {
@@ -221,7 +222,7 @@ function App() {
             } else {
               setServerMessage('Server connection failed: ' + healthError.message);
             }
-            
+
             console.error('❌ Server is offline:', healthError.message);
           }
         }
@@ -231,7 +232,7 @@ function App() {
           try {
             const storedUser = authService.getCurrentUser();
             console.log('👤 App initialized with stored user:', storedUser);
-            
+
             if (storedUser) {
               setUser(storedUser);
             } else {
@@ -267,7 +268,7 @@ function App() {
   const handleLogin = (userData) => {
     console.log('✅ Login successful in App:', userData);
     setUser(userData);
-    
+
     // Force immediate redirect
     setTimeout(() => {
       console.log('🔄 App: Force redirecting to:', `/${userData.role}/dashboard`);
@@ -321,101 +322,114 @@ function App() {
 
         <Routes>
           {/* Public Route - Login Page */}
-          <Route 
-            path="/login" 
+          <Route
+            path="/login"
             element={
               <PublicRoute>
                 <LoginPage onLogin={handleLogin} serverStatus={serverStatus} />
               </PublicRoute>
-            } 
+            }
+          />
+
+          {/* Public Route - Register Page */}
+          <Route
+            path="/register"
+            element={
+              <PublicRoute>
+                <Register
+                  onRegisterSuccess={handleLogin}
+                  onSwitchToLogin={() => window.location.href = '/login'}
+                />
+              </PublicRoute>
+            }
           />
 
           {/* Protected Admin Routes */}
-          <Route 
-            path="/admin/*" 
+          <Route
+            path="/admin/*"
             element={
               <ProtectedRoute requiredRole="admin">
                 <AdminPage user={user} onLogout={handleLogout} />
               </ProtectedRoute>
-            } 
+            }
           />
 
           {/* Protected Faculty Routes */}
-          <Route 
-            path="/faculty/*" 
+          <Route
+            path="/faculty/*"
             element={
               <ProtectedRoute requiredRole="faculty">
                 <FacultyPage user={user} onLogout={handleLogout} />
               </ProtectedRoute>
-            } 
+            }
           />
 
           {/* Protected Student Routes */}
-          <Route 
-            path="/student/*" 
+          <Route
+            path="/student/*"
             element={
               <ProtectedRoute requiredRole="student">
                 <StudentPage user={user} onLogout={handleLogout} />
               </ProtectedRoute>
-            } 
+            }
           />
 
           {/* Dashboard Redirect Routes */}
-          <Route 
-            path="/admin/dashboard" 
+          <Route
+            path="/admin/dashboard"
             element={
               <ProtectedRoute requiredRole="admin">
                 <AdminPage user={user} onLogout={handleLogout} />
               </ProtectedRoute>
-            } 
+            }
           />
-          <Route 
-            path="/faculty/dashboard" 
+          <Route
+            path="/faculty/dashboard"
             element={
               <ProtectedRoute requiredRole="faculty">
                 <FacultyPage user={user} onLogout={handleLogout} />
               </ProtectedRoute>
-            } 
+            }
           />
-          <Route 
-            path="/student/dashboard" 
+          <Route
+            path="/student/dashboard"
             element={
               <ProtectedRoute requiredRole="student">
                 <StudentPage user={user} onLogout={handleLogout} />
               </ProtectedRoute>
-            } 
+            }
           />
 
           {/* Default Route */}
-          <Route 
-            path="/" 
-            element={<Navigate to="/login" replace />} 
+          <Route
+            path="/"
+            element={<Navigate to="/login" replace />}
           />
 
           {/* Quick Access Routes */}
-          <Route 
-            path="/dashboard" 
+          <Route
+            path="/dashboard"
             element={
               user ? (
                 <Navigate to={`/${user.role}/dashboard`} replace />
               ) : (
                 <Navigate to="/login" replace />
               )
-            } 
+            }
           />
 
           {/* 404 Page */}
-          <Route 
-            path="*" 
+          <Route
+            path="*"
             element={
-              <div style={{ 
-                padding: '50px', 
+              <div style={{
+                padding: '50px',
                 textAlign: 'center',
                 fontFamily: 'Arial, sans-serif'
               }}>
                 <h2>404 - Pagee Not Found</h2>
                 <p>The page you're looking for doesn't exist.</p>
-                <button 
+                <button
                   onClick={() => window.location.href = '/login'}
                   style={{
                     padding: '10px 20px',
@@ -430,7 +444,7 @@ function App() {
                   Go to Login
                 </button>
                 {user && (
-                  <button 
+                  <button
                     onClick={() => window.location.href = `/${user.role}/dashboard`}
                     style={{
                       padding: '10px 20px',
@@ -446,7 +460,7 @@ function App() {
                   </button>
                 )}
               </div>
-            } 
+            }
           />
         </Routes>
       </div>
