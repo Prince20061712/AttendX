@@ -11,13 +11,13 @@ A comprehensive web-based attendance management system with facial recognition a
 - **Faculty**: Generate QR codes, mark attendance, view analytics
 - **Student**: Scan QR codes with face verification, view attendance records
 
-### 🔐 Secure Authentication
+##  🔐 Secure Authentication
 - JWT-based authentication
 - Role-based access control
 - Facial recognition for student verification
 - Secure password hashing with bcrypt
 
-### 📊 Advanced Attendance Tracking
+## 📊 Advanced Attendance Tracking
 - QR code-based attendance with time and location constraints
 - Real-time face verification to prevent proxy attendance
 - Comprehensive reporting and analytics
