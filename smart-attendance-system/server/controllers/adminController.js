@@ -458,8 +458,6 @@ exports.addUser = async (req, res) => {
       if (facultyId) profileData.employeeId = facultyId;
     }
 
-    console.log('📝 DEBUG: profileData before creating user:', profileData);
-
     const user = new User({
       email: email.toLowerCase().trim(),
       name: name?.trim(),
