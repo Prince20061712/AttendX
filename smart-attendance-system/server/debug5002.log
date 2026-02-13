@@ -1,0 +1,49 @@
+✅ Face recognition service initialized (simulation mode)
+✅ Face routes loaded
+🔄 Loading routes...
+✅ Auth routes loaded
+✅ Admin routes loaded
+✅ Faculty routes loaded
+✅ Student routes loaded
+✅ Attendance routes loaded
+🚀 Starting Smart Attendance System Server...
+📋 Initialization Steps:
+   1. 🔌 Connect to MongoDB
+   2. 👤 Seed admin user
+   3. 📚 Seed sample data (development only)
+   4. 🌐 Start HTTP server
+==================================================
+✅ Connected to MongoDB
+📊 Database: smart-attendance
+📍 Host: localhost
+🎯 Port: 27017
+🔄 Fixing admin password...
+🔄 Pre-save for princegupta09372@gmail.com (role: admin, pending: false)
+🔐 Password field modified
+🔐 Password already hashed for faculty/admin
+✅ Pre-save completed successfully
+✅ User saved: princegupta09372@gmail.com (admin)
+✅ Admin password fixed
+👤 Checking admin user...
+✅ Admin user already exists
+📧 Email: princegupta09372@gmail.com
+🔑 Password: Admin123@
+👤 Role: Admin
+🔑 Password comparison for: princegupta09372@gmail.com (role: admin)
+❌ No password set for user
+📝 Sample data seeding skipped
+
+🔄 Server is running. Press Ctrl+C to stop.
+📊 Monitor health at: http://localhost:5001/api/health
+🚨 Uncaught Exception: Error: listen EADDRINUSE: address already in use 0.0.0.0:5002
+    at Server.setupListenHandle [as _listen2] (node:net:1940:16)
+    at listenInCluster (node:net:1997:12)
+    at node:net:2206:7
+    at process.processTicksAndRejections (node:internal/process/task_queues:89:21) {
+  code: 'EADDRINUSE',
+  errno: -48,
+  syscall: 'listen',
+  address: '0.0.0.0',
+  port: 5002
+}
+🔚 Process exiting with code: 1

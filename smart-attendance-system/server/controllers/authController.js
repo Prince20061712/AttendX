@@ -195,7 +195,7 @@ const validatePasswordStrength = (password) => {
   if (password.length < 6) {
     return 'Password must be at least 6 characters long';
   }
-  
+
   if (password.length > 128) {
     return 'Password must be less than 129 characters';
   }
@@ -231,30 +231,18 @@ const validateLoginInput = (email, password, role, faceData) => {
   const emailError = validateEmail(email);
   if (emailError) errors.push(emailError);
 
-  // For students, either password OR faceData is required
-  if (role === 'student') {
-    if (!password && !faceData) {
-      errors.push('Student login requires either password or face recognition');
-    }
-  } else {
-    // For faculty/admin, password is always required
-    if (!password || typeof password !== 'string') {
-      errors.push('Password is required');
-    } else if (password.length < 6) {
-      errors.push('Password must be at least 6 characters');
-    } else if (password.length > 128) {
-      errors.push('Password must be less than 129 characters');
-    }
-  }
-
+  // If role is provided, validate it. If not, we'll infer it later (or fail if user not found)
   const validRoles = ['student', 'faculty', 'admin'];
-  if (!role || !validRoles.includes(role)) {
+  if (role && !validRoles.includes(role)) {
     errors.push('Valid role is required (student, faculty, admin)');
   }
 
   return errors;
 };
 
+// ... (keep other parts)
+
+// Enhanced Login controller - FIXED LOGIC
 const validateRegisterInput = (userData) => {
   const errors = [];
   const { fullName, email, password, role, rollNumber, phoneNumber, branch, semester } = userData;
@@ -382,28 +370,28 @@ exports.faceStatus = (req, res) => {
 exports.checkFaceRegistration = async (req, res) => {
   try {
     const { email } = req.params;
-    
+
     console.log('🔍 Checking face registration for:', email);
-    
-    const user = await User.findOne({ 
+
+    const user = await User.findOne({
       email: email.toLowerCase().trim(),
       role: 'student'
     }).select('faceRegistered faceDescriptor');
-    
+
     if (!user) {
       return res.status(404).json({
         success: false,
         message: 'Student not found'
       });
     }
-    
+
     res.json({
       success: true,
       faceRegistered: user.faceRegistered || false,
       hasDescriptor: !!user.faceDescriptor,
       message: user.faceRegistered ? 'Face is registered' : 'Face not registered yet'
     });
-    
+
   } catch (error) {
     console.error('❌ Face registration check error:', error);
     res.status(500).json({
@@ -421,19 +409,18 @@ exports.login = async (req, res) => {
     const { email, password, role, faceData } = req.body;
 
     const sanitizedEmail = email?.toString().toLowerCase().trim();
-    const sanitizedRole = role?.toString().toLowerCase().trim();
+    let sanitizedRole = role?.toString().toLowerCase().trim();
     const clientIP = req.ip || req.connection.remoteAddress || 'unknown';
 
     console.log('🔐 Login attempt received:', {
       email: sanitizedEmail?.substring(0, 8) + '...',
-      role: sanitizedRole,
+      role: sanitizedRole || 'inferred',
       ip: clientIP,
       timestamp: new Date().toISOString(),
       hasPassword: !!password,
       hasFaceData: !!faceData
     });
 
-    // FIXED: Include faceData in validation for students
     const validationErrors = validateLoginInput(sanitizedEmail, password, sanitizedRole, faceData);
     if (validationErrors.length > 0) {
       console.log('❌ Login validation failed:', validationErrors);
@@ -449,13 +436,6 @@ exports.login = async (req, res) => {
     if (securityStore.isAccountLocked(sanitizedEmail)) {
       const attempt = securityStore.getLoginAttempts(sanitizedEmail);
       const timeLeft = Math.ceil((SECURITY_CONFIG.LOCKOUT_TIME - (Date.now() - attempt.lastAttempt)) / 60000);
-
-      console.log('🚫 Account locked due to too many failed attempts:', {
-        email: sanitizedEmail,
-        ip: clientIP,
-        timeLeft: `${timeLeft} minutes`
-      });
-
       return res.status(429).json({
         success: false,
         message: `Account temporarily locked. Try again in ${timeLeft} minutes.`,
@@ -464,21 +444,31 @@ exports.login = async (req, res) => {
       });
     }
 
+    // Lookup Query
+    let query = { email: sanitizedEmail };
+    if (sanitizedRole) {
+      query.role = sanitizedRole;
+    }
+
     // Enhanced user lookup
-    const user = await User.findOne({
-      email: sanitizedEmail,
-      role: sanitizedRole
-    }).select('+password +isActive +isVerified +isWhitelisted +isSystemAdmin +lastLogin +faceDescriptor +faceRegistered +loginCount +failedLoginAttempts +accountLockedUntil');
+    const user = await User.findOne(query).select('+password +isActive +isVerified +isWhitelisted +isSystemAdmin +lastLogin +faceDescriptor +faceRegistered +loginCount +failedLoginAttempts +accountLockedUntil');
 
     if (!user) {
       securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
-      console.log('❌ User not found:', { email: sanitizedEmail, role: sanitizedRole });
+      console.log('❌ User not found:', { email: sanitizedEmail });
 
       return res.status(401).json({
         success: false,
-        message: 'Invalid email, password, or role',
+        message: 'Invalid email or password',
         suggestion: 'Please check your credentials and try again'
       });
+    }
+
+    // If role was inferred, set it now
+    if (!sanitizedRole) {
+      sanitizedRole = user.role;
+    } else if (user.role !== sanitizedRole) {
+      return res.status(401).json({ success: false, message: 'Role mismatch' });
     }
 
     // Enhanced account status checks
@@ -491,7 +481,6 @@ exports.login = async (req, res) => {
       });
     }
 
-    // Check if user can login
     if (!user.canLogin()) {
       console.log('🚫 Login denied - user not authorized:', user.email);
       return res.status(403).json({
@@ -503,273 +492,75 @@ exports.login = async (req, res) => {
 
     if (user.accountLockedUntil && user.accountLockedUntil > new Date()) {
       const timeLeft = Math.ceil((user.accountLockedUntil - Date.now()) / 60000);
-      console.log('🚫 Account locked in database:', user.email);
-
       return res.status(429).json({
         success: false,
         message: `Account locked. Try again in ${timeLeft} minutes.`,
-        accountStatus: 'locked'
       });
     }
 
-    console.log('🔍 User found:', {
-      email: user.email,
-      role: user.role,
-      isActive: user.isActive,
-      isWhitelisted: user.isWhitelisted,
-      isSystemAdmin: user.isSystemAdmin,
-      isPending: user.isPending,
-      isVerified: user.isVerified,
-      faceRegistered: user.faceRegistered,
-      hasPassword: !!user.password,
-      failedAttempts: user.failedLoginAttempts,
-      loginCount: user.loginCount
-    });
-
+    // Authentication Logic
     let isAuthenticated = false;
     let authMethod = 'unknown';
 
-    // FIXED: Enhanced role-specific authentication
     if (sanitizedRole === 'student') {
-      // Student can login with either password OR face data
       if (password) {
-        // Password login for student
         authMethod = 'password';
-        
         if (!user.password) {
-          console.log('❌ Student has no password set:', user.email);
-          securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
-          return res.status(401).json({
-            success: false,
-            message: 'Password login not available for this student account'
-          });
+          return res.status(401).json({ success: false, message: 'Password not set' });
         }
-
-        console.log('🔑 Student password login attempt');
-        console.log('📝 Input password length:', password?.length);
-        console.log('💾 Stored hash length:', user.password?.length);
-
-        try {
-          // Direct bcrypt comparison for reliability
-          isAuthenticated = await bcrypt.compare(password, user.password);
-          
-          console.log('🔑 Student password compare result:', isAuthenticated);
-          
-          if (isAuthenticated) {
-            // Update user stats manually
-            user.failedLoginAttempts = 0;
-            user.accountLockedUntil = null;
-            user.lastLogin = new Date();
-            user.loginCount += 1;
-            await user.save();
-            console.log('✅ Student password login successful');
-          } else {
-            user.failedLoginAttempts += 1;
-            await user.save();
-            securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
-            console.log('❌ Student password login failed');
-            return res.status(401).json({
-              success: false,
-              message: 'Invalid email or password',
-              failedAttempts: user.failedLoginAttempts,
-              maxAttempts: 5
-            });
-          }
-        } catch (passwordError) {
-          console.error('❌ Student password comparison error:', passwordError);
-          securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
-          return res.status(500).json({
-            success: false,
-            message: 'Authentication system error'
-          });
-        }
-
-      } else if (faceData) {
-        // Face login for student
-        authMethod = 'face_recognition';
-
-        if (!user.faceRegistered) {
-          return res.status(400).json({
-            success: false,
-            message: 'Face not registered. Please register your face first.',
-            authMethod: 'face_recognition'
-          });
-        }
-
-        try {
-          // Use the enhanced face comparison function
-          const faceResult = await compareFaces(user.faceDescriptor, faceData);
-          isAuthenticated = faceResult;
-
-          console.log('👤 Face authentication result:', {
-            success: faceResult,
-            threshold: SECURITY_CONFIG.FACE_SIMILARITY_THRESHOLD
-          });
-
-          if (!isAuthenticated) {
-            securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
-            console.log('❌ Face authentication failed for student:', user.email);
-
-            return res.status(401).json({
-              success: false,
-              message: 'Face authentication failed',
-              threshold: SECURITY_CONFIG.FACE_SIMILARITY_THRESHOLD
-            });
-          }
-
-          // Update user stats for successful face login
-          user.failedLoginAttempts = 0;
-          user.accountLockedUntil = null;
-          user.lastLogin = new Date();
-          user.loginCount += 1;
-          await user.save();
-          console.log('✅ Student face login successful');
-
-        } catch (faceError) {
-          console.error('❌ Face verification error:', faceError);
-          securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
-
-          return res.status(500).json({
-            success: false,
-            message: 'Face verification system error'
-          });
-        }
-      } else {
-        // No authentication method provided for student
-        return res.status(400).json({
-          success: false,
-          message: 'Student login requires either password or face recognition'
-        });
-      }
-
-    } else {
-      // Faculty/Admin login (password only)
-      authMethod = 'password';
-
-      if (!user.password) {
-        console.log('❌ User has no password set:', user.email);
-        securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
-        return res.status(401).json({
-          success: false,
-          message: 'Account not properly configured. Please contact administrator.'
-        });
-      }
-
-      console.log('🔑 Faculty/Admin password login attempt');
-      console.log('📝 Input password length:', password?.length);
-      console.log('💾 Stored hash length:', user.password?.length);
-
-      try {
-        // Direct bcrypt comparison for reliability
         isAuthenticated = await bcrypt.compare(password, user.password);
-        
-        console.log('🔑 Faculty/Admin password compare result:', isAuthenticated);
-        
-        if (isAuthenticated) {
-          // Update user stats manually
-          user.failedLoginAttempts = 0;
-          user.accountLockedUntil = null;
-          user.lastLogin = new Date();
-          user.loginCount += 1;
-          await user.save();
-          console.log('✅ Faculty/Admin login successful with password');
-        } else {
-          user.failedLoginAttempts += 1;
-          await user.save();
-          securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
-          console.log('❌ Faculty/Admin login failed with password');
-          return res.status(401).json({
-            success: false,
-            message: 'Invalid email or password',
-            failedAttempts: user.failedLoginAttempts,
-            maxAttempts: 5
-          });
+      } else if (faceData) {
+        authMethod = 'face_recognition';
+        if (!user.faceRegistered) {
+          return res.status(400).json({ success: false, message: 'Face not registered' });
         }
-      } catch (passwordError) {
-        console.error('❌ Faculty/Admin password comparison error:', passwordError);
-        securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
-        return res.status(500).json({
-          success: false,
-          message: 'Authentication system error'
-        });
+        isAuthenticated = await compareFaces(user.faceDescriptor, faceData);
+      } else {
+        return res.status(400).json({ success: false, message: 'Password or Face required' });
       }
+    } else {
+      // Faculty/Admin
+      authMethod = 'password';
+      if (!user.password) {
+        return res.status(401).json({ success: false, message: 'Password not set' });
+      }
+      isAuthenticated = await bcrypt.compare(password, user.password);
     }
 
-    // Enhanced successful authentication handling
-    securityStore.clearLoginAttempts(sanitizedEmail);
+    if (isAuthenticated) {
+      user.failedLoginAttempts = 0;
+      user.accountLockedUntil = null;
+      user.lastLogin = new Date();
+      user.loginCount += 1;
+      await user.save();
 
-    const deviceFingerprint = generateDeviceFingerprint(req);
-    const token = generateSecureToken(user._id, user.role, { fingerprint: deviceFingerprint });
-    const refreshToken = generateSecureRefreshToken(user._id, { fingerprint: deviceFingerprint });
+      securityStore.clearLoginAttempts(sanitizedEmail);
 
-    const userResponse = {
-      id: user._id,
-      email: user.email,
-      role: user.role,
-      profile: {
-        fullName: user.profile.fullName
-      },
-      lastLogin: user.lastLogin,
-      loginCount: user.loginCount,
-      faceRegistered: user.faceRegistered || false,
-      isVerified: user.isVerified,
-      isWhitelisted: user.isWhitelisted,
-      isSystemAdmin: user.isSystemAdmin,
-      accountStatus: user.accountStatus
-    };
+      const token = generateSecureToken(user._id, user.role, {});
+      const refreshToken = generateSecureRefreshToken(user._id, {});
 
-    const processingTime = Date.now() - startTime;
-    console.log('✅ Login successful:', {
-      email: user.email,
-      role: user.role,
-      authMethod: authMethod,
-      device: deviceFingerprint,
-      processingTime: `${processingTime}ms`
-    });
-
-    res.set({
-      'X-Content-Type-Options': 'nosniff',
-      'X-Frame-Options': 'DENY',
-      'X-Auth-Method': authMethod,
-      'X-Processing-Time': processingTime.toString(),
-      'X-Device-Fingerprint': deviceFingerprint
-    });
-
-    res.json({
-      success: true,
-      message: 'Login successful',
-      token,
-      refreshToken,
-      user: userResponse,
-      deviceFingerprint,
-      authMethod,
-      metadata: {
-        processingTime,
-        serverTime: new Date().toISOString(),
-        loginCount: user.loginCount
-      }
-    });
+      res.json({
+        success: true,
+        message: 'Login successful',
+        token,
+        refreshToken,
+        user: {
+          id: user._id,
+          email: user.email,
+          role: user.role,
+          profile: user.profile
+        }
+      });
+    } else {
+      user.failedLoginAttempts += 1;
+      await user.save();
+      securityStore.recordLoginAttempt(sanitizedEmail, clientIP, false);
+      return res.status(401).json({ success: false, message: 'Invalid credentials' });
+    }
 
   } catch (error) {
-    const processingTime = Date.now() - startTime;
-    console.error('❌ Login controller error:', {
-      error: error.message,
-      stack: error.stack,
-      email: req.body.email?.substring(0, 8) + '...',
-      ip: req.ip,
-      processingTime,
-      timestamp: new Date().toISOString()
-    });
-
-    const message = process.env.NODE_ENV === 'development'
-      ? `Login error: ${error.message}`
-      : 'Server error during authentication. Please try again.';
-
-    res.status(500).json({
-      success: false,
-      message,
-      processingTime
-    });
+    console.error('❌ Login error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
   }
 };
 
@@ -806,7 +597,7 @@ exports.loginFace = async (req, res) => {
     }
 
     // Find student user
-    const user = await User.findOne({ 
+    const user = await User.findOne({
       email: cleanEmail,
       role: 'student'
     }).select('+faceDescriptor +faceRegistered');
@@ -903,25 +694,25 @@ exports.register = async (req, res) => {
   const startTime = Date.now();
 
   try {
-    const { 
-      email, 
-      password, 
-      role, 
-      name, 
-      profile = {} 
+    const {
+      email,
+      password,
+      role,
+      name,
+      faceData, // Accept faceData
+      profile = {}
     } = req.body;
 
     console.log('📝 Registration attempt:', {
       email: email?.substring(0, 8) + '...',
       role,
-      ip: req.ip,
-      userAgent: req.get('User-Agent')?.substring(0, 50) + '...'
+      hasFaceData: !!faceData
     });
 
-    // Enhanced: Check if user is whitelisted (exists in database with isWhitelisted: true)
-    const whitelistedUser = await User.findOne({ 
-      email: email.toLowerCase(), 
-      isWhitelisted: true 
+    // Check whitelist
+    const whitelistedUser = await User.findOne({
+      email: email.toLowerCase(),
+      isWhitelisted: true
     });
 
     if (!whitelistedUser) {
@@ -931,7 +722,6 @@ exports.register = async (req, res) => {
       });
     }
 
-    // If user is whitelisted but already registered
     if (whitelistedUser.password && !whitelistedUser.isPending) {
       return res.status(400).json({
         success: false,
@@ -939,216 +729,66 @@ exports.register = async (req, res) => {
       });
     }
 
-    // Prepare profile data
-    const profileData = {
-      ...profile,
-      fullName: profile.fullName || name,
-      employeeId: profile.employeeId,
-      department: profile.department,
-      designation: profile.designation || 'Professor',
-      rollNumber: profile.rollNumber,
-      branch: profile.branch,
-      semester: profile.semester || 1
-    };
+    // Hash password
+    const hashedPassword = await bcrypt.hash(password, 12);
 
-    // Enhanced input validation
-    const validationData = {
-      fullName: profileData.fullName || name,
-      email,
-      password,
-      role,
-      rollNumber: profileData.rollNumber,
-      phoneNumber: profileData.phoneNumber,
-      branch: profileData.branch,
-      semester: profileData.semester
-    };
-
-    // Role-specific validation
-    if (role === 'faculty' || role === 'admin') {
-      if (!profileData.employeeId || !profileData.department) {
-        return res.status(400).json({
-          success: false,
-          message: 'Employee ID and Department are required for faculty/admin users'
-        });
-      }
-    }
-
-    if (role === 'student') {
-      if (!profileData.rollNumber || !profileData.branch) {
-        return res.status(400).json({
-          success: false,
-          message: 'Roll Number and Branch are required for student users'
-        });
-      }
-    }
-
-    const validationErrors = validateRegisterInput(validationData);
-    if (validationErrors.length > 0) {
-      console.log('❌ Registration validation failed:', validationErrors);
-      return res.status(400).json({
-        success: false,
-        message: 'Validation failed',
-        errors: validationErrors,
-        timestamp: new Date().toISOString()
-      });
-    }
-
-    // Enhanced password hashing
-    const saltRounds = 12;
-    const hashedPassword = await bcrypt.hash(password, saltRounds);
-
-    // Complete the whitelisted user's registration
+    // Update User
     whitelistedUser.password = hashedPassword;
     whitelistedUser.isActive = true;
     whitelistedUser.isPending = false;
 
-    // Update all profile fields
+    // Update Profile
     whitelistedUser.profile = {
-      ...whitelistedUser.profile || {},
-      fullName: profileData.fullName?.trim() || whitelistedUser.profile?.fullName || '',
-      phoneNumber: profileData.phoneNumber?.trim() || whitelistedUser.profile?.phoneNumber,
-      employeeId: (role === 'faculty' || role === 'admin') ? 
-        (profileData.employeeId?.trim() || whitelistedUser.profile?.employeeId) : undefined,
-      department: (role === 'faculty' || role === 'admin') ?
-        (profileData.department?.trim() || whitelistedUser.profile?.department) : undefined,
-      designation: (role === 'faculty' || role === 'admin') ?
-        (profileData.designation?.trim() || whitelistedUser.profile?.designation || 'Professor') : undefined,
-      rollNumber: role === 'student' ?
-        (profileData.rollNumber?.trim() || whitelistedUser.profile?.rollNumber) : undefined,
-      branch: role === 'student' ?
-        (profileData.branch?.trim() || whitelistedUser.profile?.branch) : undefined,
-      semester: role === 'student' ?
-        (parseInt(profileData.semester) || whitelistedUser.profile?.semester || 1) : undefined
+      ...whitelistedUser.profile,
+      fullName: name || whitelistedUser.profile.fullName
     };
 
-    // Role-specific profile updates
-    if (role === 'faculty' || role === 'admin') {
-      whitelistedUser.profile.employeeId = profileData.employeeId.trim().toUpperCase();
-      whitelistedUser.profile.department = profileData.department.trim();
-      whitelistedUser.profile.designation = profileData.designation || 'Professor';
+    if (role === 'student' && profile.rollNumber) {
+      whitelistedUser.profile.rollNumber = profile.rollNumber;
+    }
+    if (role === 'student' && profile.branch) {
+      whitelistedUser.profile.branch = profile.branch; // Should rely on ObjectId mapping in real app
     }
 
-    if (role === 'student') {
-      whitelistedUser.profile.rollNumber = profileData.rollNumber.trim().toUpperCase();
-      whitelistedUser.profile.branch = profileData.branch;
-      whitelistedUser.profile.semester = parseInt(profileData.semester) || 1;
-      whitelistedUser.profile.year = Math.ceil((parseInt(profileData.semester) || 1) / 2);
-    }
-
-    if (profileData.dateOfBirth) {
-      try {
-        whitelistedUser.profile.dateOfBirth = new Date(profileData.dateOfBirth);
-      } catch (err) {
-        console.warn('Invalid dateOfBirth provided, skipping:', profileData.dateOfBirth);
+    // Save Face Data if provided
+    if (role === 'student' && faceData) {
+      if (Array.isArray(faceData)) {
+        whitelistedUser.faceDescriptor = faceData;
+        whitelistedUser.faceRegistered = true;
+        whitelistedUser.faceRegistrationDate = new Date();
+        console.log('📸 Face data saved during registration');
       }
     }
 
-    // Enhanced metadata
+    // Metadata
     whitelistedUser.metadata = whitelistedUser.metadata || {};
-    whitelistedUser.metadata.registrationIp = req.ip;
-    whitelistedUser.metadata.registrationUserAgent = req.get('User-Agent') || 'unknown';
     whitelistedUser.metadata.registrationCompleted = new Date();
 
     await whitelistedUser.save();
 
-    // Enhanced token generation
-    const deviceFingerprint = generateDeviceFingerprint(req);
-    const token = generateSecureToken(whitelistedUser._id, whitelistedUser.role, { fingerprint: deviceFingerprint });
-    const refreshToken = generateSecureRefreshToken(whitelistedUser._id, { fingerprint: deviceFingerprint });
-
-    // Enhanced user response
-    const userResponse = {
-      id: whitelistedUser._id,
-      email: whitelistedUser.email,
-      role: whitelistedUser.role,
-      profile: {
-        fullName: whitelistedUser.profile.fullName,
-        phoneNumber: whitelistedUser.profile.phoneNumber,
-        dateOfBirth: whitelistedUser.profile.dateOfBirth
-      },
-      isActive: whitelistedUser.isActive,
-      isVerified: whitelistedUser.isVerified,
-      isWhitelisted: whitelistedUser.isWhitelisted,
-      createdAt: whitelistedUser.createdAt
-    };
-
-    if (role === 'student') {
-      userResponse.profile.rollNumber = whitelistedUser.profile.rollNumber;
-      userResponse.profile.branch = whitelistedUser.profile.branch;
-      userResponse.profile.semester = whitelistedUser.profile.semester;
-      userResponse.faceRegistered = whitelistedUser.faceRegistered || false;
-    }
-
-    const processingTime = Date.now() - startTime;
-    console.log('✅ User completed registration:', {
-      email: whitelistedUser.email,
-      role: whitelistedUser.role,
-      id: whitelistedUser._id,
-      processingTime: `${processingTime}ms`
-    });
-
-    res.set({
-      'X-Content-Type-Options': 'nosniff',
-      'X-Frame-Options': 'DENY',
-      'X-XSS-Protection': '1; mode=block',
-      'X-Processing-Time': processingTime.toString()
-    });
+    // Generate Token
+    const token = generateSecureToken(whitelistedUser._id, whitelistedUser.role, {});
+    const refreshToken = generateSecureRefreshToken(whitelistedUser._id, {});
 
     res.status(201).json({
       success: true,
       message: 'Registration successful',
       token,
       refreshToken,
-      user: userResponse,
-      deviceFingerprint,
-      metadata: {
-        processingTime,
-        serverTime: new Date().toISOString()
+      user: {
+        id: whitelistedUser._id,
+        email: whitelistedUser.email,
+        role: whitelistedUser.role,
+        fullName: whitelistedUser.profile.fullName,
+        faceRegistered: whitelistedUser.faceRegistered
       }
     });
 
   } catch (error) {
-    const processingTime = Date.now() - startTime;
-    console.error('❌ Registration error:', {
-      error: error.message,
-      stack: error.stack,
-      email: req.body.email?.substring(0, 8) + '...',
-      ip: req.ip,
-      processingTime
-    });
-
-    if (error.code === 11000) {
-      const field = Object.keys(error.keyValue)[0];
-      const value = error.keyValue[field];
-      return res.status(409).json({
-        success: false,
-        message: `${field} '${value}' already exists`,
-        field: field,
-        value: value
-      });
-    }
-
-    if (error.name === 'ValidationError') {
-      const errors = Object.values(error.errors).map(err => ({
-        field: err.path,
-        message: err.message,
-        value: err.value
-      }));
-      return res.status(400).json({
-        success: false,
-        message: 'Validation failed',
-        errors: errors
-      });
-    }
-
-    const message = process.env.NODE_ENV === 'development'
-      ? `Registration error: ${error.message}`
-      : 'Server error during registration. Please try again.';
-
+    console.error('❌ Registration error:', error);
     res.status(500).json({
       success: false,
-      message,
-      processingTime
+      message: error.message
     });
   }
 };
@@ -1322,7 +962,7 @@ exports.verifyToken = async (req, res) => {
 exports.verify = async (req, res) => {
   try {
     console.log('🔐 Token verification request for:', req.user.email);
-    
+
     res.json({
       success: true,
       user: {
@@ -1474,7 +1114,7 @@ exports.logout = async (req, res) => {
 exports.checkWhitelist = async (req, res) => {
   try {
     const { email } = req.query;
-    
+
     if (!email) {
       return res.status(400).json({
         success: false,
@@ -1482,8 +1122,8 @@ exports.checkWhitelist = async (req, res) => {
       });
     }
 
-    const user = await User.findOne({ 
-      email: email.toLowerCase().trim() 
+    const user = await User.findOne({
+      email: email.toLowerCase().trim()
     }).select('isWhitelisted isActive isPending role');
 
     if (!user) {
@@ -1500,8 +1140,8 @@ exports.checkWhitelist = async (req, res) => {
       isActive: user.isActive,
       isPending: user.isPending,
       role: user.role,
-      message: user.isWhitelisted ? 
-        'Email is whitelisted and can register' : 
+      message: user.isWhitelisted ?
+        'Email is whitelisted and can register' :
         'Email is not whitelisted for registration'
     });
 

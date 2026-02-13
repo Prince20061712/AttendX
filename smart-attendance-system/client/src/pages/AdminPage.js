@@ -1,1429 +1,395 @@
 import React, { useState, useEffect } from 'react';
-import Navbar from '../components/common/Navbar';
-import Sidebar from '../components/common/Sidebar';
-import adminService from '../services/adminService';
-import LoadingSpinner from '../components/common/LoadingSpinner';
-import AssignSubjects from '../components/admin/AssignSubjects';
-import './AdminPage.css';
+import {
+  Box,
+  CssBaseline,
+  Drawer,
+  AppBar,
+  Toolbar,
+  List,
+  Typography,
+  Divider,
+  IconButton,
+  ListItem,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  Container,
+  Grid,
+  Paper,
+  Button,
+  TextField,
+  Select,
+  MenuItem,
+  FormControl,
+  InputLabel,
+  Alert,
+  CircularProgress,
+  Card,
+  CardContent,
+  Chip
+} from '@mui/material';
+import {
+  Menu as MenuIcon,
+  Dashboard as DashboardIcon,
+  PersonAdd as PersonAddIcon,
+  Logout as LogoutIcon,
+  Refresh as RefreshIcon
+} from '@mui/icons-material';
+import { useNavigate } from 'react-router-dom';
+import axios from 'axios';
 
-const AdminPage = ({ user, onLogout }) => {
+const drawerWidth = 240;
+
+const AdminPage = () => {
+  const navigate = useNavigate();
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('dashboard');
-  const [dashboardData, setDashboardData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [stats, setStats] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
 
-  const sidebarItems = [
-    {
-      id: 'dashboard',
-      label: 'Dashboard',
-      icon: '📊',
-      badge: null
-    },
-    {
-      id: 'add-users',
-      label: 'User Management',
-      icon: '👥',
-      badge: '3 new'
-    },
-    {
-      id: 'add-subjects',
-      label: 'Subject Management',
-      icon: '📚',
-      badge: null
-    },
-    {
-      id: 'assign-subjects',
-      label: 'Assign Subjects',
-      icon: '📋',
-      badge: null
-    },
-    {
-      id: 'view-attendance',
-      label: 'Attendance View',
-      icon: '📋',
-      badge: '12 low'
-    },
-    {
-      id: 'reports',
-      label: 'Reports & Analytics',
-      icon: '📈',
-      badge: 'new'
-    },
-    {
-      id: 'settings',
-      label: 'System Settings',
-      icon: '⚙️',
-      badge: null
-    }
-  ];
+  // Form States
+  const [newUser, setNewUser] = useState({
+    email: '',
+    name: '',
+    role: 'student',
+    password: 'Welcome@123',
+    department: '',
+    studentId: '', // Roll Number
+    facultyId: '',
+    year: ''
+  });
 
   useEffect(() => {
-    loadDashboardData();
+    fetchDashboardData();
+  }, []);
 
-    const handleResize = () => {
-      if (window.innerWidth >= 768) {
-        setSidebarOpen(true);
-      } else {
-        setSidebarOpen(false);
+  const fetchDashboardData = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        navigate('/login');
+        return;
       }
-    };
-
-    handleResize();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  const loadDashboardData = async () => {
-    try {
-      setLoading(true);
-      const data = await adminService.getDashboardData();
-      setDashboardData(data);
-    } catch (error) {
-      console.error('Failed to load dashboard data:', error);
-      setDashboardData({
-        totalStudents: 156,
-        totalFaculty: 18,
-        totalSubjects: 32,
-        todayAttendance: 142,
-        attendanceRate: 89,
-        overview: {
-          totalStudents: 156,
-          totalFaculty: 18,
-          totalAdmins: 4,
-          totalSubjects: 32,
-          todayPresent: 142,
-          todayTotal: 160,
-          averageAttendance: 89
-        },
-        branchStats: [
-          { branch: 'Computer Science', studentCount: 65, percentage: 92 },
-          { branch: 'Data Science', studentCount: 38, percentage: 88 },
-          { branch: 'AI & ML', studentCount: 28, percentage: 85 },
-          { branch: 'Information Technology', studentCount: 45, percentage: 90 }
-        ],
-        weeklyTrend: [
-          { day: 'Mon', attendance: 85, date: '2024-01-15' },
-          { day: 'Tue', attendance: 88, date: '2024-01-16' },
-          { day: 'Wed', attendance: 82, date: '2024-01-17' },
-          { day: 'Thu', attendance: 90, date: '2024-01-18' },
-          { day: 'Fri', attendance: 78, date: '2024-01-19' }
-        ],
-        recentActivities: [
-          {
-            time: '2 hours ago',
-            message: 'New student registered: John Doe (CS2024001)',
-            type: 'registration'
-          },
-          {
-            time: '4 hours ago',
-            message: 'QR attendance marked for Data Structures class',
-            type: 'attendance'
-          },
-          {
-            time: '1 day ago',
-            message: 'Monthly attendance report generated for December',
-            type: 'report'
-          },
-          {
-            time: '2 days ago',
-            message: 'New faculty member added: Dr. Sarah Wilson',
-            type: 'registration'
-          }
-        ],
-        quickStats: {
-          pendingApprovals: 3,
-          lowAttendance: 12,
-          upcomingClasses: 8
-        }
+      const response = await axios.get('http://localhost:5001/api/admin/dashboard', {
+        headers: { Authorization: `Bearer ${token}` }
       });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSidebarItemClick = (itemId) => {
-    setActiveTab(itemId);
-    if (window.innerWidth < 768) {
-      setSidebarOpen(false);
-    }
-  };
-
-  const handleMenuToggle = () => {
-    setSidebarOpen(!sidebarOpen);
-  };
-
-  const renderContent = () => {
-    switch (activeTab) {
-      case 'dashboard':
-        return <DashboardComponent data={dashboardData} loading={loading} />;
-      case 'add-subjects':
-        return <AddSubjectsComponent />;
-      case 'add-users':
-        return <AddUsersComponent />;
-      case 'assign-subjects':
-        return <AssignSubjectsComponent />;
-      case 'view-attendance':
-        return <ViewAttendanceComponent />;
-      case 'reports':
-        return <ReportsComponent />;
-      case 'settings':
-        return <SettingsComponent />;
-      default:
-        return <DashboardComponent data={dashboardData} loading={loading} />;
-    }
-  };
-
-  // In the AdminPage return statement, update the Navbar component:
-  return (
-    <div className="admin-page">
-      <Navbar
-        user={user}
-        onLogout={onLogout}
-        onMenuToggle={handleMenuToggle}
-        title="Smart Attendance - Admin"
-        showMenuButton={true}
-        sidebarOpen={sidebarOpen}
-      />
-      <div className="admin-content">
-        <Sidebar
-          user={user}
-          open={sidebarOpen}
-          onClose={() => setSidebarOpen(false)}
-          items={sidebarItems}
-          activeItem={activeTab}
-          onItemClick={handleSidebarItemClick}
-          variant={window.innerWidth >= 768 ? "persistent" : "temporary"}
-          width={280}
-        />
-        <main className={`admin-main ${sidebarOpen && window.innerWidth >= 768 ? 'sidebar-open' : 'sidebar-closed'}`}>
-          <div className="content-wrapper">
-            {renderContent()}
-          </div>
-        </main>
-      </div>
-    </div>
-  );
-};
-
-// Dashboard Component
-const DashboardComponent = ({ data, loading }) => {
-  if (loading || !data) {
-    return (
-      <div className="dashboard-loading">
-        <LoadingSpinner />
-        <p>Loading dashboard data...</p>
-      </div>
-    );
-  }
-
-  const stats = data.data || data;
-  const overview = stats.overview || stats;
-
-  return (
-    <div className="dashboard">
-      <div className="dashboard-header">
-        <h2>Admin Dashboard</h2>
-        <p>Overview of attendance system</p>
-      </div>
-
-      <div className="stats-grid">
-        <div className="stat-card">
-          <div className="stat-icon">👨‍🎓</div>
-          <div className="stat-info">
-            <h3>{overview.totalStudents || stats.totalStudents || 0}</h3>
-            <p>Total Students</p>
-          </div>
-        </div>
-
-        <div className="stat-card">
-          <div className="stat-icon">👨‍🏫</div>
-          <div className="stat-info">
-            <h3>{overview.totalFaculty || stats.totalFaculty || 0}</h3>
-            <p>Total Faculty</p>
-          </div>
-        </div>
-
-        <div className="stat-card">
-          <div className="stat-icon">📚</div>
-          <div className="stat-info">
-            <h3>{overview.totalSubjects || stats.totalSubjects || 0}</h3>
-            <p>Total Subjects</p>
-          </div>
-        </div>
-
-        <div className="stat-card">
-          <div className="stat-icon">📊</div>
-          <div className="stat-info">
-            <h3>{overview.averageAttendance || stats.averageAttendance || 0}%</h3>
-            <p>Average Attendance</p>
-          </div>
-        </div>
-      </div>
-
-      <div className="dashboard-charts">
-        <div className="chart-container">
-          <h3>Attendance by Branch</h3>
-          <BranchAttendanceChart data={stats.branchStats || stats.branchAttendance} />
-        </div>
-
-        <div className="chart-container">
-          <h3>Weekly Attendance Trend</h3>
-          <WeeklyTrendChart data={stats.weeklyTrend} />
-        </div>
-      </div>
-
-      <div className="recent-activity">
-        <h3>Recent Activity</h3>
-        <div className="activity-list">
-          {stats.recentActivities?.map((activity, index) => (
-            <div key={index} className="activity-item">
-              <span className="activity-time">{activity.time}</span>
-              <span className="activity-text">{activity.message}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-};
-
-// Add Subjects Component
-const AddSubjectsComponent = () => {
-  const [selectedYear, setSelectedYear] = useState('');
-  const [selectedSemester, setSelectedSemester] = useState('');
-  const [selectedBranch, setSelectedBranch] = useState('');
-  const [subjectName, setSubjectName] = useState('');
-  const [subjectCode, setSubjectCode] = useState('');
-  const [courseYears, setCourseYears] = useState(4);
-  const [branches, setBranches] = useState([]);
-  const [newBranch, setNewBranch] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
-
-  const years = Array.from({ length: courseYears }, (_, i) => i + 1);
-  const semesters = selectedYear ? [
-    (selectedYear - 1) * 2 + 1,
-    (selectedYear - 1) * 2 + 2
-  ] : [];
-
-  useEffect(() => {
-    loadBranches();
-  }, []);
-
-  const loadBranches = async () => {
-    try {
-      const response = await adminService.getBranches();
-      const branchesData = response.data || response;
-      setBranches(branchesData);
-    } catch (error) {
-      console.error('Failed to load branches:', error);
-      setBranches([
-        { _id: 'cs', name: 'Computer Science' },
-        { _id: 'it', name: 'Information Technology' },
-        { _id: 'ai', name: 'Artificial Intelligence' },
-        { _id: 'ds', name: 'Data Science' }
-      ]);
-    }
-  };
-
-  const addBranch = async () => {
-    if (!newBranch.trim()) {
-      setMessage('Please enter a branch name');
-      return;
-    }
-
-    try {
-      await adminService.addBranch({ name: newBranch.trim() });
-      setMessage('Branch added successfully!');
-      setNewBranch('');
-      loadBranches();
-    } catch (error) {
-      setMessage('Failed to add branch: ' + error.message);
-    }
-  };
-
-  const addSubject = async (e) => {
-    e.preventDefault();
-    if (!selectedYear || !selectedSemester || !selectedBranch || !subjectName || !subjectCode) {
-      setMessage('Please fill all fields');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      await adminService.addSubject({
-        year: selectedYear,
-        semester: selectedSemester,
-        branch: selectedBranch,
-        name: subjectName,
-        code: subjectCode
-      });
-      setMessage('Subject added successfully!');
-      setSubjectName('');
-      setSubjectCode('');
-      setSelectedYear('');
-      setSelectedSemester('');
-      setSelectedBranch('');
-    } catch (error) {
-      setMessage('Failed to add subject: ' + error.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="add-subjects">
-      <div className="section-header">
-        <h2>Manage Subjects</h2>
-        <p>Add branches and subjects for different courses</p>
-      </div>
-
-      {message && (
-        <div className={`message ${message.includes('successfully') ? 'success' : 'error'}`}>
-          {message}
-        </div>
-      )}
-
-      <div className="course-config card">
-        <h3>Course Configuration</h3>
-        <div className="form-group">
-          <label>Course Duration (Years)</label>
-          <select
-            value={courseYears}
-            onChange={(e) => setCourseYears(parseInt(e.target.value))}
-          >
-            {[2, 3, 4, 5].map(year => (
-              <option key={year} value={year}>{year} Years</option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      <div className="add-branch card">
-        <h3>Add New Branch</h3>
-        <div className="branch-input">
-          <input
-            type="text"
-            value={newBranch}
-            onChange={(e) => setNewBranch(e.target.value)}
-            placeholder="Enter branch name (e.g., Computer Science)"
-            className="form-control"
-          />
-          <button onClick={addBranch} className="btn btn-primary">Add Branch</button>
-        </div>
-      </div>
-
-      <div className="current-branches card">
-        <h3>Current Branches</h3>
-        <div className="branches-list">
-          {branches.map((branch) => (
-            <div key={branch._id || branch.value} className="branch-item">
-              {branch.name}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="add-subject card">
-        <h3>Add Subject</h3>
-        <form onSubmit={addSubject}>
-          <div className="form-row">
-            <div className="form-group">
-              <label>Year</label>
-              <select
-                value={selectedYear}
-                onChange={(e) => setSelectedYear(e.target.value)}
-                className="form-control"
-                required
-              >
-                <option value="">Select Year</option>
-                {years.map(year => (
-                  <option key={year} value={year}>{year} Year</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label>Semester</label>
-              <select
-                value={selectedSemester}
-                onChange={(e) => setSelectedSemester(e.target.value)}
-                className="form-control"
-                disabled={!selectedYear}
-                required
-              >
-                <option value="">Select Semester</option>
-                {semesters.map(sem => (
-                  <option key={sem} value={sem}>Semester {sem}</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label>Branch</label>
-              <select
-                value={selectedBranch}
-                onChange={(e) => setSelectedBranch(e.target.value)}
-                className="form-control"
-                required
-              >
-                <option value="">Select Branch</option>
-                {branches.map(branch => (
-                  <option key={branch._id || branch.value} value={branch.name}>
-                    {branch.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="form-row">
-            <div className="form-group">
-              <label>Subject Name</label>
-              <input
-                type="text"
-                value={subjectName}
-                onChange={(e) => setSubjectName(e.target.value)}
-                placeholder="e.g., Data Structures"
-                className="form-control"
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label>Subject Code</label>
-              <input
-                type="text"
-                value={subjectCode}
-                onChange={(e) => setSubjectCode(e.target.value)}
-                placeholder="e.g., CS201"
-                className="form-control"
-                required
-              />
-            </div>
-          </div>
-
-          <button type="submit" disabled={loading} className="btn btn-primary">
-            {loading ? 'Adding Subject...' : 'Add Subject'}
-          </button>
-        </form>
-      </div>
-    </div>
-  );
-};
-
-// Add Users Component
-const AddUsersComponent = () => {
-  const [userType, setUserType] = useState('student');
-  const [email, setEmail] = useState('');
-  const [name, setName] = useState('');
-  const [password, setPassword] = useState('');
-  const [department, setDepartment] = useState('');
-  const [studentId, setStudentId] = useState('');
-  const [facultyId, setFacultyId] = useState('');
-  const [year, setYear] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
-  const [bulkEmails, setBulkEmails] = useState('');
-
-  const departments = [
-    'Computer Science',
-    'Information Technology',
-    'Artificial Intelligence',
-    'Data Science',
-    'Electronics & Communication',
-    'Mechanical Engineering',
-    'Civil Engineering'
-  ];
-
-  const addSingleUser = async (e) => {
-    e.preventDefault();
-    if (!email || !name || !password || !department) {
-      setMessage('Please fill all required fields');
-      return;
-    }
-
-    if (userType === 'student' && (!studentId || !year)) {
-      setMessage('Please fill student ID and year');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const userData = {
-        email: email.trim(),
-        name: name.trim(),
-        password: password,
-        role: userType,
-        department: department
-      };
-
-      if (userType === 'student') {
-        userData.studentId = studentId;
-        userData.year = parseInt(year);
-      } else if (userType === 'faculty') {
-        userData.facultyId = facultyId || `FAC${Date.now()}`;
+      if (response.data.success) {
+        setStats(response.data.data);
       }
-
-      await adminService.addUser(userData);
-      setMessage(`${userType.charAt(0).toUpperCase() + userType.slice(1)} added successfully!`);
-
-      setEmail('');
-      setName('');
-      setPassword('');
-      setDepartment('');
-      setStudentId('');
-      setFacultyId('');
-      setYear('');
-    } catch (error) {
-      setMessage(`Failed to add ${userType}: ${error.response?.data?.message || error.message}`);
-    } finally {
-      setLoading(false);
+    } catch (err) {
+      console.error('Failed to fetch stats', err);
+      if (err.response?.status === 401) handleLogout();
     }
   };
 
-  const addBulkUsers = async () => {
-    const emails = bulkEmails.split('\n')
-      .map(email => email.trim())
-      .filter(email => email.length > 0);
+  const handleDrawerToggle = () => {
+    setMobileOpen(!mobileOpen);
+  };
 
-    if (emails.length === 0) {
-      setMessage('Please enter at least one email');
-      return;
-    }
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    navigate('/login');
+  };
 
+  const handleAddUser = async (e) => {
+    e.preventDefault();
     setLoading(true);
-    try {
-      const usersList = emails.map(email => ({
-        email,
-        role: userType,
-        department: department || 'Computer Science'
-      }));
+    setError('');
+    setSuccess('');
 
-      await adminService.addBulkUsers(usersList);
-      setMessage(`${emails.length} ${userType}s added successfully!`);
-      setBulkEmails('');
-    } catch (error) {
-      setMessage(`Failed to add ${userType}s: ${error.response?.data?.message || error.message}`);
+    try {
+      const token = localStorage.getItem('token');
+      await axios.post('http://localhost:5001/api/admin/users', newUser, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setSuccess(`Successfully added ${newUser.role}: ${newUser.email}`);
+      setNewUser({
+        email: '',
+        name: '',
+        role: 'student',
+        password: 'Welcome@123',
+        department: '',
+        studentId: '',
+        facultyId: '',
+        year: ''
+      });
+      fetchDashboardData(); // Refresh stats
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to add user');
     } finally {
       setLoading(false);
     }
   };
 
-  return (
-    <div className="add-users">
-      <div className="section-header">
-        <h2>Add Users</h2>
-        <p>Add faculty and students to the system</p>
-      </div>
-
-      {message && (
-        <div className={`message ${message.includes('successfully') ? 'success' : 'error'}`}>
-          {message}
-        </div>
-      )}
-
-      <div className="user-type-selector">
-        <button
-          className={`btn ${userType === 'student' ? 'btn-primary' : 'btn-secondary'}`}
-          onClick={() => setUserType('student')}
-        >
-          👨‍🎓 Students
-        </button>
-        <button
-          className={`btn ${userType === 'faculty' ? 'btn-primary' : 'btn-secondary'}`}
-          onClick={() => setUserType('faculty')}
-        >
-          👨‍🏫 Faculty
-        </button>
-      </div>
-
-      <div className="single-user-add card">
-        <h3>Add Single {userType.charAt(0).toUpperCase() + userType.slice(1)}</h3>
-        <form onSubmit={addSingleUser}>
-          <div className="form-row">
-            <div className="form-group">
-              <label>Full Name *</label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Enter full name"
-                className="form-control"
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label>Email Address *</label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Enter email address"
-                className="form-control"
-                required
-              />
-            </div>
-          </div>
-
-          <div className="form-row">
-            <div className="form-group">
-              <label>Password *</label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter password"
-                className="form-control"
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label>Department *</label>
-              <select
-                value={department}
-                onChange={(e) => setDepartment(e.target.value)}
-                className="form-control"
-                required
-              >
-                <option value="">Select Department</option>
-                {departments.map(dept => (
-                  <option key={dept} value={dept}>{dept}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {userType === 'student' && (
-            <div className="form-row">
-              <div className="form-group">
-                <label>Student ID *</label>
-                <input
-                  type="text"
-                  value={studentId}
-                  onChange={(e) => setStudentId(e.target.value)}
-                  placeholder="e.g., CS2024001"
-                  className="form-control"
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Year *</label>
-                <select
-                  value={year}
-                  onChange={(e) => setYear(e.target.value)}
-                  className="form-control"
-                  required
-                >
-                  <option value="">Select Year</option>
-                  <option value="1">1st Year</option>
-                  <option value="2">2nd Year</option>
-                  <option value="3">3rd Year</option>
-                  <option value="4">4th Year</option>
-                </select>
-              </div>
-            </div>
-          )}
-
-          {userType === 'faculty' && (
-            <div className="form-row">
-              <div className="form-group">
-                <label>Faculty ID (Optional)</label>
-                <input
-                  type="text"
-                  value={facultyId}
-                  onChange={(e) => setFacultyId(e.target.value)}
-                  placeholder="e.g., FAC001 (auto-generated if empty)"
-                  className="form-control"
-                />
-              </div>
-              <div className="form-group">
-                <label>&nbsp;</label>
-                <div style={{ paddingTop: '8px' }}>
-                  <small>Leave empty for auto-generation</small>
-                </div>
-              </div>
-            </div>
-          )}
-
-          <button type="submit" disabled={loading} className="btn btn-primary">
-            {loading ? `Adding ${userType}...` : `Add ${userType}`}
-          </button>
-        </form>
-      </div>
-
-      <div className="bulk-user-add card">
-        <h3>Add Multiple {userType.charAt(0).toUpperCase() + userType.slice(1)}s</h3>
-        <div className="form-group">
-          <label>Department for all users</label>
-          <select
-            value={department}
-            onChange={(e) => setDepartment(e.target.value)}
-            className="form-control"
+  const drawer = (
+    <div>
+      <Toolbar>
+        <Typography variant="h6" noWrap component="div" sx={{ color: '#1976d2', fontWeight: 'bold' }}>
+          Smart Attendance
+        </Typography>
+      </Toolbar>
+      <Divider />
+      <List>
+        <ListItem disablePadding>
+          <ListItemButton
+            selected={activeTab === 'dashboard'}
+            onClick={() => setActiveTab('dashboard')}
           >
-            <option value="">Select Department</option>
-            {departments.map(dept => (
-              <option key={dept} value={dept}>{dept}</option>
-            ))}
-          </select>
-        </div>
-
-        <div className="form-group">
-          <label>Email Addresses (one per line) *</label>
-          <textarea
-            value={bulkEmails}
-            onChange={(e) => setBulkEmails(e.target.value)}
-            placeholder="john.doe@example.com&#10;jane.smith@example.com&#10;..."
-            rows="8"
-            className="form-control"
-          />
-          <small>Each email will be used to create a user account</small>
-        </div>
-
-        <button onClick={addBulkUsers} disabled={loading || !department} className="btn btn-primary">
-          {loading ? `Adding ${userType}s...` : `Add ${userType}s`}
-        </button>
-      </div>
+            <ListItemIcon><DashboardIcon /></ListItemIcon>
+            <ListItemText primary="Dashboard" />
+          </ListItemButton>
+        </ListItem>
+        <ListItem disablePadding>
+          <ListItemButton
+            selected={activeTab === 'add-user'}
+            onClick={() => setActiveTab('add-user')}
+          >
+            <ListItemIcon><PersonAddIcon /></ListItemIcon>
+            <ListItemText primary="Whitelist User" />
+          </ListItemButton>
+        </ListItem>
+      </List>
+      <Divider />
+      <List>
+        <ListItem disablePadding>
+          <ListItemButton onClick={handleLogout}>
+            <ListItemIcon><LogoutIcon /></ListItemIcon>
+            <ListItemText primary="Logout" />
+          </ListItemButton>
+        </ListItem>
+      </List>
     </div>
   );
-};
-
-// Assign Subjects Component
-const AssignSubjectsComponent = () => {
-  return <AssignSubjects />;
-};
-
-// View Attendance Component
-const ViewAttendanceComponent = () => {
-  const [viewType, setViewType] = useState('search');
-  const [searchEmail, setSearchEmail] = useState('');
-  const [selectedYear, setSelectedYear] = useState('');
-  const [selectedSemester, setSelectedSemester] = useState('');
-  const [selectedBranch, setSelectedBranch] = useState('');
-  const [selectedSubject, setSelectedSubject] = useState('');
-  const [attendanceData, setAttendanceData] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [branches, setBranches] = useState([]);
-  const [subjects, setSubjects] = useState([]);
-
-  useEffect(() => {
-    loadBranches();
-  }, []);
-
-  useEffect(() => {
-    if (selectedYear && selectedSemester && selectedBranch) {
-      loadSubjects();
-    }
-  }, [selectedYear, selectedSemester, selectedBranch]);
-
-  const loadBranches = async () => {
-    try {
-      const response = await adminService.getBranches();
-      const branchesData = response.data || response;
-      setBranches(branchesData);
-    } catch (error) {
-      console.error('Failed to load branches:', error);
-    }
-  };
-
-  const loadSubjects = async () => {
-    try {
-      const response = await adminService.getSubjects({
-        year: selectedYear,
-        semester: selectedSemester,
-        branch: selectedBranch
-      });
-      const subjectsData = response.data || response;
-      setSubjects(subjectsData);
-    } catch (error) {
-      console.error('Failed to load subjects:', error);
-    }
-  };
-
-  const searchStudentAttendance = async () => {
-    if (!searchEmail) {
-      alert('Please enter student email');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const data = await adminService.getStudentAttendance(searchEmail);
-      setAttendanceData(data.data || data);
-    } catch (error) {
-      console.error('Failed to fetch attendance:', error);
-      alert('Failed to fetch attendance data');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const getGeneralAttendance = async () => {
-    if (!selectedYear || !selectedSemester || !selectedBranch || !selectedSubject) {
-      alert('Please select all filters');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const data = await adminService.getGeneralAttendance({
-        year: selectedYear,
-        semester: selectedSemester,
-        branch: selectedBranch,
-        subject: selectedSubject
-      });
-      setAttendanceData(data.data || data);
-    } catch (error) {
-      console.error('Failed to fetch attendance:', error);
-      alert('Failed to fetch attendance data');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   return (
-    <div className="view-attendance">
-      <div className="section-header">
-        <h2>View Attendance</h2>
-        <p>Access attendance records by student or subject</p>
-      </div>
-
-      <div className="view-type-selector">
-        <button
-          className={`btn ${viewType === 'search' ? 'btn-primary' : 'btn-secondary'}`}
-          onClick={() => {
-            setViewType('search');
-            setAttendanceData(null);
+    <Box sx={{ display: 'flex' }}>
+      <CssBaseline />
+      <AppBar
+        position="fixed"
+        elevation={0}
+        sx={{
+          width: { sm: `calc(100% - ${drawerWidth}px)` },
+          ml: { sm: `${drawerWidth}px` },
+          bgcolor: 'white',
+          color: 'text.primary',
+          borderBottom: '1px solid #e0e0e0'
+        }}
+      >
+        <Toolbar>
+          <IconButton
+            color="inherit"
+            aria-label="open drawer"
+            edge="start"
+            onClick={handleDrawerToggle}
+            sx={{ mr: 2, display: { sm: 'none' } }}
+          >
+            <MenuIcon />
+          </IconButton>
+          <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
+            {activeTab === 'dashboard' ? 'Overview' : 'User Management'}
+          </Typography>
+          <IconButton onClick={fetchDashboardData} color="primary">
+            <RefreshIcon />
+          </IconButton>
+        </Toolbar>
+      </AppBar>
+      <Box
+        component="nav"
+        sx={{ width: { sm: drawerWidth }, flexShrink: { sm: 0 } }}
+      >
+        <Drawer
+          variant="temporary"
+          open={mobileOpen}
+          onClose={handleDrawerToggle}
+          ModalProps={{ keepMounted: true }}
+          sx={{
+            display: { xs: 'block', sm: 'none' },
+            '& .MuiDrawer-paper': { boxSizing: 'border-box', width: drawerWidth },
           }}
         >
-          🔍 Search by Student
-        </button>
-        <button
-          className={`btn ${viewType === 'general' ? 'btn-primary' : 'btn-secondary'}`}
-          onClick={() => {
-            setViewType('general');
-            setAttendanceData(null);
+          {drawer}
+        </Drawer>
+        <Drawer
+          variant="permanent"
+          sx={{
+            display: { xs: 'none', sm: 'block' },
+            '& .MuiDrawer-paper': { boxSizing: 'border-box', width: drawerWidth },
           }}
+          open
         >
-          📊 General View
-        </button>
-      </div>
+          {drawer}
+        </Drawer>
+      </Box>
+      <Box
+        component="main"
+        sx={{ flexGrow: 1, p: 3, width: { sm: `calc(100% - ${drawerWidth}px)` }, bgcolor: '#f5f7fa', minHeight: '100vh' }}
+      >
+        <Toolbar />
 
-      {viewType === 'search' && (
-        <div className="student-search card">
-          <h3>Search Student Attendance</h3>
-          <div className="search-form">
-            <input
-              type="email"
-              value={searchEmail}
-              onChange={(e) => setSearchEmail(e.target.value)}
-              placeholder="Enter student email"
-              className="form-control"
-            />
-            <button
-              onClick={searchStudentAttendance}
-              disabled={loading}
-              className="btn btn-primary"
-            >
-              {loading ? 'Searching...' : 'Search'}
-            </button>
-          </div>
+        {activeTab === 'dashboard' && (
+          <Container maxWidth="lg">
+            <Grid container spacing={3}>
+              <Grid item xs={12} sm={6} md={3}>
+                <Card sx={{ height: '100%', boxShadow: 2 }}>
+                  <CardContent>
+                    <Typography color="textSecondary" gutterBottom variant="overline">Total Students</Typography>
+                    <Typography variant="h3" color="primary.main">{stats?.totalStudents || 0}</Typography>
+                  </CardContent>
+                </Card>
+              </Grid>
+              <Grid item xs={12} sm={6} md={3}>
+                <Card sx={{ height: '100%', boxShadow: 2 }}>
+                  <CardContent>
+                    <Typography color="textSecondary" gutterBottom variant="overline">Total Faculty</Typography>
+                    <Typography variant="h3" color="secondary.main">{stats?.totalFaculty || 0}</Typography>
+                  </CardContent>
+                </Card>
+              </Grid>
+              <Grid item xs={12} sm={6} md={3}>
+                <Card sx={{ height: '100%', boxShadow: 2 }}>
+                  <CardContent>
+                    <Typography color="textSecondary" gutterBottom variant="overline">Total Subjects</Typography>
+                    <Typography variant="h3">{stats?.totalSubjects || 0}</Typography>
+                  </CardContent>
+                </Card>
+              </Grid>
+              <Grid item xs={12} sm={6} md={3}>
+                <Card sx={{ height: '100%', boxShadow: 2 }}>
+                  <CardContent>
+                    <Typography color="textSecondary" gutterBottom variant="overline">Today's Attendance</Typography>
+                    <Typography variant="h3" sx={{ color: '#4caf50' }}>{stats?.attendanceRate || 0}%</Typography>
+                  </CardContent>
+                </Card>
+              </Grid>
+            </Grid>
+          </Container>
+        )}
 
-          {attendanceData && (
-            <div className="attendance-results">
-              <h4>Attendance for {attendanceData.student?.name || searchEmail}</h4>
-              <div className="attendance-table">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Subject</th>
-                      <th>Present</th>
-                      <th>Absent</th>
-                      <th>Percentage</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {attendanceData.subjects?.map((subject, index) => (
-                      <tr key={index}>
-                        <td>{subject.name}</td>
-                        <td>{subject.present}</td>
-                        <td>{subject.absent}</td>
-                        <td>{subject.percentage}%</td>
-                      </tr>
-                    )) || (
-                        <tr>
-                          <td colSpan="4" className="text-center">No attendance data found</td>
-                        </tr>
-                      )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+        {activeTab === 'add-user' && (
+          <Container maxWidth="md">
+            <Paper sx={{ p: 4, borderRadius: 2, boxShadow: 3 }}>
+              <Typography variant="h5" gutterBottom sx={{ mb: 3, fontWeight: 500 }}>
+                Whitelist New User
+              </Typography>
+              <Alert severity="info" sx={{ mb: 3 }}>
+                Administrator adds the user email. The user will then register using this email and set their own password.
+              </Alert>
 
-      {viewType === 'general' && (
-        <div className="general-filters card">
-          <h3>General Attendance View</h3>
-          <div className="filters-grid">
-            <select
-              value={selectedYear}
-              onChange={(e) => setSelectedYear(e.target.value)}
-              className="form-control"
-            >
-              <option value="">Select Year</option>
-              {[1, 2, 3, 4].map(year => (
-                <option key={year} value={year}>{year} Year</option>
-              ))}
-            </select>
+              {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
+              {success && <Alert severity="success" sx={{ mb: 3 }}>{success}</Alert>}
 
-            <select
-              value={selectedSemester}
-              onChange={(e) => setSelectedSemester(e.target.value)}
-              className="form-control"
-            >
-              <option value="">Select Semester</option>
-              {[1, 2, 3, 4, 5, 6, 7, 8].map(sem => (
-                <option key={sem} value={sem}>Semester {sem}</option>
-              ))}
-            </select>
+              <form onSubmit={handleAddUser}>
+                <Grid container spacing={3}>
+                  <Grid item xs={12} sm={6}>
+                    <FormControl fullWidth>
+                      <InputLabel>Role</InputLabel>
+                      <Select
+                        value={newUser.role}
+                        label="Role"
+                        onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}
+                      >
+                        <MenuItem value="student">Student</MenuItem>
+                        <MenuItem value="faculty">Faculty</MenuItem>
+                        <MenuItem value="admin">Admin</MenuItem>
+                      </Select>
+                    </FormControl>
+                  </Grid>
 
-            <select
-              value={selectedBranch}
-              onChange={(e) => setSelectedBranch(e.target.value)}
-              className="form-control"
-            >
-              <option value="">Select Branch</option>
-              {branches.map(branch => (
-                <option key={branch._id || branch.value} value={branch.name}>
-                  {branch.name}
-                </option>
-              ))}
-            </select>
+                  <Grid item xs={12} sm={6}>
+                    <TextField
+                      fullWidth
+                      label="Email Address"
+                      type="email"
+                      value={newUser.email}
+                      onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
+                      required
+                    />
+                  </Grid>
 
-            <select
-              value={selectedSubject}
-              onChange={(e) => setSelectedSubject(e.target.value)}
-              className="form-control"
-            >
-              <option value="">Select Subject</option>
-              {subjects.map(subject => (
-                <option key={subject._id} value={subject.name}>
-                  {subject.name} ({subject.code})
-                </option>
-              ))}
-            </select>
+                  <Grid item xs={12} sm={6}>
+                    <TextField
+                      fullWidth
+                      label="Full Name"
+                      value={newUser.name}
+                      onChange={(e) => setNewUser({ ...newUser, name: e.target.value })}
+                      required
+                    />
+                  </Grid>
 
-            <button
-              onClick={getGeneralAttendance}
-              disabled={loading}
-              className="btn btn-primary"
-            >
-              {loading ? 'Loading...' : 'Get Attendance'}
-            </button>
-          </div>
+                  <Grid item xs={12} sm={6}>
+                    <TextField
+                      fullWidth
+                      label="Default Password"
+                      value={newUser.password}
+                      onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+                      helperText="System default (can be changed by user)"
+                    />
+                  </Grid>
 
-          {attendanceData && (
-            <div className="general-results">
-              <h4>Attendance Results</h4>
-              <div className="attendance-table">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Student Name</th>
-                      <th>Email</th>
-                      <th>Present</th>
-                      <th>Absent</th>
-                      <th>Percentage</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {attendanceData.students?.map((student, index) => (
-                      <tr key={index}>
-                        <td>{student.name}</td>
-                        <td>{student.email}</td>
-                        <td>{student.present}</td>
-                        <td>{student.absent}</td>
-                        <td>{student.percentage}%</td>
-                      </tr>
-                    )) || (
-                        <tr>
-                          <td colSpan="5" className="text-center">No attendance data found</td>
-                        </tr>
-                      )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-};
-
-// Reports Component with PDF Viewer
-const ReportsComponent = () => {
-  const [reportType, setReportType] = useState('daily');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [selectedBranch, setSelectedBranch] = useState('');
-  const [reportData, setReportData] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [branches, setBranches] = useState([]);
-  const [showPdfViewer, setShowPdfViewer] = useState(false);
-
-  useEffect(() => {
-    loadBranches();
-    const today = new Date();
-    const oneWeekAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
-    setStartDate(oneWeekAgo.toISOString().split('T')[0]);
-    setEndDate(today.toISOString().split('T')[0]);
-  }, []);
-
-  const loadBranches = async () => {
-    try {
-      const response = await adminService.getBranches();
-      const branchesData = response.data || response;
-      setBranches(branchesData);
-    } catch (error) {
-      console.error('Failed to load branches:', error);
-    }
-  };
-
-  const generateReport = async () => {
-    if (!startDate || !endDate) {
-      alert('Please select start and end dates');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      // Simulate API call
-      const data = await adminService.generateReport({
-        type: reportType,
-        startDate,
-        endDate,
-        branch: selectedBranch
-      });
-      setReportData(data.data || data);
-
-      // Show PDF viewer instead of downloading
-      setShowPdfViewer(true);
-    } catch (error) {
-      console.error('Failed to generate report:', error);
-      // Still show PDF viewer even if API fails
-      setShowPdfViewer(true);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const downloadPDF = () => {
-    const link = document.createElement('a');
-    link.href = '/Student_Attendance_Report.pdf';
-    link.download = `Student_Attendance_Report_${reportType}_${startDate}_to_${endDate}.pdf`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
-  const closePdfViewer = () => {
-    setShowPdfViewer(false);
-  };
-
-  return (
-    <div className="reports">
-      <div className="section-header">
-        <h2>Reports & Analytics</h2>
-        <p>Generate and view attendance reports</p>
-      </div>
-
-      <div className="report-type-selector">
-        {['daily', 'weekly', 'monthly'].map(type => (
-          <button
-            key={type}
-            className={`btn ${reportType === type ? 'btn-primary' : 'btn-secondary'}`}
-            onClick={() => setReportType(type)}
-          >
-            {type === 'daily' ? '📅 Daily' : type === 'weekly' ? '📆 Weekly' : '📊 Monthly'} Report
-          </button>
-        ))}
-      </div>
-
-      <div className="report-filters card">
-        <h3>Report Filters</h3>
-        <div className="filters-grid">
-          <div className="form-group">
-            <label>Start Date</label>
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="form-control"
-            />
-          </div>
-
-          <div className="form-group">
-            <label>End Date</label>
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="form-control"
-            />
-          </div>
-
-          <div className="form-group">
-            <label>Branch (Optional)</label>
-            <select
-              value={selectedBranch}
-              onChange={(e) => setSelectedBranch(e.target.value)}
-              className="form-control"
-            >
-              <option value="">All Branches</option>
-              {branches.map(branch => (
-                <option key={branch._id || branch.value} value={branch.name}>
-                  {branch.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="form-group">
-            <label>&nbsp;</label>
-            <button onClick={generateReport} disabled={loading} className="btn btn-primary">
-              {loading ? 'Generating...' : 'Generate Report'}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {reportData && (
-        <div className="report-results card">
-          <div className="report-header">
-            <h3>{reportType.charAt(0).toUpperCase() + reportType.slice(1)} Attendance Report</h3>
-            <div className="pdf-actions">
-              <button onClick={() => setShowPdfViewer(true)} className="btn btn-secondary">
-                👁️ View PDF
-              </button>
-              <button onClick={downloadPDF} className="btn btn-primary">
-                📥 Download PDF
-              </button>
-            </div>
-          </div>
-
-          <div className="report-summary">
-            <div className="summary-grid">
-              <div className="summary-item">
-                <span className="summary-label">Total Students</span>
-                <span className="summary-value">{reportData.totalStudents || 'N/A'}</span>
-              </div>
-              <div className="summary-item">
-                <span className="summary-label">Average Attendance</span>
-                <span className="summary-value">{reportData.averageAttendance || 'N/A'}%</span>
-              </div>
-              <div className="summary-item">
-                <span className="summary-label">Total Classes</span>
-                <span className="summary-value">{reportData.totalClasses || 'N/A'}</span>
-              </div>
-              <div className="summary-item">
-                <span className="summary-label">Period</span>
-                <span className="summary-value">
-                  {new Date(reportData.startDate || startDate).toLocaleDateString()} - {new Date(reportData.endDate || endDate).toLocaleDateString()}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="report-table">
-            <table>
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Subject</th>
-                  <th>Present Students</th>
-                  <th>Total Students</th>
-                  <th>Attendance %</th>
-                </tr>
-              </thead>
-              <tbody>
-                {reportData.records?.map((record, index) => (
-                  <tr key={index}>
-                    <td>{new Date(record.date).toLocaleDateString()}</td>
-                    <td>{record.subject}</td>
-                    <td>{record.presentCount}</td>
-                    <td>{record.totalStudents}</td>
-                    <td className={record.percentage < 75 ? 'low-attendance' : ''}>
-                      {record.percentage}%
-                    </td>
-                  </tr>
-                )) || (
-                    <tr>
-                      <td colSpan="5" className="text-center">No report data available</td>
-                    </tr>
+                  {newUser.role === 'student' && (
+                    <>
+                      <Grid item xs={12} sm={6}>
+                        <TextField
+                          fullWidth
+                          label="Roll Number"
+                          value={newUser.studentId}
+                          onChange={(e) => setNewUser({ ...newUser, studentId: e.target.value })}
+                        />
+                      </Grid>
+                      <Grid item xs={12} sm={6}>
+                        <TextField
+                          fullWidth
+                          label="Year"
+                          type="number"
+                          value={newUser.year}
+                          onChange={(e) => setNewUser({ ...newUser, year: e.target.value })}
+                        />
+                      </Grid>
+                    </>
                   )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
 
-      {/* PDF Viewer Modal */}
-      {showPdfViewer && (
-        <div className="pdf-viewer-modal">
-          <div className="pdf-viewer-content">
-            <div className="pdf-viewer-header">
-              <h3>Student Attendance Report</h3>
-              <div className="pdf-viewer-actions">
-                <button onClick={downloadPDF} className="btn btn-primary">
-                  📥 Download
-                </button>
-                <button onClick={closePdfViewer} className="btn btn-secondary">
-                  ✕ Close
-                </button>
-              </div>
-            </div>
-            <div className="pdf-viewer-body">
-              <iframe
-                src="/Student_Attendance_Report.pdf"
-                title="Student Attendance Report"
-                className="pdf-iframe"
-              />
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
+                  {(newUser.role === 'faculty' || newUser.role === 'admin') && (
+                    <Grid item xs={12} sm={6}>
+                      <TextField
+                        fullWidth
+                        label="Employee ID"
+                        value={newUser.facultyId}
+                        onChange={(e) => setNewUser({ ...newUser, facultyId: e.target.value })}
+                      />
+                    </Grid>
+                  )}
 
-// Settings Component
-const SettingsComponent = () => {
-  return (
-    <div className="settings-page">
-      <div className="page-header">
-        <h1>System Settings</h1>
-        <p>Configure system preferences and settings</p>
-      </div>
+                  <Grid item xs={12}>
+                    <TextField
+                      fullWidth
+                      label="Department"
+                      value={newUser.department}
+                      onChange={(e) => setNewUser({ ...newUser, department: e.target.value })}
+                    />
+                  </Grid>
 
-      <div className="settings-grid">
-        <div className="setting-card">
-          <h3>⚙️ General Settings</h3>
-          <div className="setting-item">
-            <label>System Name</label>
-            <input type="text" defaultValue="Smart Attendance System" className="form-control" />
-          </div>
-          <div className="setting-item">
-            <label>Attendance Threshold</label>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <input type="number" defaultValue="75" className="form-control" style={{ width: '80px' }} />
-              <span>%</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="setting-card">
-          <h3>🔐 Security Settings</h3>
-          <div className="setting-item">
-            <label>Session Timeout</label>
-            <select defaultValue="30" className="form-control">
-              <option value="15">15 minutes</option>
-              <option value="30">30 minutes</option>
-              <option value="60">60 minutes</option>
-            </select>
-          </div>
-          <div className="setting-item">
-            <label>Password Policy</label>
-            <select defaultValue="medium" className="form-control">
-              <option value="low">Low</option>
-              <option value="medium">Medium</option>
-              <option value="high">High</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="setting-card">
-          <h3>📊 Report Settings</h3>
-          <div className="setting-item">
-            <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <input type="checkbox" defaultChecked />
-              Auto-generate Reports
-            </label>
-          </div>
-          <div className="setting-item">
-            <label>Report Frequency</label>
-            <select defaultValue="weekly" className="form-control">
-              <option value="daily">Daily</option>
-              <option value="weekly">Weekly</option>
-              <option value="monthly">Monthly</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div className="action-buttons">
-        <button className="btn btn-primary">Save Settings</button>
-        <button className="btn btn-secondary">Reset to Default</button>
-      </div>
-    </div>
-  );
-};
-
-// Chart Components
-const BranchAttendanceChart = ({ data }) => {
-  if (!data || data.length === 0) {
-    return <div className="chart-placeholder">No branch data available</div>;
-  }
-
-  return (
-    <div className="chart">
-      <div className="chart-bars">
-        {data.map((item, index) => (
-          <div key={index} className="chart-bar-container">
-            <div
-              className="chart-bar"
-              style={{ height: `${item.percentage}%` }}
-              title={`${item.branch}: ${item.percentage}%`}
-            >
-              <span className="chart-bar-value">{item.percentage}%</span>
-            </div>
-            <div className="chart-bar-label">{item.branch}</div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
-
-const WeeklyTrendChart = ({ data }) => {
-  if (!data || data.length === 0) {
-    return <div className="chart-placeholder">No trend data available</div>;
-  }
-
-  const maxAttendance = Math.max(...data.map(item => item.attendance));
-
-  return (
-    <div className="chart">
-      <div className="chart-line">
-        {data.map((item, index) => (
-          <div key={index} className="chart-point-container">
-            <div
-              className="chart-point"
-              style={{ bottom: `${(item.attendance / maxAttendance) * 100}%` }}
-              title={`${item.day}: ${item.attendance}%`}
-            >
-              <span className="chart-point-value">{item.attendance}%</span>
-            </div>
-            <div className="chart-point-label">{item.day}</div>
-          </div>
-        ))}
-      </div>
-    </div>
+                  <Grid item xs={12}>
+                    <Button
+                      type="submit"
+                      variant="contained"
+                      size="large"
+                      fullWidth
+                      disabled={loading}
+                      sx={{ mt: 2, height: 50 }}
+                    >
+                      {loading ? <CircularProgress size={24} /> : 'Add User to Whitelist'}
+                    </Button>
+                  </Grid>
+                </Grid>
+              </form>
+            </Paper>
+          </Container>
+        )}
+      </Box>
+    </Box>
   );
 };
 

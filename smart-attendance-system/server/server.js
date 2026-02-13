@@ -18,12 +18,12 @@ const connectDatabase = async () => {
       bufferCommands: false,
       maxPoolSize: 10,
     });
-    
+
     console.log('✅ Connected to MongoDB');
     console.log(`📊 Database: ${conn.connection.name}`);
     console.log(`📍 Host: ${conn.connection.host}`);
     console.log(`🎯 Port: ${conn.connection.port}`);
-    
+
     // MongoDB connection event handlers
     mongoose.connection.on('error', (err) => {
       console.error('❌ MongoDB connection error:', err);
@@ -40,13 +40,13 @@ const connectDatabase = async () => {
     return conn.connection;
   } catch (error) {
     console.error('❌ MongoDB connection error:', error);
-    
+
     if (error.name === 'MongoNetworkError') {
       console.error('🌐 Network error: Please check your MongoDB connection string and network connectivity');
     } else if (error.name === 'MongooseServerSelectionError') {
       console.error('🔌 Server selection error: MongoDB server might be down or unreachable');
     }
-    
+
     process.exit(1);
   }
 };
@@ -55,39 +55,39 @@ const connectDatabase = async () => {
 const seedAdmin = async () => {
   try {
     console.log('👤 Checking admin user...');
-    
+
     const User = require('./models/User');
     const bcrypt = require('bcryptjs');
 
     const adminEmail = process.env.ADMIN_EMAIL || 'princegupta09372@gmail.com';
     const adminPassword = process.env.ADMIN_PASSWORD || 'Admin123@';
-    
+
     // Check if admin already exists
-    const existingAdmin = await User.findOne({ 
-      email: adminEmail, 
+    const existingAdmin = await User.findOne({
+      email: adminEmail,
       role: 'admin',
-      isSystemAdmin: true 
+      isSystemAdmin: true
     });
-    
+
     if (existingAdmin) {
       console.log('✅ Admin user already exists');
       console.log('📧 Email:', adminEmail);
       console.log('🔑 Password:', adminPassword);
       console.log('👤 Role: Admin');
-      
+
       if (adminPassword === 'Admin123@') {
         const isDefaultPassword = await existingAdmin.comparePassword('Admin123@');
         if (isDefaultPassword) {
           console.warn('⚠️  Admin is using default password. Please change it for security.');
         }
       }
-      
+
       return existingAdmin;
     }
 
     // Create new admin user
     console.log('👤 Creating default admin user...');
-    
+
     const hashedPassword = await bcrypt.hash(adminPassword, 12);
     const adminUser = new User({
       email: adminEmail,
@@ -108,7 +108,7 @@ const seedAdmin = async () => {
         registrationCompleted: new Date()
       }
     });
-    
+
     await adminUser.save();
     console.log('✅ Default admin user created successfully');
     console.log('📋 ADMIN CREDENTIALS:');
@@ -117,9 +117,9 @@ const seedAdmin = async () => {
     console.log('   👤 Role: Administrator');
     console.log('   🆔 Employee ID: SYS-ADMIN-001');
     console.log('⚠️  Please change the default password after first login!');
-    
+
     return adminUser;
-    
+
   } catch (error) {
     console.error('❌ Error during admin seeding:', error);
     console.log('⚠️  Continuing server startup without admin seeding...');
@@ -132,7 +132,7 @@ const fixAdminPassword = async () => {
   try {
     const User = require('./models/User');
     const bcrypt = require('bcryptjs');
-    
+
     const admin = await User.findOne({ email: 'princegupta09372@gmail.com' });
     if (admin && !admin.password) {
       console.log('🔄 Fixing admin password...');
@@ -149,20 +149,20 @@ const fixAdminPassword = async () => {
 const seedSampleData = async () => {
   try {
     console.log('📚 Checking sample data...');
-    
+
     const User = require('./models/User');
     const Branch = require('./models/Branch');
     const bcrypt = require('bcryptjs');
 
     // Check if sample data already exists
-    const sampleFacultyCount = await User.countDocuments({ 
-      role: 'faculty', 
-      email: /sample|test/i 
+    const sampleFacultyCount = await User.countDocuments({
+      role: 'faculty',
+      email: /sample|test/i
     });
-    
-    const sampleStudentCount = await User.countDocuments({ 
-      role: 'student', 
-      email: /sample|test/i 
+
+    const sampleStudentCount = await User.countDocuments({
+      role: 'student',
+      email: /sample|test/i
     });
 
     if (sampleFacultyCount > 0 || sampleStudentCount > 0) {
@@ -336,10 +336,10 @@ const seedSampleData = async () => {
           const hashedPassword = await bcrypt.hash(studentData.password, 12);
           userData.password = hashedPassword;
         }
-        
+
         const user = new User(userData);
         await user.save();
-        
+
         const loginType = studentData.password ? '🔑 Password Login' : '📸 Face Login';
         const passwordInfo = studentData.password ? ` | 🔑 ${studentData.password}` : '';
         console.log(`   📧 ${studentData.email} | 🆔 ${studentData.profile.rollNumber} | ${loginType}${passwordInfo}`);
@@ -356,7 +356,7 @@ const seedSampleData = async () => {
     console.log('   🔑 Admin123@');
     console.log('   👤 Role: Administrator');
     console.log('   🆔 Employee ID: SYS-ADMIN-001');
-    
+
     console.log('\n👨‍🏫 FACULTY USERS:');
     facultyUsers.forEach(faculty => {
       console.log(`   📧 ${faculty.email}`);
@@ -365,7 +365,7 @@ const seedSampleData = async () => {
       console.log(`   🆔 ${faculty.profile.employeeId}`);
       console.log('   ---');
     });
-    
+
     console.log('\n👨‍🎓 STUDENT USERS:');
     studentUsers.forEach(student => {
       const loginType = student.password ? '🔑 Password' : '📸 Face Recognition';
@@ -378,9 +378,9 @@ const seedSampleData = async () => {
       }
       console.log('   ---');
     });
-    
+
     console.log('================================\n');
-    
+
   } catch (error) {
     console.error('❌ Error seeding sample data:', error);
   }
@@ -399,20 +399,21 @@ const startServer = async () => {
 
     // Step 1: Connect to database
     await connectDatabase();
-    
+
     // Step 2: Fix admin password and seed admin user
     await fixAdminPassword();
     await seedAdmin();
-    
+
     // Step 3: Seed sample data (development only)
     if (process.env.NODE_ENV === 'development') {
-      await seedSampleData();
+      // await seedSampleData();
+      console.log('📝 Sample data seeding skipped');
     }
 
     // Step 4: Start server
     const PORT = process.env.PORT || 5001;
     const HOST = process.env.HOST || '0.0.0.0';
-    
+
     const server = app.listen(PORT, HOST, () => {
       console.log('\n' + '='.repeat(50));
       console.log('🎉 Smart Attendance System Server Started');
@@ -423,7 +424,7 @@ const startServer = async () => {
       console.log(`🔗 Client URL: ${process.env.CLIENT_URL || 'http://localhost:3000'}`);
       console.log(`⏰ Started at: ${new Date().toLocaleString()}`);
       console.log('='.repeat(50));
-      
+
       // Display available routes
       console.log('\n📋 Available API Routes:');
       console.log('   AUTHENTICATION');
@@ -434,34 +435,34 @@ const startServer = async () => {
       console.log('   POST    /api/auth/check-face-registration - Check Face Registration');
       console.log('   POST    /api/auth/register-face - Register Face');
       console.log('   POST    /api/auth/check-login-type - Check User Login Type');
-      
+
       console.log('\n   FACE RECOGNITION');
       console.log('   GET     /api/face/status       - Service Status');
       console.log('   POST    /api/face/detect       - Face Detection');
       console.log('   POST    /api/face/compare      - Face Comparison');
       console.log('   POST    /api/face/register     - Face Registration');
       console.log('   POST    /api/face/verify       - Face Verification');
-      
+
       console.log('\n   ADMIN ROUTES');
       console.log('   GET     /api/admin/dashboard   - Dashboard Data');
       console.log('   GET     /api/admin/users       - User Management');
       console.log('   POST    /api/admin/users       - Add User');
       console.log('   GET     /api/admin/faculty-assignments - Faculty Assignments');
       console.log('   GET     /api/admin/attendance  - Attendance Reports');
-      
+
       console.log('\n   FACULTY ROUTES');
       console.log('   GET     /api/faculty/subjects  - Faculty Subjects');
       console.log('   POST    /api/faculty/attendance - Mark Attendance');
-      
+
       console.log('\n   STUDENT ROUTES');
       console.log('   GET     /api/student/attendance - View Attendance');
       console.log('   POST    /api/student/face-auth  - Face Authentication');
-      
+
       console.log('\n   SYSTEM ROUTES');
       console.log('   GET     /api/health            - Health Check');
       console.log('   GET     /api/status            - API Status');
       console.log('='.repeat(50));
-      
+
       // Display credentials prominently
       console.log('\n🔐 LOGIN CREDENTIALS:');
       console.log('==================');
@@ -469,13 +470,13 @@ const startServer = async () => {
       console.log('   📧 Email: princegupta09372@gmail.com');
       console.log('   🔑 Password: Admin123@');
       console.log('   🆔 Employee ID: SYS-ADMIN-001');
-      
+
       console.log('\n👨‍🏫 FACULTY:');
       console.log('   📧 Email: faculty.cs@example.com');
       console.log('   🔑 Password: Faculty123@');
       console.log('   📧 Email: faculty.it@example.com');
       console.log('   🔑 Password: Faculty123@');
-      
+
       console.log('\n👨‍🎓 STUDENTS:');
       console.log('   📧 Email: student1.cs@example.com');
       console.log('   🔑 Password: Student123@ (Password or Face)');
@@ -486,7 +487,7 @@ const startServer = async () => {
       console.log('   📧 Email: student.password@example.com');
       console.log('   🔑 Password: Student123@ (Password Only)');
       console.log('==================\n');
-      
+
       // Security notice
       console.log('🔒 Security Notice:');
       console.log('   • Change default admin password after first login');
@@ -511,7 +512,7 @@ const setupGracefulShutdown = (server) => {
     isShuttingDown = true;
 
     console.log(`\n⚠️  Received ${signal}, shutting down gracefully...`);
-    
+
     try {
       // Close HTTP server
       server.close(() => {
@@ -526,7 +527,7 @@ const setupGracefulShutdown = (server) => {
 
       console.log('🎯 Server shutdown completed');
       process.exit(0);
-      
+
     } catch (error) {
       console.error('❌ Error during shutdown:', error);
       process.exit(1);
@@ -542,7 +543,7 @@ const setupGracefulShutdown = (server) => {
   // Handle various shutdown signals
   process.on('SIGINT', () => shutdown('SIGINT'));
   process.on('SIGTERM', () => shutdown('SIGTERM'));
-  
+
   // Handle uncaught exceptions
   process.on('uncaughtException', (error) => {
     console.error('🚨 Uncaught Exception:', error);
@@ -565,10 +566,10 @@ const main = async () => {
   try {
     const server = await startServer();
     setupGracefulShutdown(server);
-    
+
     console.log('\n🔄 Server is running. Press Ctrl+C to stop.');
     console.log('📊 Monitor health at: http://localhost:5001/api/health');
-    
+
   } catch (error) {
     console.error('💥 Application failed to start:', error);
     process.exit(1);
