@@ -4,7 +4,7 @@ const run = async () => {
     try {
         // 1. Login
         console.log('Logging in as admin...');
-        const loginRes = await axios.post('http://localhost:5002/api/auth/login', {
+        const loginRes = await axios.post('http://localhost:5004/api/auth/login', {
             email: 'princegupta09372@gmail.com',
             password: 'Admin123@',
             role: 'admin'
@@ -25,7 +25,7 @@ const run = async () => {
             year: '1'
         };
 
-        const addRes = await axios.post('http://localhost:5002/api/admin/users', payload, {
+        const addRes = await axios.post('http://localhost:5004/api/admin/users', payload, {
             headers: { Authorization: `Bearer ${token}` }
         });
 
