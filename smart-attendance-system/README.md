@@ -6,7 +6,7 @@ A comprehensive web-based attendance management system with facial recognition a
 
 ## Features
 
-### 👥 Multi-Role System
+#### 👥 Multi-Role System
 - **Admin**: Manage users, subjects, and view attendance reports
 - **Faculty**: Generate QR codes, mark attendance, view analytics
 - **Student**: Scan QR codes with face verification, view attendance records
