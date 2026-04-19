@@ -1,6 +1,6 @@
 ## 3. README.md (Main Project Documentation)
 ```markdown
-# Smart Attendance Systtem
+# Smart Attendance System
 
 A comprehensive web-based attendance management system with facial recognition and QR code scanning capabilities.
 
