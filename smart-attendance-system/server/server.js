@@ -4,9 +4,10 @@ const mongoose = require('mongoose');
 
 // Import the app from app.js
 const app = require('./app');
+const { getMongoUri } = require('./utils/mongoUri');
 
 // ==================== DATABASE CONNECTION ====================
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/smart-attendance';
+const MONGODB_URI = getMongoUri();
 
 const connectDatabase = async () => {
   try {
@@ -45,6 +46,7 @@ const connectDatabase = async () => {
       console.error('🌐 Network error: Please check your MongoDB connection string and network connectivity');
     } else if (error.name === 'MongooseServerSelectionError') {
       console.error('🔌 Server selection error: MongoDB server might be down or unreachable');
+      console.error('💡 Try starting MongoDB locally or set MONGODB_URI to a reachable Atlas connection string');
     }
 
     process.exit(1);

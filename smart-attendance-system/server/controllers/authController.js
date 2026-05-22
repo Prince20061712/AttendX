@@ -2,6 +2,7 @@ const User = require('../models/User');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
+const config = require('../config');
 
 // ===== ENHANCED SECURITY CONFIGURATION =====
 const SECURITY_CONFIG = {
@@ -147,7 +148,7 @@ const generateSecureToken = (userId, role, deviceInfo = {}) => {
 
   return jwt.sign(
     payload,
-    process.env.JWT_SECRET || 'fallback_secret_key_development',
+    (config.jwt && config.jwt.secret) || process.env.JWT_SECRET || 'fallback_secret_key_development',
     {
       expiresIn: SECURITY_CONFIG.TOKEN_EXPIRY,
       algorithm: 'HS256'
@@ -169,7 +170,7 @@ const generateSecureRefreshToken = (userId, deviceInfo = {}) => {
 
   return jwt.sign(
     payload,
-    process.env.JWT_REFRESH_SECRET || 'fallback_refresh_secret_development',
+    (config.jwt && config.jwt.refreshSecret) || process.env.JWT_REFRESH_SECRET || 'fallback_refresh_secret_development',
     {
       expiresIn: SECURITY_CONFIG.REFRESH_TOKEN_EXPIRY,
       algorithm: 'HS256'
@@ -882,7 +883,10 @@ exports.verifyToken = async (req, res) => {
       });
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback_secret_key_development');
+    if (!config.jwt || !config.jwt.secret) {
+      return res.status(500).json({ success: false, message: 'Server misconfiguration: JWT secret missing' });
+    }
+    const decoded = jwt.verify(token, config.jwt.secret);
 
     let deviceValid = true;
     if (clientDeviceFingerprint && decoded.device !== clientDeviceFingerprint) {

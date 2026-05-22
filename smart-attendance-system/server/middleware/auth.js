@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const config = require('../config');
 
 // Token blacklist (use Redis in production)
 const tokenBlacklist = new Set();
@@ -29,15 +30,13 @@ const authenticate = async (req, res, next) => {
       });
     }
 
-    // Verify token
-    if (!process.env.JWT_SECRET) {
-      console.warn('JWT_SECRET is not configured, using fallback key');
+    // Verify token - require a configured secret
+    if (!config.jwt || !config.jwt.secret) {
+      console.error('JWT secret is not configured. Authentication unavailable.');
+      return res.status(500).json({ success: false, message: 'Server misconfiguration: JWT secret missing' });
     }
-    
-    const decoded = jwt.verify(
-      token, 
-      process.env.JWT_SECRET || 'fallback_secret_key_development'
-    );
+
+    const decoded = jwt.verify(token, config.jwt.secret);
     
     // Verify user exists and is active
     const user = await User.findById(decoded.userId).select('-password -faceDescriptor -temporaryPassword');
@@ -131,10 +130,11 @@ const optionalAuth = async (req, res, next) => {
     const token = getTokenFromRequest(req);
     
     if (token && !tokenBlacklist.has(token)) {
-      const decoded = jwt.verify(
-        token, 
-        process.env.JWT_SECRET || 'fallback_secret_key_development'
-      );
+      if (!config.jwt || !config.jwt.secret) {
+        req.isAuthenticated = false;
+        return next();
+      }
+      const decoded = jwt.verify(token, config.jwt.secret);
       
       const user = await User.findById(decoded.userId).select('-password -faceDescriptor -temporaryPassword');
       
@@ -220,10 +220,10 @@ const simpleAuthenticate = async (req, res, next) => {
       });
     }
 
-    const decoded = jwt.verify(
-      token, 
-      process.env.JWT_SECRET || 'fallback_secret_key_development'
-    );
+    if (!config.jwt || !config.jwt.secret) {
+      return res.status(500).json({ success: false, message: 'Server misconfiguration: JWT secret missing' });
+    }
+    const decoded = jwt.verify(token, config.jwt.secret);
     
     const user = await User.findById(decoded.userId).select('-password -faceDescriptor');
     if (!user || !user.isActive) {

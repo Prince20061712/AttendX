@@ -31,9 +31,10 @@ const qrCodeSchema = new mongoose.Schema({
     required: true
   },
   semester: {
-    type: mongoose.Schema.Types.ObjectId, // ✅ CHANGED to ObjectId for consistency
-    ref: 'Semester',
-    required: true
+    type: Number,
+    required: true,
+    min: 1,
+    max: 8
   },
   branch: {
     type: mongoose.Schema.Types.ObjectId, // ✅ CHANGED to ObjectId for consistency
@@ -80,6 +81,12 @@ const qrCodeSchema = new mongoose.Schema({
   
   // Usage tracking
   scannedCount: {
+    type: Number,
+    default: 0,
+    min: 0
+  },
+  // Backwards-compatible alias (some code references `scanCount`)
+  scanCount: {
     type: Number,
     default: 0,
     min: 0
@@ -269,6 +276,7 @@ qrCodeSchema.methods.deg2rad = function(deg) {
 
 qrCodeSchema.methods.incrementScanCount = async function() {
   this.scannedCount += 1;
+  this.scanCount = (this.scanCount || 0) + 1;
   this.lastScannedAt = new Date();
   this.updateStatus();
   return this.save();
@@ -292,7 +300,6 @@ qrCodeSchema.statics.findActiveByFaculty = function(facultyId) {
   })
   .populate('subject', 'name code')
   .populate('branch', 'name')
-  .populate('semester', 'name')
   .sort({ validFrom: -1 });
 };
 
@@ -307,7 +314,7 @@ qrCodeSchema.statics.findValidByCode = function(code) {
   .populate('subject', 'name code')
   .populate('faculty', 'profile.fullName email')
   .populate('branch', 'name')
-  .populate('semester', 'name');
+  ;
 };
 
 qrCodeSchema.statics.cleanupExpired = function() {

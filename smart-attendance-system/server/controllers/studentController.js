@@ -15,8 +15,7 @@ const studentController = {
 
       // Get student details with academic info
       const student = await User.findById(studentId)
-        .populate('branch')
-        .populate('semester');
+        .populate('profile.branch');
 
       if (!student || student.role !== 'student') {
         return res.status(403).json({
@@ -27,10 +26,10 @@ const studentController = {
 
       // Get student's subjects based on branch and semester
       const subjects = await Subject.find({
-        branch: student.branch,
-        semester: student.semester,
+        branch: student.profile.branch,
+        semester: student.profile.semester,
         isActive: true
-      }).populate('faculty', 'profile.fullName');
+      }).populate('faculties.faculty', 'profile.fullName');
 
       // Calculate attendance for each subject
       const attendanceSummary = await Promise.all(
@@ -98,8 +97,8 @@ const studentController = {
             name: student.profile?.fullName || student.name,
             rollNumber: student.profile?.rollNumber || student.rollNumber,
             email: student.email,
-            branch: student.branch?.name,
-            semester: student.semester?.name,
+            branch: student.profile?.branch?.name,
+            semester: student.profile?.semester,
             faceRegistered: student.faceRegistered || false,
             year: student.profile?.year
           },
@@ -141,7 +140,7 @@ const studentController = {
       console.log('🔍 QR Scan initiated by student:', studentId);
 
       // Get student details and verify face registration
-      const student = await User.findById(studentId);
+      const student = await User.findById(studentId).populate('profile.branch');
       if (!student || student.role !== 'student') {
         return res.status(403).json({
           success: false,
@@ -328,8 +327,8 @@ const studentController = {
 
       // Get student info
       const student = await User.findById(studentId)
-        .populate('branch')
-        .populate('semester');
+        .populate('profile.branch')
+        .select('-password -faceDescriptor');
 
       // Get subjects
       const subjects = await Subject.find({
@@ -356,8 +355,8 @@ const studentController = {
           student: {
             name: student.profile?.fullName || student.name,
             rollNumber: student.profile?.rollNumber || student.rollNumber,
-            branch: student.branch?.name,
-            semester: student.semester?.name,
+            branch: student.profile?.branch?.name,
+            semester: student.profile?.semester,
             year: student.profile?.year
           },
           attendanceRecords: attendanceRecords.map(record => ({
@@ -398,8 +397,7 @@ const studentController = {
       const studentId = req.userId;
 
       const student = await User.findById(studentId)
-        .populate('branch')
-        .populate('semester')
+        .populate('profile.branch')
         .select('-password -faceDescriptor');
 
       if (!student) {
@@ -507,7 +505,7 @@ const studentController = {
   // Get student subjects
   getSubjects: async (req, res) => {
     try {
-      const student = await User.findById(req.userId);
+      const student = await User.findById(req.userId).populate('profile.branch');
       
       if (!student) {
         return res.status(404).json({
@@ -517,8 +515,8 @@ const studentController = {
       }
 
       const subjects = await Subject.find({
-        branch: student.branch,
-        semester: student.semester,
+        branch: student.profile.branch,
+        semester: student.profile.semester,
         isActive: true
       })
       .populate('faculty', 'profile.fullName')
@@ -612,10 +610,11 @@ const studentController = {
 // Helper function to validate QR code
 async function validateQRCode(qrToken, studentId, location) {
   try {
-    // Find active QR code
+    // Find active QR code by token or code
+    const now = new Date();
     const qrCode = await QRCodeModel.findOne({
-      token: qrToken,
-      expiresAt: { $gt: new Date() },
+      $or: [ { token: qrToken }, { code: qrToken }, { sessionId: qrToken } ],
+      validUntil: { $gt: now },
       isActive: true
     }).populate('subject').populate('faculty', 'profile.fullName');
 
@@ -624,16 +623,16 @@ async function validateQRCode(qrToken, studentId, location) {
     }
 
     // Get student's academic info
-    const student = await User.findById(studentId)
-      .populate('branch')
-      .populate('semester');
+    const student = await User.findById(studentId).populate('profile.branch');
 
-    if (!student.branch || !student.semester) {
+    if (!student.profile?.branch || typeof student.profile?.semester === 'undefined') {
       return { success: false, message: 'Student academic information incomplete' };
     }
 
-    if (qrCode.subject.branch.toString() !== student.branch._id.toString() ||
-        qrCode.subject.semester.toString() !== student.semester._id.toString()) {
+    const subjectBranchId = qrCode.subject.branch?.toString ? qrCode.subject.branch.toString() : String(qrCode.subject.branch);
+    const studentBranchId = student.profile.branch._id ? student.profile.branch._id.toString() : String(student.profile.branch);
+
+    if (subjectBranchId !== studentBranchId || Number(qrCode.subject.semester) !== Number(student.profile.semester)) {
       return { success: false, message: 'This QR code is not for your class' };
     }
 

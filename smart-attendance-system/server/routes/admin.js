@@ -7,26 +7,9 @@ const adminController = require('../controllers/adminController');
 const mongoose = require('mongoose');
 const { authenticate, requireAdmin } = require('../middleware/auth');
 
-// Debugging guards: ensure imported middleware are functions before using them
-if (typeof authenticate !== 'function') {
-  console.warn('Warning: `authenticate` middleware is not a function:', authenticate);
-}
-if (typeof requireAdmin !== 'function') {
-  console.warn('Warning: `requireAdmin` middleware is not a function:', requireAdmin);
-}
-
-// Apply authentication and admin role check to all routes (guarded)
-if (typeof authenticate === 'function') {
-  router.use(authenticate);
-} else {
-  console.warn('Skipping `authenticate` middleware because it is not a function');
-}
-
-if (typeof requireAdmin === 'function') {
-  router.use(requireAdmin);
-} else {
-  console.warn('Skipping `requireAdmin` middleware because it is not a function');
-}
+// Apply authentication and admin role check to all routes (fail-closed)
+router.use(authenticate);
+router.use(requireAdmin);
 
 // ==================== ADMIN DASHBOARD ====================
 router.get('/dashboard', async (req, res) => {

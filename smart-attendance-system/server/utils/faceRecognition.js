@@ -515,6 +515,8 @@ const faceRecognitionService = {
   verifyFace: FaceRecognitionService.verifyFace.bind(FaceRecognitionService),
   compareFaces: FaceRecognitionService.compareFaces.bind(FaceRecognitionService),
   extractFaceDescriptor: FaceRecognitionService.extractFaceDescriptor.bind(FaceRecognitionService),
+  // Backwards-compatible alias expected by some callers
+  generateFaceDescriptor: FaceRecognitionService.extractFaceDescriptor.bind(FaceRecognitionService),
   
   // Utility methods
   calculateDistance: FaceRecognitionService.calculateDistance.bind(FaceRecognitionService),

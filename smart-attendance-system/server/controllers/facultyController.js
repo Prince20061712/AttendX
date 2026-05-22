@@ -4,7 +4,7 @@ const Attendance = require('../models/Attendance');
 const User = require('../models/User');
 const Subject = require('../models/Subject');
 const FacultySubject = require('../models/FacultySubject');
-const QRSession = require('../models/QRSession');
+const QRCodeModel = require('../models/QRCode');
 const mongoose = require('mongoose');
 
 // ==================== DASHBOARD & PROFILE ====================
@@ -41,7 +41,7 @@ exports.getDashboardData = async (req, res) => {
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
 
-    const todaySessions = await QRSession.find({
+    const todaySessions = await QRCodeModel.find({
       faculty: facultyId,
       createdAt: { $gte: today, $lt: tomorrow }
     }).sort({ createdAt: -1 });
@@ -371,29 +371,32 @@ exports.generateQRCode = async (req, res) => {
       });
     }
 
-    // Stop any existing active QR sessions for this faculty
-    await QRSession.updateMany(
+    // Stop any existing active QR codes for this faculty
+    await QRCodeModel.updateMany(
       { 
         faculty: facultyId, 
         isActive: true 
       },
       { 
         isActive: false,
-        stoppedAt: new Date()
+        status: 'expired',
+        validUntil: new Date()
       }
     );
 
-    // Create QR session
-    const qrSession = new QRSession({
+    // Create new QR code record
+    const qrSession = new QRCodeModel({
       faculty: facultyId,
       subject: subjectId,
       branch: branch,
       year: parseInt(year),
       semester: parseInt(semester),
       duration: parseInt(duration),
-      location: location || 'Classroom',
+      location: (location && typeof location === 'object') ? location : undefined,
       lectureTopic: lectureTopic || subject.name,
-      expiresAt: new Date(Date.now() + duration * 60 * 1000), // Convert minutes to milliseconds
+      academicYear: subject.academicYear || (new Date().getFullYear().toString()),
+      validFrom: new Date(),
+      validUntil: new Date(Date.now() + parseInt(duration) * 60000),
       isActive: true
     });
 
@@ -405,6 +408,7 @@ exports.generateQRCode = async (req, res) => {
       facultyId: facultyId,
       subjectId: subjectId,
       subject: subject.name,
+      code: qrSession.code || qrSession._id.toString(),
       timestamp: Date.now()
     });
 
@@ -424,12 +428,13 @@ exports.generateQRCode = async (req, res) => {
           year: year,
           semester: semester,
           duration: duration,
-          expiresAt: qrSession.expiresAt,
+          expiresAt: qrSession.validUntil,
           lectureTopic: qrSession.lectureTopic,
-          location: qrSession.location
+          location: qrSession.location,
+          code: qrSession.code
         },
         qrCode: qrCodeImage,
-        expiresAt: qrSession.expiresAt
+        expiresAt: qrSession.validUntil
       }
     });
 
@@ -446,10 +451,10 @@ exports.getActiveQRCodes = async (req, res) => {
   try {
     const facultyId = req.user.id;
 
-    const activeSessions = await QRSession.find({
+    const activeSessions = await QRCodeModel.find({
       faculty: facultyId,
       isActive: true,
-      expiresAt: { $gt: new Date() }
+      validUntil: { $gt: new Date() }
     })
     .populate('subject', 'name code')
     .sort({ createdAt: -1 });
@@ -473,7 +478,7 @@ exports.stopQRCode = async (req, res) => {
     const facultyId = req.user.id;
     const { qrId } = req.params;
 
-    const qrSession = await QRSession.findOne({
+    const qrSession = await QRCodeModel.findOne({
       _id: qrId,
       faculty: facultyId
     });
@@ -542,11 +547,11 @@ exports.processQRScan = async (req, res) => {
       });
     }
 
-    const qrSession = await QRSession.findOne({
+    const qrSession = await QRCodeModel.findOne({
       _id: sessionId,
       faculty: facultyId,
       isActive: true,
-      expiresAt: { $gt: new Date() }
+      validUntil: { $gt: new Date() }
     });
 
     if (!qrSession) {
@@ -901,7 +906,7 @@ exports.getClassAttendance = async (req, res) => {
     const facultyId = req.user.id;
     const { sessionId } = req.params;
 
-    const qrSession = await QRSession.findOne({
+    const qrSession = await QRCodeModel.findOne({
       _id: sessionId,
       faculty: facultyId
     }).populate('subject', 'name code');
@@ -934,7 +939,7 @@ exports.getClassAttendance = async (req, res) => {
           lectureTopic: qrSession.lectureTopic,
           location: qrSession.location,
           createdAt: qrSession.createdAt,
-          expiresAt: qrSession.expiresAt
+          expiresAt: qrSession.validUntil
         },
         summary: {
           total: attendance.length,

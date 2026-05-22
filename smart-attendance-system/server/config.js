@@ -6,7 +6,7 @@ const config = {
 
   // Database Configuration
   database: {
-    mongodbUri: process.env.MONGODB_URI || process.env.MONGODB_LOCAL_URI,
+    mongodbUri: process.env.MONGODB_URI || process.env.MONGODB_LOCAL_URI || 'mongodb://127.0.0.1:27017/smart-attendance',
     options: {
       useNewUrlParser: true,
       useUnifiedTopology: true,
@@ -88,8 +88,12 @@ const config = {
 };
 
 // Validation for required environment variables
-const requiredEnvVars = ['JWT_SECRET', 'JWT_REFRESH_SECRET', 'MONGODB_URI'];
+const requiredEnvVars = ['JWT_SECRET', 'JWT_REFRESH_SECRET'];
 const missingEnvVars = requiredEnvVars.filter(envVar => !process.env[envVar]);
+
+if (!process.env.MONGODB_URI && !process.env.MONGODB_LOCAL_URI) {
+  missingEnvVars.push('MONGODB_URI or MONGODB_LOCAL_URI');
+}
 
 if (missingEnvVars.length > 0) {
   console.error('❌ Missing required environment variables:', missingEnvVars);

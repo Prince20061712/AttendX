@@ -1,7 +1,8 @@
 const mongoose = require('mongoose');
 require('dotenv').config();
+const { getMongoUri } = require('../utils/mongoUri');
 
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/smart-attendance';
+const MONGODB_URI = getMongoUri();
 
 const run = async () => {
   try {

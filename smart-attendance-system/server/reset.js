@@ -1,10 +1,11 @@
 const mongoose = require('mongoose');
 require('dotenv').config();
+const { getMongoUri } = require('./utils/mongoUri');
 
 async function resetDB(options = { dryRun: false, force: false }) {
   try {
     // Use your existing database connection string
-    const dbURI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/attendance-system';
+    const dbURI = getMongoUri('mongodb://127.0.0.1:27017/attendance-system');
 
     console.log('🔗 Connecting to:', dbURI);
     await mongoose.connect(dbURI);
@@ -56,6 +57,7 @@ async function resetDB(options = { dryRun: false, force: false }) {
     console.log('\n💡 Solution: Make sure MongoDB is running:');
     console.log('1. brew services start mongodb-community');
     console.log('2. Or: mongod --dbpath /usr/local/var/mongodb');
+    console.log('3. Or set MONGODB_URI to your Atlas connection string');
     process.exit(1);
   }
 }

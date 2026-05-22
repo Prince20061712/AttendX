@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const { app } = require('../../server');
 const User = require('../../models/User');
+const { getMongoUri } = require('../../utils/mongoUri');
 
 const TEST_ADMIN_EMAIL = 'testadmin@example.com';
 const TEST_ADMIN_PASSWORD = 'TestAdmin@123';
@@ -12,7 +13,7 @@ describe('Whitelist -> Register -> Login integration', () => {
 
   beforeAll(async () => {
     // connect to DB using env config
-    const uri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/smart-attendance-test';
+    const uri = getMongoUri('mongodb://127.0.0.1:27017/smart-attendance-test');
     await mongoose.connect(uri, { useNewUrlParser: true, useUnifiedTopology: true });
 
     // ensure admin user exists

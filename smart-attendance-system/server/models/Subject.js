@@ -26,9 +26,10 @@ const subjectSchema = new mongoose.Schema({
     max: 4
   },
   semester: {
-    type: mongoose.Schema.Types.ObjectId, // ✅ CHANGED to ObjectId for consistency
-    ref: 'Semester',
-    required: true
+    type: Number,
+    required: true,
+    min: 1,
+    max: 8
   },
   branch: {
     type: mongoose.Schema.Types.ObjectId, // ✅ CHANGED to ObjectId for consistency
@@ -166,7 +167,6 @@ subjectSchema.pre('save', function(next) {
 subjectSchema.statics.getActiveSubjects = function() {
   return this.find({ isActive: true })
     .populate('branch', 'name code')
-    .populate('semester', 'name number')
     .populate('faculties.faculty', 'profile.fullName email')
     .sort({ year: 1, semester: 1, name: 1 });
 };
@@ -178,7 +178,6 @@ subjectSchema.statics.getSubjectsByFaculty = function(facultyId) {
     isActive: true 
   })
   .populate('branch', 'name code')
-  .populate('semester', 'name number')
   .sort({ year: 1, semester: 1, name: 1 });
 };
 
@@ -195,7 +194,6 @@ subjectSchema.statics.getSubjectsByBranchYear = function(branchId, year, semeste
   
   return this.find(filter)
     .populate('branch', 'name code')
-    .populate('semester', 'name number')
     .populate('faculties.faculty', 'profile.fullName email')
     .sort({ semester: 1, name: 1 });
 };

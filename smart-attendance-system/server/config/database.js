@@ -1,8 +1,9 @@
 const mongoose = require('mongoose');
+const { getMongoUri } = require('../utils/mongoUri');
 
 const connectDB = async () => {
   try {
-    const conn = await mongoose.connect(process.env.MONGODB_URI, {
+    const conn = await mongoose.connect(getMongoUri(), {
       useNewUrlParser: true,
       useUnifiedTopology: true,
     });

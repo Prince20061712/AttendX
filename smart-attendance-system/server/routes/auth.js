@@ -1,5 +1,6 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
+const config = require('../config');
 const User = require('../models/User');
 const router = express.Router();
 const authController = require('../controllers/authController');
@@ -16,7 +17,11 @@ const authMiddleware = async (req, res, next) => {
       });
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback-secret-key-for-development');
+    if (!config.jwt || !config.jwt.secret) {
+      console.error('JWT secret missing for auth route');
+      return res.status(500).json({ success: false, message: 'Server misconfiguration: JWT secret missing' });
+    }
+    const decoded = jwt.verify(token, config.jwt.secret);
     
     const user = await User.findById(decoded.userId);
     if (!user) {

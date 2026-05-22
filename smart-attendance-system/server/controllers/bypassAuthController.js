@@ -1,5 +1,6 @@
 const User = require('../models/User');
 const jwt = require('jsonwebtoken');
+const config = require('../config');
 
 // Simple bypass authentication - DEVELOPMENT ONLY
 const bypassLogin = async (req, res) => {
@@ -59,7 +60,7 @@ const bypassLogin = async (req, res) => {
         email: user.email, 
         role: user.role 
       },
-      process.env.JWT_SECRET || 'fallback_secret_key_development',
+      (config.jwt && config.jwt.secret) || process.env.JWT_SECRET || 'fallback_secret_key_development',
       { expiresIn: '24h' }
     );
 
@@ -138,7 +139,7 @@ const quickAdminAccess = async (req, res) => {
         email: admin.email, 
         role: admin.role 
       },
-      process.env.JWT_SECRET || 'fallback_secret_key_development',
+      (config.jwt && config.jwt.secret) || process.env.JWT_SECRET || 'fallback_secret_key_development',
       { expiresIn: '24h' }
     );
 
@@ -217,7 +218,7 @@ const generateTestToken = (req, res) => {
         email: testUser.email, 
         role: testUser.role 
       },
-      process.env.JWT_SECRET || 'fallback_secret_key_development',
+      (config.jwt && config.jwt.secret) || process.env.JWT_SECRET || 'fallback_secret_key_development',
       { expiresIn: '24h' }
     );
 
@@ -297,7 +298,7 @@ const quickRoleAccess = async (req, res) => {
         email: testUser.email, 
         role: testUser.role 
       },
-      process.env.JWT_SECRET || 'fallback_secret_key_development',
+      (config.jwt && config.jwt.secret) || process.env.JWT_SECRET || 'fallback_secret_key_development',
       { expiresIn: '24h' }
     );
 

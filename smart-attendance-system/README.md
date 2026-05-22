@@ -80,9 +80,14 @@ cp .env.example .env
 Start MongoDB
 
 bash
-# Method depends on your OS
-# For example on macOS:
-brew services start mongodb/brew/mongodb-community
+# Start the local MongoDB Community service on this Mac
+launchctl kickstart -k gui/$(id -u)/com.mongodb.community
+
+# Verify that MongoDB is listening on localhost:27017
+lsof -nP -iTCP:27017 -sTCP:LISTEN
+
+# If you installed MongoDB through Homebrew instead, you can use:
+brew services start mongodb-community@8.3
 Run the Application
 
 bash
@@ -175,13 +180,15 @@ env
 NODE_ENV=development
 PORT=5000
 CLIENT_URL=http://localhost:3000
-MONGODB_URI=mongodb://localhost:27017/smart-attendance
+MONGODB_URI=mongodb://127.0.0.1:27017/smart-attendance
 JWT_SECRET=your-super-secret-jwt-key-here
 JWT_EXPIRES_IN=7d
 REDIS_ENABLED=false
 REDIS_URL=redis://localhost:6379
 FACE_API_URL=https://your-face-api.com
 FACE_API_KEY=your-face-api-key
+
+MongoDB runs locally on `127.0.0.1:27017` in this workspace. If the service was stopped, start it with `launchctl kickstart -k gui/$(id -u)/com.mongodb.community` before running the server.
 Client (.env)
 env
 REACT_APP_API_URL=http://localhost:5000/api
