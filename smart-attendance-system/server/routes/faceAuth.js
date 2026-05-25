@@ -328,6 +328,67 @@ router.post('/batch-compare', authenticate, requireRole(['admin']), async (req, 
   }
 });
 
+// ===== ATTENDANCE FACE VERIFICATION (Requires auth — uses stored DB descriptor) =====
+router.post('/verify-attendance-face', authenticate, async (req, res) => {
+  try {
+    const { faceDescriptor } = req.body;
+    const userId = req.user._id;
+
+    if (!faceDescriptor || !Array.isArray(faceDescriptor) || faceDescriptor.length < 128) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid face descriptor (128D array) is required'
+      });
+    }
+
+    // Fetch the student's stored face descriptor from DB
+    const User = require('../models/User');
+    const student = await User.findById(userId).select('+faceDescriptor');
+
+    if (!student) {
+      return res.status(404).json({ success: false, message: 'Student not found' });
+    }
+
+    if (student.role !== 'student') {
+      return res.status(403).json({ success: false, message: 'Face verification is only for students' });
+    }
+
+    if (!student.faceRegistered || !student.faceDescriptor || student.faceDescriptor.length < 128) {
+      return res.status(400).json({
+        success: false,
+        message: 'No face registered. Please register your face first in your profile.',
+        code: 'NO_FACE_REGISTERED'
+      });
+    }
+
+    const storedDescriptor = student.faceDescriptor;
+    const similarity = await calculateSimilarity(faceDescriptor, storedDescriptor);
+    const THRESHOLD = 0.55; // Euclidean-like: cosine similarity ≥ 0.55 = match for face-api.js 128D
+    const verified = similarity >= THRESHOLD;
+
+    console.log(`📸 Attendance face verification for ${student.email}: similarity=${similarity.toFixed(4)}, verified=${verified}`);
+
+    if (verified) {
+      res.json({
+        success: true,
+        verified: true,
+        similarity,
+        message: 'Face verified successfully'
+      });
+    } else {
+      res.status(401).json({
+        success: false,
+        verified: false,
+        similarity,
+        message: 'Face does not match registered face. Proxy attendance blocked.'
+      });
+    }
+  } catch (error) {
+    console.error('❌ Attendance face verification error:', error);
+    res.status(500).json({ success: false, message: 'Face verification server error' });
+  }
+});
+
 // Helper function to calculate similarity between two descriptors
 async function calculateSimilarity(descriptor1, descriptor2) {
   if (!descriptor1 || !descriptor2 || descriptor1.length !== descriptor2.length) {

@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import * as faceapi from 'face-api.js';
 import { Navbar } from '../components/common/Navbar';
 import { Sidebar } from '../components/common/Sidebar';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
-import  studentService  from '../services/studentService';
-import  faceRecognitionService from '../services/faceRecognition';
+import studentService from '../services/studentService';
+import axios from 'axios';
 import './StudentPage.css';
 
 const StudentPage = ({ user, onLogout }) => {
@@ -409,149 +410,321 @@ const StudentProfile = ({ user }) => {
 
 // Scan QR Component
 const ScanQRComponent = ({ user }) => {
-  const [step, setStep] = useState('face-scan'); // face-scan, qr-scan, success
-  const [faceVerified, setFaceVerified] = useState(false);
+  const videoRef = useRef(null);
+  const canvasRef = useRef(null);
+  const streamRef = useRef(null);
+  const detectionRef = useRef(null);
+
+  const [step, setStep] = useState('face-scan'); // face-scan | qr-scan | success | error
+  const [modelsLoaded, setModelsLoaded] = useState(false);
+  const [modelsLoading, setModelsLoading] = useState(false);
+  const [faceDetected, setFaceDetected] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [message, setMessage] = useState('');
-  const [attendanceMarked, setAttendanceMarked] = useState(false);
+  const [messageType, setMessageType] = useState('info'); // info | success | error
+  const [attendanceResult, setAttendanceResult] = useState(null);
+  const [qrSessionId, setQrSessionId] = useState('');
+  const [faceDescriptor, setFaceDescriptor] = useState(null);
+  const [cameraActive, setCameraActive] = useState(false);
 
-  const startFaceVerification = async () => {
-    setScanning(true);
+  const stopCamera = useCallback(() => {
+    if (detectionRef.current) clearInterval(detectionRef.current);
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(t => t.stop());
+      streamRef.current = null;
+    }
+    setCameraActive(false);
+  }, []);
+
+  const loadModels = async () => {
+    if (modelsLoaded) return true;
+    setModelsLoading(true);
     try {
-      const result = await faceRecognitionService.verifyStudent(user.email);
-      if (result.success) {
-        setFaceVerified(true);
-        setStep('qr-scan');
-        setMessage('Face verified! Now scan the QR code');
-      } else {
-        setMessage('Face verification failed. Please try again.');
-      }
-    } catch (error) {
-      setMessage('Face verification error. Please try again.');
+      await Promise.all([
+        faceapi.nets.tinyFaceDetector.loadFromUri('/models'),
+        faceapi.nets.faceLandmark68Net.loadFromUri('/models'),
+        faceapi.nets.faceRecognitionNet.loadFromUri('/models'),
+      ]);
+      setModelsLoaded(true);
+      return true;
+    } catch (err) {
+      setMessage('Failed to load face recognition models. Please refresh.');
+      setMessageType('error');
+      return false;
     } finally {
-      setScanning(false);
+      setModelsLoading(false);
     }
   };
 
-  const startQRScan = async () => {
-    setScanning(true);
+  const startCamera = async () => {
     try {
-      // This would integrate with QR scanner
-      const qrResult = await scanQRCode();
-      if (qrResult.success) {
-        const attendanceResult = await studentService.markAttendance({
-          qrData: qrResult.data,
-          studentId: user.id,
-          faceVerified: true
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }
+      });
+      streamRef.current = stream;
+      if (videoRef.current) videoRef.current.srcObject = stream;
+      setCameraActive(true);
+      startDetectionLoop();
+    } catch {
+      setMessage('Camera access denied. Please allow camera permissions.');
+      setMessageType('error');
+    }
+  };
+
+  const startDetectionLoop = () => {
+    if (detectionRef.current) clearInterval(detectionRef.current);
+    detectionRef.current = setInterval(async () => {
+      if (!videoRef.current || !canvasRef.current || !modelsLoaded) return;
+      const video = videoRef.current;
+      if (video.readyState !== 4) return;
+
+      const detections = await faceapi
+        .detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ scoreThreshold: 0.5 }))
+        .withFaceLandmarks();
+
+      const canvas = canvasRef.current;
+      const dims = faceapi.matchDimensions(canvas, video, true);
+      const resized = faceapi.resizeResults(detections, dims);
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (resized.length > 0) {
+        setFaceDetected(true);
+        resized.forEach(d => {
+          const box = d.detection.box;
+          ctx.strokeStyle = '#22c55e';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(box.x, box.y, box.width, box.height, 8);
+          ctx.stroke();
         });
-        
-        if (attendanceResult.success) {
-          setAttendanceMarked(true);
-          setStep('success');
-          setMessage('Attendance marked successfully!');
-        } else {
-          setMessage(attendanceResult.message || 'Failed to mark attendance');
-        }
       } else {
-        setMessage('Invalid or expired QR code');
+        setFaceDetected(false);
       }
-    } catch (error) {
-      setMessage('QR scan failed. Please try again.');
+    }, 200);
+  };
+
+  const initFaceVerification = async () => {
+    setMessage('');
+    const ok = await loadModels();
+    if (ok) await startCamera();
+  };
+
+  const verifyFace = async () => {
+    if (!faceDetected) {
+      setMessage('No face detected. Please look directly at the camera.');
+      setMessageType('error');
+      return;
+    }
+    setVerifying(true);
+    setMessage('Verifying your identity...');
+    setMessageType('info');
+
+    try {
+      const video = videoRef.current;
+      const detection = await faceapi
+        .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ scoreThreshold: 0.5 }))
+        .withFaceLandmarks()
+        .withFaceDescriptor();
+
+      if (!detection) {
+        setMessage('Could not extract face features. Please ensure good lighting.');
+        setMessageType('error');
+        setVerifying(false);
+        return;
+      }
+
+      const descriptor = Array.from(detection.descriptor);
+      setFaceDescriptor(descriptor);
+
+      // Send to server for comparison against stored descriptor
+      const token = localStorage.getItem('token') || sessionStorage.getItem('token');
+      const response = await axios.post(
+        'http://localhost:5001/api/face/verify-attendance-face',
+        { faceDescriptor: descriptor },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      if (response.data.success && response.data.verified) {
+        stopCamera();
+        setMessage(`✅ Identity verified! (${Math.round(response.data.similarity * 100)}% match) Now enter the session QR code.`);
+        setMessageType('success');
+        setStep('qr-scan');
+      } else {
+        setMessage('❌ Face does not match your registered face. Proxy attendance blocked.');
+        setMessageType('error');
+      }
+    } catch (err) {
+      const msg = err.response?.data?.message;
+      setMessage(msg || 'Face verification failed. Please try again.');
+      setMessageType('error');
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const markAttendance = async (e) => {
+    e.preventDefault();
+    if (!qrSessionId.trim()) {
+      setMessage('Please enter the QR session code.');
+      setMessageType('error');
+      return;
+    }
+    setScanning(true);
+    setMessage('');
+    try {
+      const token = localStorage.getItem('token') || sessionStorage.getItem('token');
+      const response = await axios.post(
+        'http://localhost:5001/api/attendance/mark-with-face',
+        { qrData: qrSessionId.trim(), faceDescriptor, faceVerified: true },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (response.data.success) {
+        setAttendanceResult(response.data.data);
+        setStep('success');
+        setMessage('Attendance marked successfully!');
+      } else {
+        setMessage(response.data.message || 'Failed to mark attendance.');
+        setMessageType('error');
+      }
+    } catch (err) {
+      setMessage(err.response?.data?.message || 'Failed to mark attendance. Please try again.');
+      setMessageType('error');
     } finally {
       setScanning(false);
     }
   };
 
-  const resetScan = () => {
+  const reset = () => {
+    stopCamera();
     setStep('face-scan');
-    setFaceVerified(false);
-    setAttendanceMarked(false);
+    setFaceDetected(false);
+    setFaceDescriptor(null);
+    setQrSessionId('');
+    setAttendanceResult(null);
     setMessage('');
   };
 
-  // Mock QR scanner function
-  const scanQRCode = async () => {
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        resolve({ success: true, data: 'mock-qr-data' });
-      }, 2000);
-    });
-  };
+  useEffect(() => {
+    return () => stopCamera();
+  }, [stopCamera]);
 
   return (
     <div className="scan-qr">
       <div className="scan-header">
-        <h2>Scan QR Code</h2>
-        <p>Verify your identity and scan the QR code to mark attendance</p>
+        <h2>📱 Scan Attendance QR</h2>
+        <p>Face verification is required to prevent proxy attendance</p>
       </div>
 
-      {message && <div className="scan-message">{message}</div>}
+      {/* Progress Steps */}
+      <div className="scan-steps">
+        {['Face Verify', 'QR Code', 'Done'].map((label, i) => (
+          <div key={i} className={`scan-step-item ${i === (step === 'face-scan' ? 0 : step === 'qr-scan' ? 1 : 2) ? 'active' : i < (step === 'face-scan' ? 0 : step === 'qr-scan' ? 1 : 2) ? 'done' : ''}`}>
+            <div className="scan-step-circle">{i < (step === 'face-scan' ? 0 : step === 'qr-scan' ? 1 : 2) ? '✓' : i + 1}</div>
+            <span>{label}</span>
+          </div>
+        ))}
+      </div>
 
+      {/* Message Banner */}
+      {message && (
+        <div className={`scan-message-bar ${messageType}`}>
+          {message}
+        </div>
+      )}
+
+      {/* STEP: Face Scan */}
       {step === 'face-scan' && (
-        <div className="face-verification">
-          <div className="verification-card">
-            <div className="verification-icon">
-              {faceVerified ? '✅' : '📷'}
+        <div className="face-scan-section">
+          {!cameraActive && !modelsLoading && (
+            <div className="face-scan-prompt">
+              <div className="face-prompt-icon">📸</div>
+              <h3>Face Verification Required</h3>
+              <p>Your face will be compared with your registered face to confirm your identity.</p>
+              <button className="scan-primary-btn" onClick={initFaceVerification}>
+                Open Camera
+              </button>
             </div>
-            <h3>Face Verification Required</h3>
-            <p>Please verify your identity before scanning QR code</p>
-            <button 
-              onClick={startFaceVerification}
-              disabled={scanning}
-              className="verify-btn"
-            >
-              {scanning ? 'Verifying...' : 'Start Face Verification'}
-            </button>
-          </div>
-        </div>
-      )}
+          )}
 
-      {step === 'qr-scan' && (
-        <div className="qr-scanning">
-          <div className="scan-area">
-            <div className="camera-frame">
-              <div className="scan-overlay">
-                <div className="scan-box"></div>
+          {modelsLoading && (
+            <div className="scan-loading">
+              <div className="scan-spinner" />
+              <p>Loading face recognition models...</p>
+            </div>
+          )}
+
+          {cameraActive && (
+            <div className="scan-camera-area">
+              <div className="scan-camera-frame">
+                <video ref={videoRef} autoPlay muted playsInline className="scan-video" />
+                <canvas ref={canvasRef} className="scan-canvas" />
+                <div className={`scan-face-status ${faceDetected ? 'detected' : 'searching'}`}>
+                  {faceDetected ? '✅ Face detected — ready to verify' : '🔍 Look at camera...'}
+                </div>
               </div>
+              <button
+                className={`scan-primary-btn ${faceDetected ? 'ready' : ''}`}
+                onClick={verifyFace}
+                disabled={verifying || !faceDetected}
+              >
+                {verifying ? <><span className="scan-btn-spinner" /> Verifying...</> : '🔒 Verify My Face'}
+              </button>
             </div>
-            <p>Position the QR code within the frame</p>
-          </div>
-          <button 
-            onClick={startQRScan}
-            disabled={scanning}
-            className="scan-btn"
-          >
-            {scanning ? 'Scanning...' : 'Start QR Scan'}
-          </button>
+          )}
         </div>
       )}
 
-      {step === 'success' && (
-        <div className="scan-success">
-          <div className="success-card">
-            <div className="success-icon">🎉</div>
-            <h3>Attendance Marked!</h3>
-            <p>Your attendance has been successfully recorded</p>
-            <div className="success-details">
-              <p><strong>Date:</strong> {new Date().toLocaleDateString()}</p>
-              <p><strong>Time:</strong> {new Date().toLocaleTimeString()}</p>
-              <p><strong>Status:</strong> Present</p>
+      {/* STEP: QR Code */}
+      {step === 'qr-scan' && (
+        <div className="qr-scan-section">
+          <div className="qr-face-ok-badge">✅ Face Verified — Enter QR Session Code</div>
+          <form onSubmit={markAttendance} className="qr-form">
+            <div className="qr-input-group">
+              <label>Session Code (shown on classroom screen)</label>
+              <input
+                type="text"
+                value={qrSessionId}
+                onChange={e => setQrSessionId(e.target.value)}
+                placeholder="e.g. ABC123XY"
+                className="qr-code-input"
+                autoFocus
+                required
+              />
             </div>
-            <button onClick={resetScan} className="scan-again-btn">
-              Scan Another QR Code
+            <button type="submit" className="scan-primary-btn" disabled={scanning}>
+              {scanning ? <><span className="scan-btn-spinner" /> Marking...</> : '✅ Mark Attendance'}
             </button>
-          </div>
+            <button type="button" className="scan-back-btn" onClick={reset}>← Restart</button>
+          </form>
         </div>
       )}
 
-      <div className="scan-info">
-        <h4>Important Guidelines:</h4>
+      {/* STEP: Success */}
+      {step === 'success' && (
+        <div className="scan-success-section">
+          <div className="scan-success-icon">🎉</div>
+          <h3>Attendance Marked!</h3>
+          <p>Your attendance has been successfully recorded.</p>
+          <div className="scan-success-details">
+            <div><span>📅 Date</span><strong>{new Date().toLocaleDateString()}</strong></div>
+            <div><span>⏰ Time</span><strong>{new Date().toLocaleTimeString()}</strong></div>
+            <div><span>📸 Face Verified</span><strong>✅ Yes</strong></div>
+            {attendanceResult?.subject && <div><span>📚 Subject</span><strong>{attendanceResult.subject}</strong></div>}
+          </div>
+          <button className="scan-primary-btn" onClick={reset}>Scan Another QR</button>
+        </div>
+      )}
+
+      {/* Guidelines */}
+      <div className="scan-guidelines">
+        <h4>📋 Guidelines</h4>
         <ul>
-          <li>📱 Face verification is required for every QR scan</li>
-          <li>📍 You must be within 25 meters of the QR code</li>
-          <li>⏰ QR codes are time-limited and refresh frequently</li>
-          <li>🚫 Proxy scanning is strictly prohibited</li>
-          <li>⚡ Ensure good lighting for face verification</li>
+          <li>📸 Ensure good lighting on your face</li>
+          <li>👤 Look directly at the camera during verification</li>
+          <li>🚫 Proxy attendance is automatically blocked by face matching</li>
+          <li>⏰ QR session codes are time-limited — scan promptly</li>
         </ul>
       </div>
     </div>

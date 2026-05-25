@@ -68,6 +68,14 @@ router.post('/verify-token', authController.verifyToken);
 router.post('/refresh-token', authController.refreshToken);
 router.post('/logout', authController.logout);
 
+// Email verification
+router.get('/verify-email/:token', authController.verifyEmail);
+router.post('/resend-verification', authController.resendVerification);
+
+// Password reset (forgot password flow)
+router.post('/forgot-password', authController.forgotPassword);
+router.post('/reset-password/:token', authController.resetPassword);
+
 // Check face registration status
 router.post('/check-face-registration', async (req, res) => {
   try {

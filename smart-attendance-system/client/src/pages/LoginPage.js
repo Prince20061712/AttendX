@@ -1,182 +1,180 @@
 import React, { useState } from 'react';
-import {
-  Container,
-  Paper,
-  Typography,
-  TextField,
-  Button,
-  Box,
-  Alert,
-  CircularProgress,
-  InputAdornment,
-  IconButton
-} from '@mui/material';
-import { Visibility, VisibilityOff, Login as LoginIcon, Face as FaceIcon } from '@mui/icons-material';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
-import axios from 'axios';
+import authService from '../services/auth';
+import './LoginPage.css';
 
-const LoginPage = () => {
+const LoginPage = ({ onLogin, serverStatus }) => {
   const navigate = useNavigate();
   const location = useLocation();
+
   const [formData, setFormData] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [message, setMessage] = useState(location.state?.message || '');
+  const [message] = useState(location.state?.message || '');
+
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
+    setError('');
   };
+
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (!formData.email || !formData.password) {
+      setError('Please enter your email and password');
+      return;
+    }
     setLoading(true);
     setError('');
-    setMessage('');
+
 
     try {
-      const response = await axios.post('http://localhost:5001/api/auth/login', formData);
+      // Don't send a role — let the server infer it from the DB (line 470 in authController)
+      const result = await authService.login({
+        email: formData.email,
+        password: formData.password
+        // no 'role' field — server auto-sets from user's actual role
+      });
 
-      if (response.data.success) {
-        localStorage.setItem('token', response.data.token);
-        localStorage.setItem('user', JSON.stringify(response.data.user));
-
-        // Redirect based on role
-        const role = response.data.user.role;
+      if (result?.success) {
+        if (rememberMe) {
+          localStorage.setItem('smart_attendance_remember_me', 'true');
+        }
+        const user = result.user;
+        if (onLogin) onLogin(user);
+        const role = user.role;
         if (role === 'admin') navigate('/admin');
         else if (role === 'faculty') navigate('/faculty');
         else navigate('/student');
       }
+
     } catch (err) {
-      setError(err.response?.data?.message || 'Login failed. Please check your credentials.');
+      const errData = err?.data || err;
+      const msg = err?.message || errData?.message || '';
+      setError(msg || 'Login failed. Please check your credentials.');
     } finally {
       setLoading(false);
     }
   };
 
+
   return (
-    <Box sx={{
-      minHeight: '100vh',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      bgcolor: '#f0f2f5',
-      background: 'linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%)'
-    }}>
-      <Container component="main" maxWidth="xs">
-        <Paper
-          elevation={6}
-          sx={{
-            p: 5,
-            borderRadius: 4,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            backgroundColor: 'rgba(255, 255, 255, 0.95)' // Glassmorphism-ish
-          }}
-        >
-          <Box sx={{
-            width: 60,
-            height: 60,
-            bgcolor: 'primary.main',
-            borderRadius: '50%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            mb: 2
-          }}>
-            <LoginIcon sx={{ color: 'white', fontSize: 30 }} />
-          </Box>
+    <div className="login-page">
+      {/* Animated Background */}
+      <div className="login-bg">
+        <div className="login-blob lb-1" />
+        <div className="login-blob lb-2" />
+        <div className="login-blob lb-3" />
+        <div className="grid-overlay" />
+      </div>
 
-          <Typography component="h1" variant="h4" sx={{ mb: 1, fontWeight: 700, color: '#333' }}>
-            Welcome Back
-          </Typography>
+      <div className="login-container">
+        {/* Left panel — branding */}
+        <div className="login-left">
+          <div className="brand-logo">🎓</div>
+          <h1 className="brand-title">Smart<br />Attendance<br />System</h1>
+          <p className="brand-sub">Face-verified. Secure. Real-time.</p>
+          <div className="brand-features">
+            <div className="brand-feature"><span>🔒</span> Secure JWT Authentication</div>
+            <div className="brand-feature"><span>📸</span> Face Recognition Anti-Proxy</div>
+            <div className="brand-feature"><span>📊</span> Real-time Attendance Tracking</div>
+            <div className="brand-feature"><span>✉️</span> Email Verification Required</div>
+          </div>
+        </div>
 
-          <Typography variant="body2" color="textSecondary" sx={{ mb: 4 }}>
-            Sign in to the Smart Attendance System
-          </Typography>
+        {/* Right panel — form */}
+        <div className="login-right">
+          <div className="login-card">
+            <div className="login-card-header">
+              <h2>Welcome Back</h2>
+              <p>Sign in to your account</p>
+            </div>
 
-          {error && <Alert severity="error" sx={{ width: '100%', mb: 2 }}>{error}</Alert>}
-          {message && <Alert severity="success" sx={{ width: '100%', mb: 2 }}>{message}</Alert>}
+            {/* Server offline warning */}
+            {serverStatus === 'offline' && (
+              <div className="login-alert alert-warning">
+                ⚠️ Server is offline — check that it's running on port 5001
+              </div>
+            )}
 
-          <Box component="form" onSubmit={handleLogin} sx={{ width: '100%' }}>
-            <TextField
-              margin="normal"
-              required
-              fullWidth
-              id="email"
-              label="Email Address"
-              name="email"
-              autoComplete="email"
-              autoFocus
-              value={formData.email}
-              onChange={handleChange}
-              sx={{ mb: 2 }}
-            />
-            <TextField
-              margin="normal"
-              required
-              fullWidth
-              name="password"
-              label="Password"
-              type={showPassword ? 'text' : 'password'}
-              id="password"
-              autoComplete="current-password"
-              value={formData.password}
-              onChange={handleChange}
-              InputProps={{
-                endAdornment: (
-                  <InputAdornment position="end">
-                    <IconButton
-                      aria-label="toggle password visibility"
-                      onClick={() => setShowPassword(!showPassword)}
-                      edge="end"
-                    >
-                      {showPassword ? <VisibilityOff /> : <Visibility />}
-                    </IconButton>
-                  </InputAdornment>
-                ),
-              }}
-              sx={{ mb: 3 }}
-            />
+            {/* Success message from other pages */}
+            {message && <div className="login-alert alert-success">✅ {message}</div>}
 
-            <Button
-              type="submit"
-              fullWidth
-              variant="contained"
-              size="large"
-              sx={{
-                height: 50,
-                borderRadius: 2,
-                fontSize: '1rem',
-                fontWeight: 600,
-                mb: 2,
-                textTransform: 'none'
-              }}
-              disabled={loading}
-            >
-              {loading ? <CircularProgress size={24} color="inherit" /> : 'Sign In'}
-            </Button>
+            {/* Standard error */}
+            {error && <div className="login-alert alert-error">⚠️ {error}</div>}
 
-            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', mt: 2 }}>
-              <Typography variant="body2" color="textSecondary">
-                New User?{' '}
-                <Link to="/register" style={{ textDecoration: 'none', color: '#1976d2', fontWeight: 600 }}>
-                  Register here
-                </Link>
-              </Typography>
-            </Box>
+            <form onSubmit={handleLogin} className="login-form">
+              <div className="login-field">
+                <label htmlFor="email">Email Address</label>
+                <div className="field-wrapper">
+                  <span className="field-icon">✉</span>
+                  <input
+                    id="email"
+                    type="email"
+                    name="email"
+                    value={formData.email}
+                    onChange={handleChange}
+                    placeholder="your@email.com"
+                    autoComplete="email"
+                    autoFocus
+                    required
+                  />
+                </div>
+              </div>
 
-            <Box sx={{ mt: 2, textAlign: 'center' }}>
-              <Typography variant="caption" display="block" color="text.secondary">
-                Student? <Link to="#" style={{ color: '#1976d2' }}>Login with Face ID</Link>
-              </Typography>
-            </Box>
+              <div className="login-field">
+                <div className="field-label-row">
+                  <label htmlFor="password">Password</label>
+                  <Link to="/forgot-password" className="forgot-link">Forgot password?</Link>
+                </div>
+                <div className="field-wrapper">
+                  <span className="field-icon">🔑</span>
+                  <input
+                    id="password"
+                    type={showPassword ? 'text' : 'password'}
+                    name="password"
+                    value={formData.password}
+                    onChange={handleChange}
+                    placeholder="Enter your password"
+                    autoComplete="current-password"
+                    required
+                  />
+                  <button type="button" className="pwd-toggle" onClick={() => setShowPassword(!showPassword)}>
+                    {showPassword ? '🙈' : '👁️'}
+                  </button>
+                </div>
+              </div>
 
-          </Box>
-        </Paper>
-      </Container>
-    </Box>
+              <div className="login-options">
+                <label className="remember-label">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={e => setRememberMe(e.target.checked)}
+                    className="remember-check"
+                  />
+                  <span className="remember-custom" />
+                  <span>Remember me for 30 days</span>
+                </label>
+              </div>
+
+              <button type="submit" className="login-submit-btn" disabled={loading}>
+                {loading ? (
+                  <><span className="login-spinner" /> Signing in...</>
+                ) : 'Sign In →'}
+              </button>
+            </form>
+
+            <div className="login-footer">
+              <p>New to the system? <Link to="/register">Create an account</Link></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 };
 

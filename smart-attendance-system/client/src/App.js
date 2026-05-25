@@ -8,6 +8,9 @@ import Register from './pages/Register';
 import AdminPage from './pages/AdminPage';
 import FacultyPage from './pages/FacultyPage';
 import StudentPage from './pages/StudentPage';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
+import VerifyEmail from './pages/VerifyEmail';
 import { authService, checkServerHealth, testAuthEndpoint } from './services/api';
 
 // Loading Spinner Component
@@ -343,6 +346,15 @@ function App() {
               </PublicRoute>
             }
           />
+
+          {/* Public Route - Forgot Password */}
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+
+          {/* Public Route - Reset Password */}
+          <Route path="/reset-password/:token" element={<ResetPassword />} />
+
+          {/* Public Route - Verify Email */}
+          <Route path="/verify-email/:token" element={<VerifyEmail />} />
 
           {/* Protected Admin Routes */}
           <Route

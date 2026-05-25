@@ -16,6 +16,7 @@
     "@mui/material": "^5.15.0",
     "axios": "^1.6.0",
     "bcryptjs": "^3.0.2",
+    "face-api.js": "^0.22.2",
     "qrcode.react": "^3.1.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",

@@ -245,6 +245,30 @@ const userSchema = new mongoose.Schema({
   resetPasswordToken: String,
   resetPasswordExpires: Date,
 
+  // Email verification
+  emailVerificationToken: {
+    type: String,
+    select: false
+  },
+  emailVerificationExpires: {
+    type: Date,
+    select: false
+  },
+  isEmailVerified: {
+    type: Boolean,
+    default: false
+  },
+
+  // Password reset (new secure tokens)
+  passwordResetToken: {
+    type: String,
+    select: false
+  },
+  passwordResetExpires: {
+    type: Date,
+    select: false
+  },
+
   metadata: {
     registrationIp: String,
     registrationUserAgent: String,
@@ -271,6 +295,10 @@ const userSchema = new mongoose.Schema({
         'temporaryPassword',
         'resetPasswordToken',
         'resetPasswordExpires',
+        'emailVerificationToken',
+        'emailVerificationExpires',
+        'passwordResetToken',
+        'passwordResetExpires',
         'faceDescriptor',
         '_id',
         '__v'

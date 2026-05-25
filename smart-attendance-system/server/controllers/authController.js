@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const config = require('../config');
+const { sendVerificationEmail, sendPasswordResetEmail } = require('../utils/emailService');
 
 // ===== ENHANCED SECURITY CONFIGURATION =====
 const SECURITY_CONFIG = {
@@ -482,6 +483,10 @@ exports.login = async (req, res) => {
       });
     }
 
+
+    // Email verification removed — whitelist-based flow is sufficient
+
+
     if (!user.canLogin()) {
       console.log('🚫 Login denied - user not authorized:', user.email);
       return res.status(403).json({
@@ -748,18 +753,23 @@ exports.register = async (req, res) => {
       whitelistedUser.profile.rollNumber = profile.rollNumber;
     }
     if (role === 'student' && profile.branch) {
-      whitelistedUser.profile.branch = profile.branch; // Should rely on ObjectId mapping in real app
+      whitelistedUser.profile.branch = profile.branch;
     }
 
     // Save Face Data if provided
     if (role === 'student' && faceData) {
-      if (Array.isArray(faceData)) {
+      if (Array.isArray(faceData) && faceData.length >= 128) {
         whitelistedUser.faceDescriptor = faceData;
         whitelistedUser.faceRegistered = true;
         whitelistedUser.faceRegistrationDate = new Date();
-        console.log('📸 Face data saved during registration');
+        console.log('📸 Face data saved during registration, descriptor length:', faceData.length);
       }
     }
+
+    // Mark account as fully active immediately — no email verification needed
+    whitelistedUser.isEmailVerified = true;
+    whitelistedUser.emailVerificationToken = undefined;
+    whitelistedUser.emailVerificationExpires = undefined;
 
     // Metadata
     whitelistedUser.metadata = whitelistedUser.metadata || {};
@@ -767,21 +777,22 @@ exports.register = async (req, res) => {
 
     await whitelistedUser.save();
 
-    // Generate Token
+    // Generate JWT token so user is immediately logged in
     const token = generateSecureToken(whitelistedUser._id, whitelistedUser.role, {});
-    const refreshToken = generateSecureRefreshToken(whitelistedUser._id, {});
+
+    console.log('✅ Registration complete for:', whitelistedUser.email, '— role:', whitelistedUser.role);
 
     res.status(201).json({
       success: true,
-      message: 'Registration successful',
+      message: 'Registration successful! Welcome to Smart Attendance System.',
       token,
-      refreshToken,
       user: {
         id: whitelistedUser._id,
         email: whitelistedUser.email,
         role: whitelistedUser.role,
         fullName: whitelistedUser.profile.fullName,
-        faceRegistered: whitelistedUser.faceRegistered
+        faceRegistered: whitelistedUser.faceRegistered,
+        isEmailVerified: true
       }
     });
 
@@ -1257,3 +1268,174 @@ exports.getSecurityReport = async (req, res) => {
 // Export utility functions for testing
 exports.compareFaces = compareFaces;
 exports.securityStore = securityStore;
+
+// ===== EMAIL VERIFICATION =====
+exports.verifyEmail = async (req, res) => {
+  try {
+    const { token } = req.params;
+    if (!token) return res.status(400).json({ success: false, message: 'Token is required' });
+
+    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+
+    const user = await User.findOne({
+      emailVerificationToken: hashedToken,
+      emailVerificationExpires: { $gt: Date.now() }
+    }).select('+emailVerificationToken +emailVerificationExpires');
+
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        message: 'Verification link is invalid or has expired.',
+        code: 'INVALID_TOKEN'
+      });
+    }
+
+    user.isEmailVerified = true;
+    user.emailVerificationToken = undefined;
+    user.emailVerificationExpires = undefined;
+    await user.save({ validateBeforeSave: false });
+
+    console.log('✅ Email verified for:', user.email);
+    res.json({ success: true, message: 'Email verified successfully! You can now log in.' });
+  } catch (error) {
+    console.error('❌ Email verification error:', error);
+    res.status(500).json({ success: false, message: 'Server error during email verification' });
+  }
+};
+
+// ===== RESEND VERIFICATION =====
+exports.resendVerification = async (req, res) => {
+  try {
+    const { email } = req.body;
+    if (!email) return res.status(400).json({ success: false, message: 'Email is required' });
+
+    const user = await User.findOne({ email: email.toLowerCase().trim() })
+      .select('+emailVerificationToken +emailVerificationExpires');
+
+    if (!user) {
+      // Don't reveal if email exists
+      return res.json({ success: true, message: 'If this email exists, a verification link has been sent.' });
+    }
+
+    if (user.isEmailVerified) {
+      return res.status(400).json({ success: false, message: 'This email is already verified.' });
+    }
+
+    // Rate limit: allow resend only every 60 seconds
+    if (user.emailVerificationExpires) {
+      const timeSinceLastSend = Date.now() - (user.emailVerificationExpires.getTime() - 24 * 60 * 60 * 1000);
+      if (timeSinceLastSend < 60 * 1000) {
+        return res.status(429).json({ success: false, message: 'Please wait 60 seconds before requesting another verification email.' });
+      }
+    }
+
+    const emailToken = crypto.randomBytes(32).toString('hex');
+    user.emailVerificationToken = crypto.createHash('sha256').update(emailToken).digest('hex');
+    user.emailVerificationExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await user.save({ validateBeforeSave: false });
+
+    try {
+      await sendVerificationEmail(user.email, user.profile?.fullName || 'there', emailToken);
+    } catch (emailError) {
+      console.error('⚠️ Failed to resend verification email:', emailError.message);
+    }
+
+    res.json({ success: true, message: 'Verification email resent! Check your inbox.' });
+  } catch (error) {
+    console.error('❌ Resend verification error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+};
+
+// ===== FORGOT PASSWORD =====
+exports.forgotPassword = async (req, res) => {
+  try {
+    const { email } = req.body;
+    if (!email) return res.status(400).json({ success: false, message: 'Email is required' });
+
+    const user = await User.findOne({ email: email.toLowerCase().trim() })
+      .select('+passwordResetToken +passwordResetExpires');
+
+    // Always return same message to prevent email enumeration
+    const successMsg = 'If this email exists in our system, a password reset link has been sent.';
+
+    if (!user || !user.isActive) {
+      return res.json({ success: true, message: successMsg });
+    }
+
+    // Rate limit: 60 seconds
+    if (user.passwordResetExpires) {
+      const timeSinceLastSend = Date.now() - (user.passwordResetExpires.getTime() - 60 * 60 * 1000);
+      if (timeSinceLastSend < 60 * 1000) {
+        return res.status(429).json({ success: false, message: 'Please wait 60 seconds before requesting another reset email.' });
+      }
+    }
+
+    const resetToken = crypto.randomBytes(32).toString('hex');
+    user.passwordResetToken = crypto.createHash('sha256').update(resetToken).digest('hex');
+    user.passwordResetExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+    await user.save({ validateBeforeSave: false });
+
+    try {
+      await sendPasswordResetEmail(user.email, user.profile?.fullName || 'there', resetToken);
+      console.log('📧 Password reset email sent to:', user.email);
+    } catch (emailError) {
+      console.error('⚠️ Failed to send reset email:', emailError.message);
+      user.passwordResetToken = undefined;
+      user.passwordResetExpires = undefined;
+      await user.save({ validateBeforeSave: false });
+      return res.status(500).json({ success: false, message: 'Failed to send reset email. Please try again.' });
+    }
+
+    res.json({ success: true, message: successMsg });
+  } catch (error) {
+    console.error('❌ Forgot password error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+};
+
+// ===== RESET PASSWORD =====
+exports.resetPassword = async (req, res) => {
+  try {
+    const { token } = req.params;
+    const { password } = req.body;
+
+    if (!token || !password) {
+      return res.status(400).json({ success: false, message: 'Token and new password are required' });
+    }
+
+    const passwordError = validatePasswordStrength(password);
+    if (passwordError) return res.status(400).json({ success: false, message: passwordError });
+
+    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+
+    const user = await User.findOne({
+      passwordResetToken: hashedToken,
+      passwordResetExpires: { $gt: Date.now() }
+    }).select('+passwordResetToken +passwordResetExpires +password');
+
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password reset link is invalid or has expired.',
+        code: 'INVALID_TOKEN'
+      });
+    }
+
+    user.password = await bcrypt.hash(password, 12);
+    user.passwordResetToken = undefined;
+    user.passwordResetExpires = undefined;
+    user.failedLoginAttempts = 0;
+    user.accountLockedUntil = null;
+    if (!user.metadata) user.metadata = {};
+    user.metadata.lastPasswordChange = new Date();
+
+    await user.save({ validateBeforeSave: false });
+
+    console.log('✅ Password reset successful for:', user.email);
+    res.json({ success: true, message: 'Password has been reset successfully. You can now log in.' });
+  } catch (error) {
+    console.error('❌ Reset password error:', error);
+    res.status(500).json({ success: false, message: 'Server error during password reset' });
+  }
+};
