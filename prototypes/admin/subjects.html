@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Subjects — AttendX</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: { brand: { 500: '#7c3aed', 600: '#6d28d9', 400: '#a78bfa' } }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    .btn-primary { background: linear-gradient(135deg, #7c3aed, #4f46e5); transition: all 0.2s; }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 25px rgba(124, 58, 237, 0.4); }
+    .card { background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(148, 163, 184, 0.1); border-radius: 16px; }
+    .sidebar-link { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 10px; color: #94a3b8; transition: all 0.2s; font-size: 14px; font-weight: 500; }
+    .sidebar-link:hover { background: rgba(124, 58, 237, 0.15); color: #a78bfa; }
+    .sidebar-link.active { background: linear-gradient(135deg, rgba(124,58,237,0.3), rgba(79,70,229,0.3)); color: #c4b5fd; border: 1px solid rgba(124,58,237,0.3); }
+    .input-field { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 10px; color: #e2e8f0; padding: 10px 14px; width: 100%; outline: none; font-size: 14px; transition: border-color 0.2s; }
+    .input-field:focus { border-color: #7c3aed; box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.15); }
+    .select-field { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 10px; color: #e2e8f0; padding: 10px 14px; width: 100%; outline: none; font-size: 14px; }
+    .textarea-field { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 10px; color: #e2e8f0; padding: 10px 14px; width: 100%; outline: none; font-size: 14px; resize: none; transition: border-color 0.2s; }
+    .textarea-field:focus { border-color: #7c3aed; box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.15); }
+    .badge-green { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
+    .badge-red { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
+    .badge-blue { background: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
+    .table-row:hover { background: rgba(124, 58, 237, 0.05); }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .fade-in { animation: fadeIn 0.4s ease forwards; }
+    @keyframes slideInRight { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: translateX(0); } }
+    .slide-in { animation: slideInRight 0.35s ease forwards; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+
+  <a href="../index.html" class="fixed top-4 right-4 z-50 text-xs text-slate-400 hover:text-violet-400 transition-colors bg-slate-800/80 px-3 py-1.5 rounded-lg border border-slate-700">← Index</a>
+
+  <!-- Sidebar -->
+  <aside class="fixed left-0 top-0 h-full w-64 bg-slate-900 border-r border-slate-800 flex flex-col z-40">
+    <div class="p-6 border-b border-slate-800">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl btn-primary flex items-center justify-center">
+          <span class="material-icons-round text-white text-lg">bolt</span>
+        </div>
+        <div>
+          <h1 class="text-lg font-800 text-white" style="font-weight:800;">AttendX</h1>
+          <p class="text-xs text-slate-500">Admin Panel</p>
+        </div>
+      </div>
+    </div>
+    <nav class="flex-1 p-4 space-y-1 overflow-y-auto">
+      <p class="text-xs text-slate-600 uppercase tracking-wider font-600 px-2 mb-3" style="font-weight:600;">Main Menu</p>
+      <a href="dashboard.html" class="sidebar-link"><span class="material-icons-round text-[20px]">dashboard</span> Dashboard</a>
+      <a href="users.html" class="sidebar-link"><span class="material-icons-round text-[20px]">people</span> All Users</a>
+      <a href="add-user.html" class="sidebar-link"><span class="material-icons-round text-[20px]">person_add</span> Add User</a>
+      <a href="pending-approvals.html" class="sidebar-link">
+        <span class="material-icons-round text-[20px]">pending_actions</span> Pending Approvals
+        <span class="ml-auto bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-600" style="font-weight:600;">3</span>
+      </a>
+      <div class="pt-2 pb-1"><p class="text-xs text-slate-600 uppercase tracking-wider font-600 px-2 mb-3" style="font-weight:600;">Academic</p></div>
+      <a href="subjects.html" class="sidebar-link active"><span class="material-icons-round text-[20px]">menu_book</span> Subjects</a>
+      <a href="branches.html" class="sidebar-link"><span class="material-icons-round text-[20px]">account_tree</span> Branches</a>
+      <a href="faculty-assignments.html" class="sidebar-link"><span class="material-icons-round text-[20px]">assignment_ind</span> Faculty Assignments</a>
+      <a href="attendance-reports.html" class="sidebar-link"><span class="material-icons-round text-[20px]">bar_chart</span> Attendance Reports</a>
+    </nav>
+    <div class="p-4 border-t border-slate-800">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center text-sm font-700 text-white" style="font-weight:700;">RK</div>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-600 text-slate-200 truncate" style="font-weight:600;">Rajesh Kumar</p>
+          <p class="text-xs text-slate-500 truncate">Administrator</p>
+        </div>
+        <button class="text-slate-500 hover:text-red-400 transition-colors"><span class="material-icons-round text-[20px]">logout</span></button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="ml-64 min-h-screen p-8">
+    <!-- Top Bar -->
+    <div class="flex items-center justify-between mb-8 fade-in">
+      <div>
+        <h2 class="text-2xl font-800 text-white" style="font-weight:800;">Subject Management</h2>
+        <p class="text-slate-400 text-sm mt-1">Manage all academic subjects across branches and semesters</p>
+      </div>
+      <button onclick="toggleForm()" class="btn-primary px-5 py-2.5 rounded-xl text-sm font-600 text-white flex items-center gap-2" style="font-weight:600;">
+        <span class="material-icons-round text-[18px]">add</span> Add Subject
+      </button>
+    </div>
+
+    <div class="flex gap-6">
+      <!-- Subjects Table -->
+      <div class="flex-1 card fade-in" style="animation-delay:0.1s;">
+        <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+          <p class="text-sm font-600 text-slate-300" style="font-weight:600;">All Subjects <span class="text-slate-500 font-400">(6 total)</span></p>
+          <div class="relative">
+            <span class="material-icons-round absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-[16px]">search</span>
+            <input type="text" placeholder="Search subjects..." class="input-field pl-9 text-sm py-2" style="width:200px;" />
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full">
+            <thead>
+              <tr class="border-b border-slate-800">
+                <th class="text-left text-xs font-600 text-slate-400 py-3 px-5 uppercase tracking-wider" style="font-weight:600;">Code</th>
+                <th class="text-left text-xs font-600 text-slate-400 py-3 px-4 uppercase tracking-wider" style="font-weight:600;">Subject Name</th>
+                <th class="text-left text-xs font-600 text-slate-400 py-3 px-4 uppercase tracking-wider" style="font-weight:600;">Branch</th>
+                <th class="text-left text-xs font-600 text-slate-400 py-3 px-4 uppercase tracking-wider" style="font-weight:600;">Yr/Sem</th>
+                <th class="text-left text-xs font-600 text-slate-400 py-3 px-4 uppercase tracking-wider" style="font-weight:600;">Credits</th>
+                <th class="text-left text-xs font-600 text-slate-400 py-3 px-4 uppercase tracking-wider" style="font-weight:600;">Status</th>
+                <th class="text-left text-xs font-600 text-slate-400 py-3 px-4 uppercase tracking-wider" style="font-weight:600;">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/40">
+              <tr class="table-row transition-colors">
+                <td class="py-3.5 px-5"><span class="text-sm font-700 text-violet-400" style="font-weight:700;">CS201</span></td>
+                <td class="py-3.5 px-4">
+                  <p class="text-sm font-500 text-slate-200" style="font-weight:500;">Data Structures</p>
+                  <p class="text-xs text-slate-500">Core subject</p>
+                </td>
+                <td class="py-3.5 px-4 text-sm text-slate-400">CSE</td>
+                <td class="py-3.5 px-4 text-sm text-slate-400">2nd / Sem 3</td>
+                <td class="py-3.5 px-4"><span class="badge-blue">4</span></td>
+                <td class="py-3.5 px-4"><span class="badge-green">Active</span></td>
+                <td class="py-3.5 px-4">
+                  <div class="flex items-center gap-1.5">
+                    <button class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-400 hover:text-violet-400 transition-colors"><span class="material-icons-round text-[14px]">edit</span></button>
+                    <button class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-400 hover:text-red-400 transition-colors"><span class="material-icons-round text-[14px]">delete</span></button>
+                  </div>
+                </td>
+              </tr>
+              <tr class="table-row transition-colors">
+                <td class="py-3.5 px-5"><span class="text-sm font-700 text-violet-400" style="font-weight:700;">CS202</span></td>
+                <td class="py-3.5 px-4">
+                  <p class="text-sm font-500 text-slate-200" style="font-weight:500;">Algorithms</p>
+                  <p class="text-xs text-slate-500">Core subject</p>
+                </td>
+                <td class="py-3.5 px-4 text-sm text-slate-400">CSE</td>
+                <td class="py-3.5 px-4 text-sm text-slate-400">2nd / Sem 4</td>
+                <td class="py-3.5 px-4"><span class="badge-blue">4</span></td>
+                <td class="py-3.5 px-4"><span class="badge-green">Active</span></td>
+                <td class="py-3.5 px-4">
+                  <div class="flex items-center gap-1.5">
+                    <button class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-400 hover:text-violet-400 transition-colors"><span class="material-icons-round text-[14px]">edit</span></button>
+                    <button class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-400 hover:text-red-400 transition-colors"><span class="material-icons-round text-[14px]">delete</span></button>
+                  </div>
+                </td>
+              </tr>
+              <tr class="table-row transition-colors">
+                <td class="py-3.5 px-5"><span class="text-sm font-700 text-violet-400" style="font-weight:700;">CS203</span></td>
+                <td class="py-3.5 px-4">
+                  <p class="text-sm font-500 text-slate-200" style="font-weight:500;">Database Systems</p>
+                  <p class="text-xs text-slate-500">Core subject</p>
+                </td>
+                <td class="py-3.5 px-4 text-sm text-slate-400">CSE</td>
+                <td class="py-3.5 px-4 text-sm text-slate-400">3rd / Sem 5</td>
+                <td class="py-3.5 px-4"><span class="badge-blue">3</span></td>
+                <td class="py-3.5 px-4"><span class="badge-green">Active</span></td>
+                <td class="py-3.5 px-4">
+                  <div class="flex items-center gap-1.5">
+                    <button class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-400 hover:text-violet-400 transition-colors"><span class="material-icons-round text-[14px]">edit</span></button>
+                    <button class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-400 hover:text-red-400 transition-colors"><span class="material-icons-round text-[14px]">delete</span></button>
+                  </div>
+                </td>
+              </tr>
+              <tr class="table-row transition-colors">
+                <td class="py-3.5 px-5"><span class="text-sm font-700 text-violet-400" style="font-weight:700;">CS204</span></td>
+                <td class="py-3.5 px-4">
+                  <p class="text-sm font-500 text-slate-200" style="font-weight:500;">Operating Systems</p>
+                  <p class="text-xs text-slate-500">Core subject</p>
+                </td>
+                <td class="py-3.5 px-4 text-sm text-slate-400">CSE</td>
+                <td class="py-3.5 px-4 text-sm text-slate-400">3rd / Sem 5</td>
+                <td class="py-3.5 px-4"><span class="badge-blue">4</span></td>
+                <td class="py-3.5 px-4"><span class="badge-green">Active</span></td>
+                <td class="py-3.5 px-4">
+                  <div class="flex items-center gap-1.5">
+                    <button class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-400 hover:text-violet-400 transition-colors"><span class="material-icons-round text-[14px]">edit</span></button>
+                    <button class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-400 hover:text-red-400 transition-colors"><span class="material-icons-round text-[14px]">delete</span></button>
+                  </div>
+                </td>
+              </tr>
+              <tr class="table-row transition-colors">
+                <td class="py-3.5 px-5"><span class="text-sm font-700 text-violet-400" style="font-weight:700;">CS205</span></td>
+                <td class="py-3.5 px-4">
+                  <p class="text-sm font-500 text-slate-200" style="font-weight:500;">Computer Networks</p>
+                  <p class="text-xs text-slate-500">Core subject</p>
+                </td>
+                <td class="py-3.5 px-4 text-sm text-slate-400">CSE</td>
+                <td class="py-3.5 px-4 text-sm text-slate-400">3rd / Sem 6</td>
+                <td class="py-3.5 px-4"><span class="badge-blue">4</span></td>
+                <td class="py-3.5 px-4"><span class="badge-green">Active</span></td>
+                <td class="py-3.5 px-4">
+                  <div class="flex items-center gap-1.5">
+                    <button class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-400 hover:text-violet-400 transition-colors"><span class="material-icons-round text-[14px]">edit</span></button>
+                    <button class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-400 hover:text-red-400 transition-colors"><span class="material-icons-round text-[14px]">delete</span></button>
+                  </div>
+                </td>
+              </tr>
+              <tr class="table-row transition-colors">
+                <td class="py-3.5 px-5"><span class="text-sm font-700 text-violet-400" style="font-weight:700;">IT301</span></td>
+                <td class="py-3.5 px-4">
+                  <p class="text-sm font-500 text-slate-200" style="font-weight:500;">Web Technologies</p>
+                  <p class="text-xs text-slate-500">Elective subject</p>
+                </td>
+                <td class="py-3.5 px-4 text-sm text-slate-400">IT</td>
+                <td class="py-3.5 px-4 text-sm text-slate-400">2nd / Sem 4</td>
+                <td class="py-3.5 px-4"><span class="badge-blue">3</span></td>
+                <td class="py-3.5 px-4"><span class="badge-red">Inactive</span></td>
+                <td class="py-3.5 px-4">
+                  <div class="flex items-center gap-1.5">
+                    <button class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-400 hover:text-violet-400 transition-colors"><span class="material-icons-round text-[14px]">edit</span></button>
+                    <button class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-400 hover:text-red-400 transition-colors"><span class="material-icons-round text-[14px]">delete</span></button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Add Subject Form (slide-out) -->
+      <div id="add-form" class="w-80 card p-6 flex-shrink-0 slide-in" style="height:fit-content; position:sticky; top:0;">
+        <div class="flex items-center justify-between mb-5">
+          <h3 class="text-base font-700 text-white" style="font-weight:700;">Add New Subject</h3>
+          <button onclick="toggleForm()" class="text-slate-500 hover:text-slate-300 transition-colors">
+            <span class="material-icons-round text-[20px]">close</span>
+          </button>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <label class="block text-xs font-600 text-slate-400 mb-1.5 uppercase tracking-wider" style="font-weight:600;">Subject Name *</label>
+            <input type="text" placeholder="e.g. Machine Learning" class="input-field" />
+          </div>
+          <div>
+            <label class="block text-xs font-600 text-slate-400 mb-1.5 uppercase tracking-wider" style="font-weight:600;">Subject Code *</label>
+            <input type="text" placeholder="e.g. CS401" class="input-field" />
+          </div>
+          <div>
+            <label class="block text-xs font-600 text-slate-400 mb-1.5 uppercase tracking-wider" style="font-weight:600;">Branch *</label>
+            <select class="select-field">
+              <option>Computer Science (CSE)</option>
+              <option>Information Technology (IT)</option>
+              <option>Electronics (ECE)</option>
+              <option>Mechanical (ME)</option>
+              <option>Civil Engineering</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-600 text-slate-400 mb-1.5 uppercase tracking-wider" style="font-weight:600;">Year *</label>
+              <select class="select-field">
+                <option>Year 1</option>
+                <option>Year 2</option>
+                <option selected>Year 3</option>
+                <option>Year 4</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-600 text-slate-400 mb-1.5 uppercase tracking-wider" style="font-weight:600;">Semester *</label>
+              <select class="select-field">
+                <option>Sem 1</option>
+                <option>Sem 2</option>
+                <option>Sem 3</option>
+                <option>Sem 4</option>
+                <option selected>Sem 5</option>
+                <option>Sem 6</option>
+                <option>Sem 7</option>
+                <option>Sem 8</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-600 text-slate-400 mb-1.5 uppercase tracking-wider" style="font-weight:600;">Credits *</label>
+            <input type="number" placeholder="e.g. 4" min="1" max="6" class="input-field" />
+          </div>
+          <div>
+            <label class="block text-xs font-600 text-slate-400 mb-1.5 uppercase tracking-wider" style="font-weight:600;">Description</label>
+            <textarea rows="3" placeholder="Brief subject description..." class="textarea-field"></textarea>
+          </div>
+          <button class="btn-primary w-full py-3 rounded-xl text-sm font-700 text-white flex items-center justify-center gap-2" style="font-weight:700;">
+            <span class="material-icons-round text-[16px]">save</span> Save Subject
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    function toggleForm() {
+      const form = document.getElementById('add-form');
+      form.classList.toggle('hidden');
+    }
+  </script>
+</body>
+</html>

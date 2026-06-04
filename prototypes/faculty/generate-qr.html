@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Generate QR — AttendX</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: { brand: { 500: '#7c3aed', 600: '#6d28d9', 400: '#a78bfa' } }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    .gradient-text { background: linear-gradient(135deg, #a78bfa, #60a5fa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .btn-primary { background: linear-gradient(135deg, #7c3aed, #4f46e5); transition: all 0.2s; }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 25px rgba(124, 58, 237, 0.4); }
+    .card { background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(148, 163, 184, 0.1); border-radius: 16px; }
+    .sidebar-link { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 10px; color: #94a3b8; transition: all 0.2s; font-size: 14px; font-weight: 500; }
+    .sidebar-link:hover { background: rgba(124, 58, 237, 0.15); color: #a78bfa; }
+    .sidebar-link.active { background: linear-gradient(135deg, rgba(124,58,237,0.3), rgba(79,70,229,0.3)); color: #c4b5fd; border: 1px solid rgba(124,58,237,0.3); }
+    .input-field { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 10px; color: #e2e8f0; padding: 10px 14px; width: 100%; outline: none; font-size: 14px; transition: border-color 0.2s; }
+    .input-field:focus { border-color: #7c3aed; box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.15); }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .fade-in { animation: fadeIn 0.4s ease forwards; }
+    @keyframes pulse-ring { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.8); opacity: 0; } }
+    .pulse-dot { position: relative; display: inline-block; width: 10px; height: 10px; background: #10b981; border-radius: 50%; }
+    .pulse-dot::before { content: ''; position: absolute; inset: -3px; border-radius: 50%; background: rgba(16,185,129,0.4); animation: pulse-ring 1.5s infinite; }
+    .duration-btn { padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; border: 1px solid rgba(148,163,184,0.2); background: rgba(15,23,42,0.6); color: #94a3b8; cursor: pointer; transition: all 0.2s; }
+    .duration-btn.selected { background: linear-gradient(135deg, rgba(124,58,237,0.4), rgba(79,70,229,0.4)); border-color: rgba(124,58,237,0.5); color: #c4b5fd; }
+    .duration-btn:hover:not(.selected) { border-color: rgba(124,58,237,0.3); color: #a78bfa; }
+    .pill-btn { padding: 7px 18px; border-radius: 20px; font-size: 13px; font-weight: 500; border: 1px solid rgba(148,163,184,0.2); background: rgba(15,23,42,0.6); color: #94a3b8; cursor: pointer; transition: all 0.2s; }
+    .pill-btn.selected { background: rgba(124,58,237,0.2); border-color: rgba(124,58,237,0.5); color: #c4b5fd; }
+    /* QR Code CSS Grid Pattern */
+    .qr-grid { display: grid; grid-template-columns: repeat(21, 1fr); gap: 1px; background: #fff; padding: 16px; border-radius: 4px; }
+    .qr-cell { width: 100%; aspect-ratio: 1; background: #fff; border-radius: 1px; }
+    .qr-cell.dark { background: #0f172a; }
+    /* Toggle */
+    .toggle-track { position: relative; width: 44px; height: 24px; border-radius: 12px; background: rgba(124,58,237,0.8); cursor: pointer; transition: background 0.2s; }
+    .toggle-thumb { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; background: #fff; border-radius: 50%; transition: left 0.2s; transform: translateX(18px); }
+    /* Slider */
+    input[type=range] { -webkit-appearance: none; width: 100%; height: 4px; border-radius: 2px; background: linear-gradient(to right, #7c3aed 60%, rgba(148,163,184,0.3) 60%); outline: none; }
+    input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #7c3aed; cursor: pointer; box-shadow: 0 0 0 3px rgba(124,58,237,0.3); }
+    @keyframes scanLine { 0% { top: 0; } 100% { top: 100%; } }
+    .scan-line { position: absolute; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, transparent, #7c3aed, #60a5fa, #7c3aed, transparent); animation: scanLine 2s linear infinite; box-shadow: 0 0 10px rgba(124,58,237,0.8); }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+
+  <a href="../index.html" class="fixed top-4 right-4 z-50 text-xs text-slate-400 hover:text-slate-200 bg-slate-800/80 px-3 py-1.5 rounded-full border border-slate-700 transition-all">← Index</a>
+
+  <!-- Sidebar -->
+  <aside class="fixed left-0 top-0 h-full w-64 bg-slate-900 border-r border-slate-800 flex flex-col z-40">
+    <div class="p-6 border-b border-slate-800">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl btn-primary flex items-center justify-center shadow-lg">
+          <span class="material-icons-round text-white text-lg">bolt</span>
+        </div>
+        <span class="text-xl font-bold gradient-text">AttendX</span>
+      </div>
+      <p class="text-xs text-slate-500 mt-1 ml-12">Faculty Portal</p>
+    </div>
+    <nav class="flex-1 p-4 space-y-1 overflow-y-auto">
+      <a href="dashboard.html" class="sidebar-link"><span class="material-icons-round text-[20px]">dashboard</span> Dashboard</a>
+      <a href="generate-qr.html" class="sidebar-link active"><span class="material-icons-round text-[20px]">qr_code_2</span> Generate QR</a>
+      <a href="active-sessions.html" class="sidebar-link"><span class="material-icons-round text-[20px]">sensors</span> Active Sessions</a>
+      <a href="attendance-records.html" class="sidebar-link"><span class="material-icons-round text-[20px]">fact_check</span> Attendance Records</a>
+      <a href="manual-attendance.html" class="sidebar-link"><span class="material-icons-round text-[20px]">edit_note</span> Manual Attendance</a>
+      <a href="profile.html" class="sidebar-link"><span class="material-icons-round text-[20px]">account_circle</span> My Profile</a>
+    </nav>
+    <div class="p-4 border-t border-slate-800">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center text-sm font-bold text-white flex-shrink-0">PS</div>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-600 text-slate-200 truncate">Dr. Priya Sharma</p>
+          <p class="text-xs text-slate-500 truncate">Faculty — CS Dept</p>
+        </div>
+        <button class="text-slate-500 hover:text-red-400 transition-colors">
+          <span class="material-icons-round text-[20px]">logout</span>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="ml-64 min-h-screen p-8">
+    <!-- Header -->
+    <div class="mb-8 fade-in">
+      <div class="flex items-center gap-2 text-sm text-slate-500 mb-2">
+        <a href="dashboard.html" class="hover:text-slate-300 transition-colors">Dashboard</a>
+        <span class="material-icons-round text-[14px]">chevron_right</span>
+        <span class="text-slate-300">Generate QR</span>
+      </div>
+      <h1 class="text-3xl font-800 text-slate-100">Generate Attendance QR</h1>
+      <p class="text-slate-400 mt-1">Create a QR session and let students scan to mark attendance</p>
+    </div>
+
+    <div class="grid grid-cols-2 gap-8 fade-in" style="animation-delay:0.1s">
+
+      <!-- LEFT: Form -->
+      <div class="space-y-6">
+
+        <!-- Subject -->
+        <div class="card p-6">
+          <h3 class="text-sm font-700 text-slate-300 uppercase tracking-wider mb-4">Session Details</h3>
+
+          <div class="space-y-4">
+            <div>
+              <label class="block text-sm font-500 text-slate-300 mb-2">Subject</label>
+              <div class="relative">
+                <select class="input-field appearance-none pr-10 cursor-pointer">
+                  <option>Data Structures (CS201) — CSE Sem 4</option>
+                  <option>Algorithms (CS202) — CSE Sem 4</option>
+                  <option>Database Systems (CS203) — CSE Sem 4</option>
+                  <option>Operating Systems (CS204) — CSE Sem 6</option>
+                </select>
+                <span class="material-icons-round text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 text-[18px] pointer-events-none">expand_more</span>
+              </div>
+            </div>
+
+            <!-- Class Type -->
+            <div>
+              <label class="block text-sm font-500 text-slate-300 mb-2">Class Type</label>
+              <div class="flex gap-2">
+                <button class="pill-btn selected" onclick="selectPill(this)">Lecture</button>
+                <button class="pill-btn" onclick="selectPill(this)">Lab</button>
+                <button class="pill-btn" onclick="selectPill(this)">Tutorial</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Duration -->
+        <div class="card p-6">
+          <h3 class="text-sm font-700 text-slate-300 uppercase tracking-wider mb-4">Session Duration</h3>
+          <div class="flex gap-2 flex-wrap">
+            <button class="duration-btn" onclick="selectDuration(this)">10 min</button>
+            <button class="duration-btn selected" onclick="selectDuration(this)">15 min</button>
+            <button class="duration-btn" onclick="selectDuration(this)">20 min</button>
+            <button class="duration-btn" onclick="selectDuration(this)">30 min</button>
+            <button class="duration-btn" onclick="selectDuration(this)">45 min</button>
+            <button class="duration-btn" onclick="selectDuration(this)">60 min</button>
+          </div>
+        </div>
+
+        <!-- Location -->
+        <div class="card p-6">
+          <h3 class="text-sm font-700 text-slate-300 uppercase tracking-wider mb-4">Location Verification</h3>
+          <div class="flex items-center justify-between mb-5">
+            <div>
+              <p class="text-sm font-500 text-slate-200">Require Location</p>
+              <p class="text-xs text-slate-500 mt-0.5">Students must be within radius to scan</p>
+            </div>
+            <div class="toggle-track" onclick="this.classList.toggle('off')">
+              <div class="toggle-thumb"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-sm mb-2">
+              <span class="text-slate-400">Allowed Radius</span>
+              <span class="text-violet-400 font-600">50 m</span>
+            </div>
+            <input type="range" min="10" max="200" value="50" class="w-full" oninput="document.getElementById('radiusVal').textContent = this.value + ' m'">
+            <div class="flex justify-between text-xs text-slate-600 mt-1">
+              <span>10 m</span><span>200 m</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Generate Button -->
+        <button class="btn-primary w-full py-4 rounded-2xl text-white font-700 text-base flex items-center justify-center gap-3 shadow-xl">
+          <span class="material-icons-round text-[22px]">qr_code_2</span>
+          Generate QR Code
+        </button>
+      </div>
+
+      <!-- RIGHT: QR Display -->
+      <div class="space-y-5">
+
+        <!-- Active QR Card -->
+        <div class="card p-8 flex flex-col items-center">
+          <div class="flex items-center gap-2 mb-6">
+            <div class="pulse-dot"></div>
+            <span class="text-sm font-600 text-green-400">Session Active</span>
+            <span class="text-slate-600">·</span>
+            <span class="text-sm text-slate-400">Data Structures (CS201)</span>
+          </div>
+
+          <!-- QR Code Placeholder with CSS Pattern -->
+          <div class="relative mb-6" style="padding: 12px; background: #fff; border-radius: 12px; box-shadow: 0 0 40px rgba(124,58,237,0.3), 0 0 0 2px rgba(124,58,237,0.4);">
+            <svg width="220" height="220" viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg" style="display:block;">
+              <!-- Background -->
+              <rect width="220" height="220" fill="white"/>
+              <!-- Top-left finder -->
+              <rect x="10" y="10" width="56" height="56" rx="4" fill="#0f172a"/>
+              <rect x="18" y="18" width="40" height="40" rx="2" fill="white"/>
+              <rect x="26" y="26" width="24" height="24" rx="1" fill="#0f172a"/>
+              <!-- Top-right finder -->
+              <rect x="154" y="10" width="56" height="56" rx="4" fill="#0f172a"/>
+              <rect x="162" y="18" width="40" height="40" rx="2" fill="white"/>
+              <rect x="170" y="26" width="24" height="24" rx="1" fill="#0f172a"/>
+              <!-- Bottom-left finder -->
+              <rect x="10" y="154" width="56" height="56" rx="4" fill="#0f172a"/>
+              <rect x="18" y="162" width="40" height="40" rx="2" fill="white"/>
+              <rect x="26" y="170" width="24" height="24" rx="1" fill="#0f172a"/>
+              <!-- Data modules (random pattern) -->
+              <rect x="78" y="10" width="8" height="8" fill="#0f172a"/><rect x="94" y="10" width="8" height="8" fill="#0f172a"/>
+              <rect x="110" y="10" width="8" height="8" fill="#0f172a"/><rect x="126" y="18" width="8" height="8" fill="#0f172a"/>
+              <rect x="78" y="26" width="8" height="8" fill="#0f172a"/><rect x="110" y="26" width="8" height="8" fill="#0f172a"/>
+              <rect x="94" y="34" width="8" height="8" fill="#0f172a"/><rect x="126" y="34" width="8" height="8" fill="#0f172a"/>
+              <rect x="78" y="42" width="8" height="8" fill="#0f172a"/><rect x="126" y="42" width="8" height="8" fill="#0f172a"/>
+              <rect x="78" y="58" width="8" height="8" fill="#0f172a"/><rect x="94" y="58" width="8" height="8" fill="#0f172a"/>
+              <rect x="110" y="58" width="8" height="8" fill="#0f172a"/>
+              <!-- Middle row -->
+              <rect x="10" y="78" width="8" height="8" fill="#0f172a"/><rect x="26" y="78" width="8" height="8" fill="#0f172a"/>
+              <rect x="42" y="78" width="8" height="8" fill="#0f172a"/><rect x="58" y="78" width="8" height="8" fill="#0f172a"/>
+              <rect x="78" y="78" width="8" height="8" fill="#0f172a"/><rect x="94" y="78" width="8" height="8" fill="#0f172a"/>
+              <rect x="110" y="78" width="8" height="8" fill="#0f172a"/><rect x="126" y="78" width="8" height="8" fill="#0f172a"/>
+              <rect x="142" y="78" width="8" height="8" fill="#0f172a"/><rect x="158" y="78" width="8" height="8" fill="#0f172a"/>
+              <rect x="174" y="78" width="8" height="8" fill="#0f172a"/><rect x="202" y="78" width="8" height="8" fill="#0f172a"/>
+              <rect x="10" y="94" width="8" height="8" fill="#0f172a"/><rect x="42" y="94" width="8" height="8" fill="#0f172a"/>
+              <rect x="78" y="94" width="8" height="8" fill="#0f172a"/><rect x="110" y="94" width="8" height="8" fill="#0f172a"/>
+              <rect x="142" y="94" width="8" height="8" fill="#0f172a"/><rect x="174" y="94" width="8" height="8" fill="#0f172a"/>
+              <rect x="202" y="94" width="8" height="8" fill="#0f172a"/>
+              <rect x="26" y="110" width="8" height="8" fill="#0f172a"/><rect x="58" y="110" width="8" height="8" fill="#0f172a"/>
+              <rect x="94" y="110" width="8" height="8" fill="#0f172a"/><rect x="126" y="110" width="8" height="8" fill="#0f172a"/>
+              <rect x="158" y="110" width="8" height="8" fill="#0f172a"/><rect x="190" y="110" width="8" height="8" fill="#0f172a"/>
+              <rect x="10" y="126" width="8" height="8" fill="#0f172a"/><rect x="42" y="126" width="8" height="8" fill="#0f172a"/>
+              <rect x="74" y="126" width="8" height="8" fill="#0f172a"/><rect x="106" y="126" width="8" height="8" fill="#0f172a"/>
+              <rect x="138" y="126" width="8" height="8" fill="#0f172a"/><rect x="170" y="126" width="8" height="8" fill="#0f172a"/>
+              <rect x="202" y="126" width="8" height="8" fill="#0f172a"/>
+              <rect x="10" y="142" width="8" height="8" fill="#0f172a"/><rect x="26" y="142" width="8" height="8" fill="#0f172a"/>
+              <rect x="58" y="142" width="8" height="8" fill="#0f172a"/><rect x="90" y="142" width="8" height="8" fill="#0f172a"/>
+              <rect x="122" y="142" width="8" height="8" fill="#0f172a"/><rect x="154" y="142" width="8" height="8" fill="#0f172a"/>
+              <rect x="186" y="142" width="8" height="8" fill="#0f172a"/>
+              <!-- Bottom right data -->
+              <rect x="78" y="154" width="8" height="8" fill="#0f172a"/><rect x="94" y="162" width="8" height="8" fill="#0f172a"/>
+              <rect x="110" y="154" width="8" height="8" fill="#0f172a"/><rect x="126" y="170" width="8" height="8" fill="#0f172a"/>
+              <rect x="78" y="170" width="8" height="8" fill="#0f172a"/><rect x="110" y="178" width="8" height="8" fill="#0f172a"/>
+              <rect x="94" y="186" width="8" height="8" fill="#0f172a"/><rect x="78" y="194" width="8" height="8" fill="#0f172a"/>
+              <rect x="126" y="194" width="8" height="8" fill="#0f172a"/><rect x="110" y="202" width="8" height="8" fill="#0f172a"/>
+            </svg>
+          </div>
+
+          <!-- Session Info -->
+          <div class="w-full space-y-3">
+            <div class="flex items-center justify-between p-3 rounded-xl bg-slate-800/60">
+              <span class="text-sm text-slate-400">Subject</span>
+              <span class="text-sm font-600 text-slate-200">Data Structures (CS201)</span>
+            </div>
+            <div class="flex items-center justify-between p-3 rounded-xl bg-slate-800/60">
+              <span class="text-sm text-slate-400 flex items-center gap-1.5"><span class="material-icons-round text-[14px]">timer</span> Expires in</span>
+              <span class="text-sm font-700 text-amber-400 font-mono">14:32</span>
+            </div>
+            <div class="flex items-center justify-between p-3 rounded-xl bg-slate-800/60">
+              <span class="text-sm text-slate-400 flex items-center gap-1.5"><span class="material-icons-round text-[14px]">how_to_reg</span> Students Scanned</span>
+              <div class="flex items-center gap-2">
+                <div class="w-24 bg-slate-700 rounded-full h-1.5">
+                  <div class="h-1.5 rounded-full bg-gradient-to-r from-violet-500 to-indigo-500" style="width: 54%"></div>
+                </div>
+                <span class="text-sm font-700 text-violet-400">23/42</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Stop Button -->
+          <button class="mt-5 w-full py-3 rounded-xl border-2 border-red-500/50 text-red-400 font-600 text-sm flex items-center justify-center gap-2 hover:bg-red-500/10 transition-all">
+            <span class="material-icons-round text-[18px]">stop_circle</span> Stop Session
+          </button>
+        </div>
+
+        <!-- Tip Card -->
+        <div class="rounded-xl bg-violet-500/10 border border-violet-500/20 p-4 flex gap-3">
+          <span class="material-icons-round text-violet-400 text-[20px] mt-0.5">info</span>
+          <div>
+            <p class="text-sm font-600 text-violet-300">QR refreshes every 30 seconds</p>
+            <p class="text-xs text-slate-400 mt-0.5">The QR code dynamically rotates to prevent screenshot misuse. Students must scan the live code.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    function selectDuration(el) {
+      document.querySelectorAll('.duration-btn').forEach(b => b.classList.remove('selected'));
+      el.classList.add('selected');
+    }
+    function selectPill(el) {
+      document.querySelectorAll('.pill-btn').forEach(b => b.classList.remove('selected'));
+      el.classList.add('selected');
+    }
+  </script>
+</body>
+</html>

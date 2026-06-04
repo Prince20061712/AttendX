@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pending Approvals — AttendX</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: { brand: { 500: '#7c3aed', 600: '#6d28d9', 400: '#a78bfa' } }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    .btn-primary { background: linear-gradient(135deg, #7c3aed, #4f46e5); transition: all 0.2s; }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 25px rgba(124, 58, 237, 0.4); }
+    .card { background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(148, 163, 184, 0.1); border-radius: 16px; }
+    .sidebar-link { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 10px; color: #94a3b8; transition: all 0.2s; font-size: 14px; font-weight: 500; }
+    .sidebar-link:hover { background: rgba(124, 58, 237, 0.15); color: #a78bfa; }
+    .sidebar-link.active { background: linear-gradient(135deg, rgba(124,58,237,0.3), rgba(79,70,229,0.3)); color: #c4b5fd; border: 1px solid rgba(124,58,237,0.3); }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .fade-in { animation: fadeIn 0.4s ease forwards; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    .pending-badge { animation: pulse 2s infinite; }
+    .badge-blue { background: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
+    .badge-yellow { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
+    .approval-card { background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(148, 163, 184, 0.1); border-radius: 16px; transition: all 0.3s; }
+    .approval-card:hover { border-color: rgba(124, 58, 237, 0.3); transform: translateY(-2px); box-shadow: 0 8px 30px rgba(0,0,0,0.3); }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+
+  <a href="../index.html" class="fixed top-4 right-4 z-50 text-xs text-slate-400 hover:text-violet-400 transition-colors bg-slate-800/80 px-3 py-1.5 rounded-lg border border-slate-700">← Index</a>
+
+  <!-- Sidebar -->
+  <aside class="fixed left-0 top-0 h-full w-64 bg-slate-900 border-r border-slate-800 flex flex-col z-40">
+    <div class="p-6 border-b border-slate-800">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl btn-primary flex items-center justify-center">
+          <span class="material-icons-round text-white text-lg">bolt</span>
+        </div>
+        <div>
+          <h1 class="text-lg font-800 text-white" style="font-weight:800;">AttendX</h1>
+          <p class="text-xs text-slate-500">Admin Panel</p>
+        </div>
+      </div>
+    </div>
+    <nav class="flex-1 p-4 space-y-1 overflow-y-auto">
+      <p class="text-xs text-slate-600 uppercase tracking-wider font-600 px-2 mb-3" style="font-weight:600;">Main Menu</p>
+      <a href="dashboard.html" class="sidebar-link"><span class="material-icons-round text-[20px]">dashboard</span> Dashboard</a>
+      <a href="users.html" class="sidebar-link"><span class="material-icons-round text-[20px]">people</span> All Users</a>
+      <a href="add-user.html" class="sidebar-link"><span class="material-icons-round text-[20px]">person_add</span> Add User</a>
+      <a href="pending-approvals.html" class="sidebar-link active">
+        <span class="material-icons-round text-[20px]">pending_actions</span> Pending Approvals
+        <span class="ml-auto bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-600 pending-badge" style="font-weight:600;">3</span>
+      </a>
+      <div class="pt-2 pb-1"><p class="text-xs text-slate-600 uppercase tracking-wider font-600 px-2 mb-3" style="font-weight:600;">Academic</p></div>
+      <a href="subjects.html" class="sidebar-link"><span class="material-icons-round text-[20px]">menu_book</span> Subjects</a>
+      <a href="branches.html" class="sidebar-link"><span class="material-icons-round text-[20px]">account_tree</span> Branches</a>
+      <a href="faculty-assignments.html" class="sidebar-link"><span class="material-icons-round text-[20px]">assignment_ind</span> Faculty Assignments</a>
+      <a href="attendance-reports.html" class="sidebar-link"><span class="material-icons-round text-[20px]">bar_chart</span> Attendance Reports</a>
+    </nav>
+    <div class="p-4 border-t border-slate-800">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center text-sm font-700 text-white" style="font-weight:700;">RK</div>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-600 text-slate-200 truncate" style="font-weight:600;">Rajesh Kumar</p>
+          <p class="text-xs text-slate-500 truncate">Administrator</p>
+        </div>
+        <button class="text-slate-500 hover:text-red-400 transition-colors"><span class="material-icons-round text-[20px]">logout</span></button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="ml-64 min-h-screen p-8">
+    <!-- Top Bar -->
+    <div class="flex items-center justify-between mb-8 fade-in">
+      <div>
+        <div class="flex items-center gap-3">
+          <h2 class="text-2xl font-800 text-white" style="font-weight:800;">Pending Approvals</h2>
+          <span class="bg-red-500/20 border border-red-500/40 text-red-400 text-sm font-700 px-3 py-0.5 rounded-full pending-badge" style="font-weight:700;">3 Pending</span>
+        </div>
+        <p class="text-slate-400 text-sm mt-1">Review and approve or reject new user registrations</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <button class="px-4 py-2.5 rounded-xl border border-emerald-500/30 text-emerald-400 text-sm font-600 hover:bg-emerald-500/10 transition-colors flex items-center gap-2" style="font-weight:600;">
+          <span class="material-icons-round text-[16px]">done_all</span> Approve All
+        </button>
+      </div>
+    </div>
+
+    <!-- Info Banner -->
+    <div class="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4 mb-7 flex items-start gap-3 fade-in" style="animation-delay:0.05s;">
+      <span class="material-icons-round text-amber-400 text-[20px] flex-shrink-0 mt-0.5">info</span>
+      <p class="text-sm text-amber-300">These users have registered via the invite link but require admin approval before they can access the system. Please review their details carefully.</p>
+    </div>
+
+    <!-- Pending User Cards -->
+    <div class="grid grid-cols-3 gap-6 fade-in" style="animation-delay:0.1s;">
+
+      <!-- Card 1: Student -->
+      <div class="approval-card p-6">
+        <!-- Header -->
+        <div class="flex items-start justify-between mb-5">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-lg font-800 text-white" style="font-weight:800;">SV</div>
+            <div>
+              <h3 class="text-base font-700 text-white" style="font-weight:700;">Sarthak Verma</h3>
+              <p class="text-xs text-slate-400">sarthak.verma@techno.edu</p>
+            </div>
+          </div>
+          <span class="badge-blue">Student</span>
+        </div>
+
+        <!-- Details -->
+        <div class="space-y-2.5 mb-5">
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px]">account_tree</span> Branch</span>
+            <span class="text-slate-300 font-500" style="font-weight:500;">Computer Science (CSE)</span>
+          </div>
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px]">class</span> Semester</span>
+            <span class="text-slate-300 font-500" style="font-weight:500;">4th Semester</span>
+          </div>
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px]">badge</span> Roll No</span>
+            <span class="text-slate-300 font-500" style="font-weight:500;">CS21006</span>
+          </div>
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px]">event</span> Registered</span>
+            <span class="text-slate-300 font-500" style="font-weight:500;">June 4, 2026</span>
+          </div>
+        </div>
+
+        <!-- Via whitelist badge -->
+        <div class="flex items-center gap-1.5 text-xs text-violet-400 bg-violet-500/10 border border-violet-500/20 rounded-lg px-3 py-2 mb-5">
+          <span class="material-icons-round text-[14px]">verified</span>
+          Registered via whitelist invite
+        </div>
+
+        <!-- Actions -->
+        <div class="flex items-center gap-3">
+          <button class="flex-1 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-sm font-600 hover:bg-emerald-500/25 transition-colors flex items-center justify-center gap-2" style="font-weight:600;">
+            <span class="material-icons-round text-[16px]">check</span> Approve
+          </button>
+          <button class="flex-1 py-2.5 rounded-xl bg-transparent border border-red-500/30 text-red-400 text-sm font-600 hover:bg-red-500/10 transition-colors flex items-center justify-center gap-2" style="font-weight:600;">
+            <span class="material-icons-round text-[16px]">close</span> Reject
+          </button>
+        </div>
+      </div>
+
+      <!-- Card 2: Faculty -->
+      <div class="approval-card p-6">
+        <div class="flex items-start justify-between mb-5">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-full bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center text-lg font-800 text-white" style="font-weight:800;">NP</div>
+            <div>
+              <h3 class="text-base font-700 text-white" style="font-weight:700;">Dr. Neha Pillai</h3>
+              <p class="text-xs text-slate-400">neha.pillai@techno.edu</p>
+            </div>
+          </div>
+          <span class="badge-yellow">Faculty</span>
+        </div>
+        <div class="space-y-2.5 mb-5">
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px]">business</span> Department</span>
+            <span class="text-slate-300 font-500" style="font-weight:500;">Computer Science</span>
+          </div>
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px]">badge</span> Emp ID</span>
+            <span class="text-slate-300 font-500" style="font-weight:500;">FAC-2024-019</span>
+          </div>
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px]">work</span> Designation</span>
+            <span class="text-slate-300 font-500" style="font-weight:500;">Assistant Professor</span>
+          </div>
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px]">event</span> Registered</span>
+            <span class="text-slate-300 font-500" style="font-weight:500;">June 3, 2026</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 text-xs text-violet-400 bg-violet-500/10 border border-violet-500/20 rounded-lg px-3 py-2 mb-5">
+          <span class="material-icons-round text-[14px]">verified</span>
+          Registered via whitelist invite
+        </div>
+        <div class="flex items-center gap-3">
+          <button class="flex-1 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-sm font-600 hover:bg-emerald-500/25 transition-colors flex items-center justify-center gap-2" style="font-weight:600;">
+            <span class="material-icons-round text-[16px]">check</span> Approve
+          </button>
+          <button class="flex-1 py-2.5 rounded-xl bg-transparent border border-red-500/30 text-red-400 text-sm font-600 hover:bg-red-500/10 transition-colors flex items-center justify-center gap-2" style="font-weight:600;">
+            <span class="material-icons-round text-[16px]">close</span> Reject
+          </button>
+        </div>
+      </div>
+
+      <!-- Card 3: Student -->
+      <div class="approval-card p-6">
+        <div class="flex items-start justify-between mb-5">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-full bg-gradient-to-br from-pink-500 to-rose-500 flex items-center justify-center text-lg font-800 text-white" style="font-weight:800;">KR</div>
+            <div>
+              <h3 class="text-base font-700 text-white" style="font-weight:700;">Kavya Reddy</h3>
+              <p class="text-xs text-slate-400">kavya.reddy@techno.edu</p>
+            </div>
+          </div>
+          <span class="badge-blue">Student</span>
+        </div>
+        <div class="space-y-2.5 mb-5">
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px]">account_tree</span> Branch</span>
+            <span class="text-slate-300 font-500" style="font-weight:500;">Information Technology (IT)</span>
+          </div>
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px]">class</span> Semester</span>
+            <span class="text-slate-300 font-500" style="font-weight:500;">2nd Semester</span>
+          </div>
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px]">badge</span> Roll No</span>
+            <span class="text-slate-300 font-500" style="font-weight:500;">IT23005</span>
+          </div>
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px]">event</span> Registered</span>
+            <span class="text-slate-300 font-500" style="font-weight:500;">June 4, 2026</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 text-xs text-violet-400 bg-violet-500/10 border border-violet-500/20 rounded-lg px-3 py-2 mb-5">
+          <span class="material-icons-round text-[14px]">verified</span>
+          Registered via whitelist invite
+        </div>
+        <div class="flex items-center gap-3">
+          <button class="flex-1 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-sm font-600 hover:bg-emerald-500/25 transition-colors flex items-center justify-center gap-2" style="font-weight:600;">
+            <span class="material-icons-round text-[16px]">check</span> Approve
+          </button>
+          <button class="flex-1 py-2.5 rounded-xl bg-transparent border border-red-500/30 text-red-400 text-sm font-600 hover:bg-red-500/10 transition-colors flex items-center justify-center gap-2" style="font-weight:600;">
+            <span class="material-icons-round text-[16px]">close</span> Reject
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Empty State (shown after all approved) -->
+    <!-- Uncomment if needed: 
+    <div class="flex flex-col items-center justify-center py-24 text-center">
+      <div class="w-20 h-20 rounded-full bg-emerald-500/10 flex items-center justify-center mb-4">
+        <span class="material-icons-round text-emerald-400 text-[40px]">check_circle</span>
+      </div>
+      <h3 class="text-lg font-700 text-white mb-2">All caught up!</h3>
+      <p class="text-slate-400 text-sm">No pending approvals at the moment.</p>
+    </div>
+    -->
+  </main>
+</body>
+</html>

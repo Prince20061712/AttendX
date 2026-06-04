@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Add User — AttendX</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: { brand: { 500: '#7c3aed', 600: '#6d28d9', 400: '#a78bfa' } }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    .btn-primary { background: linear-gradient(135deg, #7c3aed, #4f46e5); transition: all 0.2s; }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 25px rgba(124, 58, 237, 0.4); }
+    .card { background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(148, 163, 184, 0.1); border-radius: 16px; }
+    .sidebar-link { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 10px; color: #94a3b8; transition: all 0.2s; font-size: 14px; font-weight: 500; }
+    .sidebar-link:hover { background: rgba(124, 58, 237, 0.15); color: #a78bfa; }
+    .sidebar-link.active { background: linear-gradient(135deg, rgba(124,58,237,0.3), rgba(79,70,229,0.3)); color: #c4b5fd; border: 1px solid rgba(124,58,237,0.3); }
+    .input-field { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 10px; color: #e2e8f0; padding: 10px 14px; width: 100%; outline: none; font-size: 14px; transition: border-color 0.2s; }
+    .input-field:focus { border-color: #7c3aed; box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.15); }
+    .select-field { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 10px; color: #e2e8f0; padding: 10px 14px; width: 100%; outline: none; font-size: 14px; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .fade-in { animation: fadeIn 0.4s ease forwards; }
+    @keyframes slideIn { from { opacity: 0; transform: translateX(100%); } to { opacity: 1; transform: translateX(0); } }
+    .toast { animation: slideIn 0.4s ease forwards; }
+    .role-card { background: rgba(15, 23, 42, 0.6); border: 2px solid rgba(148, 163, 184, 0.1); border-radius: 12px; padding: 20px; cursor: pointer; transition: all 0.2s; }
+    .role-card:hover { border-color: rgba(124, 58, 237, 0.4); background: rgba(124, 58, 237, 0.05); }
+    .role-card.selected { border-color: #7c3aed; background: rgba(124, 58, 237, 0.15); }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+
+  <a href="../index.html" class="fixed top-4 right-4 z-50 text-xs text-slate-400 hover:text-violet-400 transition-colors bg-slate-800/80 px-3 py-1.5 rounded-lg border border-slate-700">← Index</a>
+
+  <!-- Toast Notification -->
+  <div class="toast fixed top-6 right-20 z-50 flex items-center gap-3 bg-emerald-900/90 border border-emerald-500/40 rounded-xl px-5 py-3.5 shadow-2xl">
+    <div class="w-8 h-8 rounded-full bg-emerald-500/20 flex items-center justify-center">
+      <span class="material-icons-round text-emerald-400 text-[18px]">check_circle</span>
+    </div>
+    <div>
+      <p class="text-sm font-600 text-emerald-300" style="font-weight:600;">User whitelisted successfully!</p>
+      <p class="text-xs text-emerald-500">Invite email sent to the user.</p>
+    </div>
+    <button class="ml-2 text-emerald-600 hover:text-emerald-400">
+      <span class="material-icons-round text-[18px]">close</span>
+    </button>
+  </div>
+
+  <!-- Sidebar -->
+  <aside class="fixed left-0 top-0 h-full w-64 bg-slate-900 border-r border-slate-800 flex flex-col z-40">
+    <div class="p-6 border-b border-slate-800">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl btn-primary flex items-center justify-center">
+          <span class="material-icons-round text-white text-lg">bolt</span>
+        </div>
+        <div>
+          <h1 class="text-lg font-800 text-white" style="font-weight:800;">AttendX</h1>
+          <p class="text-xs text-slate-500">Admin Panel</p>
+        </div>
+      </div>
+    </div>
+    <nav class="flex-1 p-4 space-y-1 overflow-y-auto">
+      <p class="text-xs text-slate-600 uppercase tracking-wider font-600 px-2 mb-3" style="font-weight:600;">Main Menu</p>
+      <a href="dashboard.html" class="sidebar-link"><span class="material-icons-round text-[20px]">dashboard</span> Dashboard</a>
+      <a href="users.html" class="sidebar-link"><span class="material-icons-round text-[20px]">people</span> All Users</a>
+      <a href="add-user.html" class="sidebar-link active"><span class="material-icons-round text-[20px]">person_add</span> Add User</a>
+      <a href="pending-approvals.html" class="sidebar-link">
+        <span class="material-icons-round text-[20px]">pending_actions</span> Pending Approvals
+        <span class="ml-auto bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-600" style="font-weight:600;">3</span>
+      </a>
+      <div class="pt-2 pb-1"><p class="text-xs text-slate-600 uppercase tracking-wider font-600 px-2 mb-3" style="font-weight:600;">Academic</p></div>
+      <a href="subjects.html" class="sidebar-link"><span class="material-icons-round text-[20px]">menu_book</span> Subjects</a>
+      <a href="branches.html" class="sidebar-link"><span class="material-icons-round text-[20px]">account_tree</span> Branches</a>
+      <a href="faculty-assignments.html" class="sidebar-link"><span class="material-icons-round text-[20px]">assignment_ind</span> Faculty Assignments</a>
+      <a href="attendance-reports.html" class="sidebar-link"><span class="material-icons-round text-[20px]">bar_chart</span> Attendance Reports</a>
+    </nav>
+    <div class="p-4 border-t border-slate-800">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center text-sm font-700 text-white" style="font-weight:700;">RK</div>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-600 text-slate-200 truncate" style="font-weight:600;">Rajesh Kumar</p>
+          <p class="text-xs text-slate-500 truncate">Administrator</p>
+        </div>
+        <button class="text-slate-500 hover:text-red-400 transition-colors"><span class="material-icons-round text-[20px]">logout</span></button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="ml-64 min-h-screen p-8">
+    <div class="max-w-2xl">
+      <!-- Top Bar -->
+      <div class="mb-8 fade-in">
+        <div class="flex items-center gap-2 text-sm text-slate-400 mb-2">
+          <a href="users.html" class="hover:text-violet-400 transition-colors">Users</a>
+          <span class="material-icons-round text-[14px]">chevron_right</span>
+          <span class="text-slate-300">Whitelist New User</span>
+        </div>
+        <h2 class="text-2xl font-800 text-white" style="font-weight:800;">Whitelist New User</h2>
+        <p class="text-slate-400 text-sm mt-1">Add a user to the whitelist — they'll receive an invite to register.</p>
+      </div>
+
+      <!-- Form Card -->
+      <div class="card p-7 fade-in" style="animation-delay:0.1s;">
+
+        <!-- Email Section -->
+        <div class="mb-7">
+          <label class="block text-sm font-600 text-slate-300 mb-2" style="font-weight:600;">
+            Email Address <span class="text-red-400">*</span>
+          </label>
+          <div class="relative">
+            <span class="material-icons-round absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 text-[18px]">mail</span>
+            <input type="email" placeholder="e.g. student@techno.edu" class="input-field pl-11" value="sarthak.verma@techno.edu" />
+          </div>
+          <div class="flex items-start gap-2 mt-2.5 bg-blue-500/10 border border-blue-500/20 rounded-lg px-3 py-2.5">
+            <span class="material-icons-round text-blue-400 text-[16px] mt-0.5 flex-shrink-0">info</span>
+            <p class="text-xs text-blue-300">This email will be whitelisted. The user will register themselves using this email. An invite link will be sent automatically.</p>
+          </div>
+        </div>
+
+        <!-- Role Selection -->
+        <div class="mb-7">
+          <label class="block text-sm font-600 text-slate-300 mb-3" style="font-weight:600;">
+            Select Role <span class="text-red-400">*</span>
+          </label>
+          <div class="grid grid-cols-3 gap-3">
+            <!-- Student -->
+            <div class="role-card selected" onclick="selectRole(this, 'student')">
+              <div class="w-10 h-10 rounded-xl bg-blue-500/15 flex items-center justify-center mb-3">
+                <span class="material-icons-round text-blue-400 text-[22px]">school</span>
+              </div>
+              <h4 class="text-sm font-700 text-white mb-1" style="font-weight:700;">Student</h4>
+              <p class="text-xs text-slate-400 leading-relaxed">Can mark attendance, view reports and scan QR codes</p>
+              <div class="mt-3 flex items-center gap-1.5 text-xs text-violet-400">
+                <span class="material-icons-round text-[14px]">check_circle</span> Selected
+              </div>
+            </div>
+            <!-- Faculty -->
+            <div class="role-card" onclick="selectRole(this, 'faculty')">
+              <div class="w-10 h-10 rounded-xl bg-amber-500/15 flex items-center justify-center mb-3">
+                <span class="material-icons-round text-amber-400 text-[22px]">person_pin</span>
+              </div>
+              <h4 class="text-sm font-700 text-white mb-1" style="font-weight:700;">Faculty</h4>
+              <p class="text-xs text-slate-400 leading-relaxed">Can generate QR, manage classes and view student reports</p>
+            </div>
+            <!-- Admin -->
+            <div class="role-card" onclick="selectRole(this, 'admin')">
+              <div class="w-10 h-10 rounded-xl bg-violet-500/15 flex items-center justify-center mb-3">
+                <span class="material-icons-round text-violet-400 text-[22px]">admin_panel_settings</span>
+              </div>
+              <h4 class="text-sm font-700 text-white mb-1" style="font-weight:700;">Admin</h4>
+              <p class="text-xs text-slate-400 leading-relaxed">Full system access — user management & configuration</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Student Fields -->
+        <div id="student-fields">
+          <div class="grid grid-cols-2 gap-5 mb-5">
+            <div>
+              <label class="block text-sm font-600 text-slate-300 mb-2" style="font-weight:600;">Branch</label>
+              <select class="select-field">
+                <option>Computer Science (CSE)</option>
+                <option>Information Technology (IT)</option>
+                <option>Electronics & Comm (ECE)</option>
+                <option>Mechanical Engg (ME)</option>
+                <option>Civil Engineering</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-600 text-slate-300 mb-2" style="font-weight:600;">Semester</label>
+              <select class="select-field">
+                <option>1st Semester</option>
+                <option>2nd Semester</option>
+                <option>3rd Semester</option>
+                <option selected>4th Semester</option>
+                <option>5th Semester</option>
+                <option>6th Semester</option>
+                <option>7th Semester</option>
+                <option>8th Semester</option>
+              </select>
+            </div>
+          </div>
+          <div class="mb-5">
+            <label class="block text-sm font-600 text-slate-300 mb-2" style="font-weight:600;">Roll Number <span class="text-slate-500 font-400">(optional — will be auto-assigned if blank)</span></label>
+            <input type="text" placeholder="e.g. CS21006" class="input-field" />
+          </div>
+        </div>
+
+        <!-- Faculty Fields (hidden) -->
+        <div id="faculty-fields" class="hidden mb-5">
+          <div class="grid grid-cols-2 gap-5">
+            <div>
+              <label class="block text-sm font-600 text-slate-300 mb-2" style="font-weight:600;">Department</label>
+              <select class="select-field">
+                <option>Computer Science (CS)</option>
+                <option>Information Technology (IT)</option>
+                <option>Electronics (EC)</option>
+                <option>Mechanical (ME)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-600 text-slate-300 mb-2" style="font-weight:600;">Employee ID <span class="text-slate-500 font-400">(optional)</span></label>
+              <input type="text" placeholder="e.g. FAC-2024-019" class="input-field" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Note -->
+        <div class="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4 mb-7 flex items-start gap-3">
+          <span class="material-icons-round text-amber-400 text-[20px] flex-shrink-0">warning_amber</span>
+          <div>
+            <p class="text-sm font-600 text-amber-300" style="font-weight:600;">Approval Required</p>
+            <p class="text-xs text-amber-400/80 mt-1">After the user registers using the invite link, their account will need admin approval before they can log in.</p>
+          </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="flex items-center gap-4">
+          <button class="btn-primary flex-1 py-3 rounded-xl text-sm font-700 text-white flex items-center justify-center gap-2" style="font-weight:700;">
+            <span class="material-icons-round text-[18px]">send</span>
+            Whitelist & Send Invite
+          </button>
+          <a href="users.html" class="px-6 py-3 rounded-xl border border-slate-700 text-slate-400 text-sm font-500 hover:border-slate-600 transition-colors" style="font-weight:500;">Cancel</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    function selectRole(el, role) {
+      document.querySelectorAll('.role-card').forEach(c => {
+        c.classList.remove('selected');
+        const check = c.querySelector('.text-violet-400');
+        if (check) check.remove();
+      });
+      el.classList.add('selected');
+      el.insertAdjacentHTML('beforeend', '<div class="mt-3 flex items-center gap-1.5 text-xs text-violet-400"><span class="material-icons-round text-[14px]">check_circle</span> Selected</div>');
+      document.getElementById('student-fields').classList.add('hidden');
+      document.getElementById('faculty-fields').classList.add('hidden');
+      if (role === 'student') document.getElementById('student-fields').classList.remove('hidden');
+      if (role === 'faculty') document.getElementById('faculty-fields').classList.remove('hidden');
+    }
+  </script>
+</body>
+</html>

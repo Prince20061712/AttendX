@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manual Attendance — AttendX</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: { brand: { 500: '#7c3aed', 600: '#6d28d9', 400: '#a78bfa' } }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    .gradient-text { background: linear-gradient(135deg, #a78bfa, #60a5fa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .btn-primary { background: linear-gradient(135deg, #7c3aed, #4f46e5); transition: all 0.2s; }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 25px rgba(124, 58, 237, 0.4); }
+    .card { background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(148, 163, 184, 0.1); border-radius: 16px; }
+    .sidebar-link { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 10px; color: #94a3b8; transition: all 0.2s; font-size: 14px; font-weight: 500; }
+    .sidebar-link:hover { background: rgba(124, 58, 237, 0.15); color: #a78bfa; }
+    .sidebar-link.active { background: linear-gradient(135deg, rgba(124,58,237,0.3), rgba(79,70,229,0.3)); color: #c4b5fd; border: 1px solid rgba(124,58,237,0.3); }
+    .badge-green { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
+    .badge-red { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
+    .badge-yellow { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
+    .input-field { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 10px; color: #e2e8f0; padding: 10px 14px; width: 100%; outline: none; font-size: 14px; transition: border-color 0.2s; }
+    .input-field:focus { border-color: #7c3aed; box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.15); }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .fade-in { animation: fadeIn 0.4s ease forwards; }
+    /* Custom Checkbox */
+    .student-row { display: flex; align-items: center; gap: 16px; padding: 12px 16px; border-radius: 12px; border: 1px solid rgba(148,163,184,0.08); transition: all 0.2s; cursor: pointer; }
+    .student-row:hover { background: rgba(124,58,237,0.06); border-color: rgba(124,58,237,0.2); }
+    .student-row.marked { background: rgba(16,185,129,0.07); border-color: rgba(16,185,129,0.25); }
+    .custom-checkbox { width: 20px; height: 20px; border-radius: 6px; border: 2px solid rgba(148,163,184,0.3); display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.2s; background: rgba(15,23,42,0.5); }
+    .custom-checkbox.checked { background: linear-gradient(135deg, #7c3aed, #4f46e5); border-color: #7c3aed; }
+    .custom-checkbox.already { background: linear-gradient(135deg, #10b981, #059669); border-color: #10b981; }
+    .search-input { background: rgba(15,23,42,0.7); border: 1px solid rgba(148,163,184,0.2); border-radius: 10px; color: #e2e8f0; padding: 8px 14px 8px 40px; outline: none; font-size: 14px; width: 100%; }
+    .search-input:focus { border-color: #7c3aed; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+
+  <a href="../index.html" class="fixed top-4 right-4 z-50 text-xs text-slate-400 hover:text-slate-200 bg-slate-800/80 px-3 py-1.5 rounded-full border border-slate-700 transition-all">← Index</a>
+
+  <!-- Sidebar -->
+  <aside class="fixed left-0 top-0 h-full w-64 bg-slate-900 border-r border-slate-800 flex flex-col z-40">
+    <div class="p-6 border-b border-slate-800">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl btn-primary flex items-center justify-center shadow-lg">
+          <span class="material-icons-round text-white text-lg">bolt</span>
+        </div>
+        <span class="text-xl font-bold gradient-text">AttendX</span>
+      </div>
+      <p class="text-xs text-slate-500 mt-1 ml-12">Faculty Portal</p>
+    </div>
+    <nav class="flex-1 p-4 space-y-1 overflow-y-auto">
+      <a href="dashboard.html" class="sidebar-link"><span class="material-icons-round text-[20px]">dashboard</span> Dashboard</a>
+      <a href="generate-qr.html" class="sidebar-link"><span class="material-icons-round text-[20px]">qr_code_2</span> Generate QR</a>
+      <a href="active-sessions.html" class="sidebar-link"><span class="material-icons-round text-[20px]">sensors</span> Active Sessions</a>
+      <a href="attendance-records.html" class="sidebar-link"><span class="material-icons-round text-[20px]">fact_check</span> Attendance Records</a>
+      <a href="manual-attendance.html" class="sidebar-link active"><span class="material-icons-round text-[20px]">edit_note</span> Manual Attendance</a>
+      <a href="profile.html" class="sidebar-link"><span class="material-icons-round text-[20px]">account_circle</span> My Profile</a>
+    </nav>
+    <div class="p-4 border-t border-slate-800">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center text-sm font-bold text-white flex-shrink-0">PS</div>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-600 text-slate-200 truncate">Dr. Priya Sharma</p>
+          <p class="text-xs text-slate-500 truncate">Faculty — CS Dept</p>
+        </div>
+        <button class="text-slate-500 hover:text-red-400 transition-colors">
+          <span class="material-icons-round text-[20px]">logout</span>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="ml-64 min-h-screen p-8">
+    <!-- Header -->
+    <div class="mb-8 fade-in">
+      <div class="flex items-center gap-2 text-sm text-slate-500 mb-2">
+        <a href="dashboard.html" class="hover:text-slate-300 transition-colors">Dashboard</a>
+        <span class="material-icons-round text-[14px]">chevron_right</span>
+        <span class="text-slate-300">Manual Attendance</span>
+      </div>
+      <h1 class="text-3xl font-800 text-slate-100">Mark Manual Attendance</h1>
+      <p class="text-slate-400 mt-1">Manually record attendance when QR sessions are not possible</p>
+    </div>
+
+    <!-- Warning Banner -->
+    <div class="mb-6 flex items-center gap-3 p-4 rounded-xl bg-amber-500/10 border border-amber-500/25 fade-in" style="animation-delay:0.05s">
+      <span class="material-icons-round text-amber-400 text-[22px]">admin_panel_settings</span>
+      <div>
+        <p class="text-sm font-600 text-amber-300">Manual entries are logged and visible to administrators</p>
+        <p class="text-xs text-slate-400 mt-0.5">All manual attendance records include a timestamp, your ID, and the reason provided. Use only when necessary.</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-5 gap-8 fade-in" style="animation-delay:0.1s">
+
+      <!-- LEFT: Form (2 cols) -->
+      <div class="col-span-2 space-y-5">
+
+        <!-- Session Details Card -->
+        <div class="card p-6">
+          <h3 class="text-sm font-700 text-slate-300 uppercase tracking-wider mb-5">Session Details</h3>
+
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs font-600 text-slate-400 mb-2 uppercase tracking-wide">Subject</label>
+              <div class="relative">
+                <select class="input-field appearance-none pr-10 cursor-pointer">
+                  <option>Data Structures (CS201)</option>
+                  <option>Algorithms (CS202)</option>
+                  <option>Database Systems (CS203)</option>
+                  <option>Operating Systems (CS204)</option>
+                </select>
+                <span class="material-icons-round text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 text-[18px] pointer-events-none">expand_more</span>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-600 text-slate-400 mb-2 uppercase tracking-wide">Date</label>
+              <input type="date" value="2026-06-04" class="input-field cursor-pointer">
+            </div>
+
+            <div>
+              <label class="block text-xs font-600 text-slate-400 mb-2 uppercase tracking-wide">Class Type</label>
+              <div class="relative">
+                <select class="input-field appearance-none pr-10 cursor-pointer">
+                  <option>Lecture</option>
+                  <option>Lab</option>
+                  <option>Tutorial</option>
+                </select>
+                <span class="material-icons-round text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 text-[18px] pointer-events-none">expand_more</span>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-600 text-slate-400 mb-2 uppercase tracking-wide">Reason for Manual Entry</label>
+              <textarea class="input-field resize-none" rows="4" placeholder="e.g., QR system was unavailable, power outage, field visit, etc."></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- Summary Card -->
+        <div class="card p-5">
+          <h3 class="text-sm font-700 text-slate-300 mb-4">Entry Summary</h3>
+          <div class="space-y-3">
+            <div class="flex justify-between text-sm">
+              <span class="text-slate-400">Total Students</span>
+              <span class="text-slate-200 font-600" id="totalCount">10</span>
+            </div>
+            <div class="flex justify-between text-sm">
+              <span class="text-slate-400">Marked Present</span>
+              <span class="text-emerald-400 font-700" id="presentCount">6</span>
+            </div>
+            <div class="flex justify-between text-sm">
+              <span class="text-slate-400">Absent</span>
+              <span class="text-red-400 font-600" id="absentCount">4</span>
+            </div>
+            <div class="w-full bg-slate-700/50 rounded-full h-2 mt-2">
+              <div class="h-2 rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400 transition-all" style="width:60%" id="progressBar"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Submit Button -->
+        <button class="btn-primary w-full py-4 rounded-2xl text-white font-700 text-base flex items-center justify-center gap-3 shadow-xl">
+          <span class="material-icons-round text-[20px]">check_circle</span>
+          Submit Attendance
+        </button>
+        <button class="w-full py-3 rounded-xl border border-slate-600/50 text-slate-400 font-500 text-sm hover:border-slate-500 hover:text-slate-300 transition-all">
+          Cancel
+        </button>
+      </div>
+
+      <!-- RIGHT: Student List (3 cols) -->
+      <div class="col-span-3">
+        <div class="card p-6">
+          <div class="flex items-center justify-between mb-5">
+            <h3 class="text-base font-700 text-slate-100">Student List — CS201</h3>
+            <div class="flex items-center gap-3">
+              <button onclick="markAll(true)" class="text-xs px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-500 hover:bg-emerald-500/25 transition-all">Mark All Present</button>
+              <button onclick="markAll(false)" class="text-xs px-3 py-1.5 rounded-lg bg-slate-700/50 border border-slate-600/50 text-slate-400 font-500 hover:bg-slate-700 transition-all">Clear All</button>
+            </div>
+          </div>
+
+          <!-- Search -->
+          <div class="relative mb-4">
+            <span class="material-icons-round text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 text-[18px]">search</span>
+            <input type="text" placeholder="Search student name or roll number..." class="search-input">
+          </div>
+
+          <!-- Student Rows -->
+          <div class="space-y-2" id="studentList">
+
+            <!-- Already marked (pre-marked from earlier session) -->
+            <div class="student-row marked" onclick="toggleStudent(this)">
+              <div class="custom-checkbox already">
+                <span class="material-icons-round text-white text-[14px]">check</span>
+              </div>
+              <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-700 text-white flex-shrink-0" style="background: linear-gradient(135deg, #7c3aed, #4f46e5);">RP</div>
+              <div class="flex-1">
+                <p class="text-sm font-600 text-emerald-300">Rohit Patel</p>
+                <p class="text-xs text-slate-500">CS21001</p>
+              </div>
+              <div class="text-right">
+                <p class="text-xs text-emerald-400 font-600">83%</p>
+                <p class="text-xs text-slate-600">attendance</p>
+              </div>
+              <span class="badge-green text-xs">Pre-marked</span>
+            </div>
+
+            <div class="student-row marked" onclick="toggleStudent(this)">
+              <div class="custom-checkbox already">
+                <span class="material-icons-round text-white text-[14px]">check</span>
+              </div>
+              <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-700 text-white flex-shrink-0" style="background: linear-gradient(135deg, #0ea5e9, #6366f1);">AS</div>
+              <div class="flex-1">
+                <p class="text-sm font-600 text-emerald-300">Ananya Singh</p>
+                <p class="text-xs text-slate-500">CS21002</p>
+              </div>
+              <div class="text-right">
+                <p class="text-xs text-emerald-400 font-600">75%</p>
+                <p class="text-xs text-slate-600">attendance</p>
+              </div>
+              <span class="badge-green text-xs">Pre-marked</span>
+            </div>
+
+            <!-- Unchecked students -->
+            <div class="student-row" onclick="toggleStudent(this)">
+              <div class="custom-checkbox">
+              </div>
+              <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-700 text-white flex-shrink-0" style="background: linear-gradient(135deg, #10b981, #0ea5e9);">VD</div>
+              <div class="flex-1">
+                <p class="text-sm font-600 text-slate-200">Vikram Das</p>
+                <p class="text-xs text-slate-500">CS21003</p>
+              </div>
+              <div class="text-right">
+                <p class="text-xs text-amber-400 font-600">66%</p>
+                <p class="text-xs text-slate-600">attendance</p>
+              </div>
+              <span class="badge-yellow text-xs">At Risk</span>
+            </div>
+
+            <div class="student-row" onclick="toggleStudent(this)">
+              <div class="custom-checkbox">
+              </div>
+              <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-700 text-white flex-shrink-0" style="background: linear-gradient(135deg, #f59e0b, #ef4444);">MN</div>
+              <div class="flex-1">
+                <p class="text-sm font-600 text-slate-200">Meera Nair</p>
+                <p class="text-xs text-slate-500">CS21004</p>
+              </div>
+              <div class="text-right">
+                <p class="text-xs text-red-400 font-600">54%</p>
+                <p class="text-xs text-slate-600">attendance</p>
+              </div>
+              <span class="badge-red text-xs">Critical</span>
+            </div>
+
+            <div class="student-row" onclick="toggleStudent(this)">
+              <div class="custom-checkbox checked">
+                <span class="material-icons-round text-white text-[14px]">check</span>
+              </div>
+              <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-700 text-white flex-shrink-0" style="background: linear-gradient(135deg, #ec4899, #8b5cf6);">AJ</div>
+              <div class="flex-1">
+                <p class="text-sm font-600 text-slate-200">Aditya Joshi</p>
+                <p class="text-xs text-slate-500">CS21005</p>
+              </div>
+              <div class="text-right">
+                <p class="text-xs text-emerald-400 font-600">87%</p>
+                <p class="text-xs text-slate-600">attendance</p>
+              </div>
+              <span class="badge-green text-xs">Good</span>
+            </div>
+
+            <div class="student-row" onclick="toggleStudent(this)">
+              <div class="custom-checkbox checked">
+                <span class="material-icons-round text-white text-[14px]">check</span>
+              </div>
+              <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-700 text-white flex-shrink-0" style="background: linear-gradient(135deg, #06b6d4, #3b82f6);">KR</div>
+              <div class="flex-1">
+                <p class="text-sm font-600 text-slate-200">Kavya Reddy</p>
+                <p class="text-xs text-slate-500">CS21006</p>
+              </div>
+              <div class="text-right">
+                <p class="text-xs text-amber-400 font-600">70%</p>
+                <p class="text-xs text-slate-600">attendance</p>
+              </div>
+              <span class="badge-yellow text-xs">At Risk</span>
+            </div>
+
+            <div class="student-row" onclick="toggleStudent(this)">
+              <div class="custom-checkbox checked">
+                <span class="material-icons-round text-white text-[14px]">check</span>
+              </div>
+              <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-700 text-white flex-shrink-0" style="background: linear-gradient(135deg, #a855f7, #ec4899);">SK</div>
+              <div class="flex-1">
+                <p class="text-sm font-600 text-slate-200">Suresh Kumar</p>
+                <p class="text-xs text-slate-500">CS21007</p>
+              </div>
+              <div class="text-right">
+                <p class="text-xs text-emerald-400 font-600">91%</p>
+                <p class="text-xs text-slate-600">attendance</p>
+              </div>
+              <span class="badge-green text-xs">Good</span>
+            </div>
+
+            <div class="student-row" onclick="toggleStudent(this)">
+              <div class="custom-checkbox">
+              </div>
+              <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-700 text-white flex-shrink-0" style="background: linear-gradient(135deg, #84cc16, #22d3ee);">PT</div>
+              <div class="flex-1">
+                <p class="text-sm font-600 text-slate-200">Pooja Tiwari</p>
+                <p class="text-xs text-slate-500">CS21008</p>
+              </div>
+              <div class="text-right">
+                <p class="text-xs text-emerald-400 font-600">79%</p>
+                <p class="text-xs text-slate-600">attendance</p>
+              </div>
+              <span class="badge-green text-xs">Good</span>
+            </div>
+
+            <div class="student-row" onclick="toggleStudent(this)">
+              <div class="custom-checkbox checked">
+                <span class="material-icons-round text-white text-[14px]">check</span>
+              </div>
+              <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-700 text-white flex-shrink-0" style="background: linear-gradient(135deg, #f97316, #eab308);">RG</div>
+              <div class="flex-1">
+                <p class="text-sm font-600 text-slate-200">Rahul Gupta</p>
+                <p class="text-xs text-slate-500">CS21009</p>
+              </div>
+              <div class="text-right">
+                <p class="text-xs text-emerald-400 font-600">85%</p>
+                <p class="text-xs text-slate-600">attendance</p>
+              </div>
+              <span class="badge-green text-xs">Good</span>
+            </div>
+
+            <div class="student-row" onclick="toggleStudent(this)">
+              <div class="custom-checkbox">
+              </div>
+              <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-700 text-white flex-shrink-0" style="background: linear-gradient(135deg, #64748b, #94a3b8);">NB</div>
+              <div class="flex-1">
+                <p class="text-sm font-600 text-slate-200">Neha Bansal</p>
+                <p class="text-xs text-slate-500">CS21010</p>
+              </div>
+              <div class="text-right">
+                <p class="text-xs text-red-400 font-600">58%</p>
+                <p class="text-xs text-slate-600">attendance</p>
+              </div>
+              <span class="badge-red text-xs">Critical</span>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    function toggleStudent(row) {
+      const cb = row.querySelector('.custom-checkbox');
+      if (cb.classList.contains('already')) return; // pre-marked can't be toggled
+      const isChecked = cb.classList.contains('checked');
+      if (isChecked) {
+        cb.classList.remove('checked');
+        cb.innerHTML = '';
+      } else {
+        cb.classList.add('checked');
+        cb.innerHTML = '<span class="material-icons-round text-white text-[14px]">check</span>';
+      }
+      updateCounts();
+    }
+
+    function markAll(present) {
+      document.querySelectorAll('.student-row').forEach(row => {
+        const cb = row.querySelector('.custom-checkbox');
+        if (cb.classList.contains('already')) return;
+        if (present) {
+          cb.classList.add('checked');
+          cb.innerHTML = '<span class="material-icons-round text-white text-[14px]">check</span>';
+        } else {
+          cb.classList.remove('checked');
+          cb.innerHTML = '';
+        }
+      });
+      updateCounts();
+    }
+
+    function updateCounts() {
+      const total = document.querySelectorAll('.student-row').length;
+      const present = document.querySelectorAll('.custom-checkbox.checked, .custom-checkbox.already').length;
+      const absent = total - present;
+      document.getElementById('totalCount').textContent = total;
+      document.getElementById('presentCount').textContent = present;
+      document.getElementById('absentCount').textContent = absent;
+      document.getElementById('progressBar').style.width = Math.round((present / total) * 100) + '%';
+    }
+  </script>
+</body>
+</html>

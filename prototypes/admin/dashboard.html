@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — AttendX</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            brand: { 500: '#7c3aed', 600: '#6d28d9', 400: '#a78bfa' }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    .glass { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(148, 163, 184, 0.1); }
+    .gradient-text { background: linear-gradient(135deg, #a78bfa, #60a5fa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .btn-primary { background: linear-gradient(135deg, #7c3aed, #4f46e5); transition: all 0.2s; }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 25px rgba(124, 58, 237, 0.4); }
+    .card { background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(148, 163, 184, 0.1); border-radius: 16px; }
+    .sidebar-link { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 10px; color: #94a3b8; transition: all 0.2s; font-size: 14px; font-weight: 500; }
+    .sidebar-link:hover { background: rgba(124, 58, 237, 0.15); color: #a78bfa; }
+    .sidebar-link.active { background: linear-gradient(135deg, rgba(124,58,237,0.3), rgba(79,70,229,0.3)); color: #c4b5fd; border: 1px solid rgba(124,58,237,0.3); }
+    .stat-card { background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(148, 163, 184, 0.1); border-radius: 14px; padding: 20px; }
+    .input-field { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 10px; color: #e2e8f0; padding: 10px 14px; width: 100%; outline: none; font-size: 14px; transition: border-color 0.2s; }
+    .input-field:focus { border-color: #7c3aed; box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.15); }
+    .badge-green { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
+    .badge-red { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
+    .badge-yellow { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
+    .badge-blue { background: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
+    .table-row:hover { background: rgba(124, 58, 237, 0.05); }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .fade-in { animation: fadeIn 0.4s ease forwards; }
+    .progress-bar { height: 6px; border-radius: 3px; background: rgba(148, 163, 184, 0.1); overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: 3px; transition: width 1s ease; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+
+  <!-- Back to Index -->
+  <a href="../index.html" class="fixed top-4 right-4 z-50 text-xs text-slate-400 hover:text-brand-400 transition-colors bg-slate-800/80 px-3 py-1.5 rounded-lg border border-slate-700">← Index</a>
+
+  <!-- Sidebar -->
+  <aside class="fixed left-0 top-0 h-full w-64 bg-slate-900 border-r border-slate-800 flex flex-col z-40">
+    <!-- Logo -->
+    <div class="p-6 border-b border-slate-800">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl btn-primary flex items-center justify-center">
+          <span class="material-icons-round text-white text-lg">bolt</span>
+        </div>
+        <div>
+          <h1 class="text-lg font-800 text-white" style="font-weight:800;">AttendX</h1>
+          <p class="text-xs text-slate-500">Admin Panel</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Nav -->
+    <nav class="flex-1 p-4 space-y-1 overflow-y-auto">
+      <p class="text-xs text-slate-600 uppercase tracking-wider font-600 px-2 mb-3" style="font-weight:600;">Main Menu</p>
+      <a href="dashboard.html" class="sidebar-link active">
+        <span class="material-icons-round text-[20px]">dashboard</span> Dashboard
+      </a>
+      <a href="users.html" class="sidebar-link">
+        <span class="material-icons-round text-[20px]">people</span> All Users
+      </a>
+      <a href="add-user.html" class="sidebar-link">
+        <span class="material-icons-round text-[20px]">person_add</span> Add User
+      </a>
+      <a href="pending-approvals.html" class="sidebar-link">
+        <span class="material-icons-round text-[20px]">pending_actions</span> Pending Approvals
+        <span class="ml-auto bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-600" style="font-weight:600;">3</span>
+      </a>
+      <div class="pt-2 pb-1">
+        <p class="text-xs text-slate-600 uppercase tracking-wider font-600 px-2 mb-3" style="font-weight:600;">Academic</p>
+      </div>
+      <a href="subjects.html" class="sidebar-link">
+        <span class="material-icons-round text-[20px]">menu_book</span> Subjects
+      </a>
+      <a href="branches.html" class="sidebar-link">
+        <span class="material-icons-round text-[20px]">account_tree</span> Branches
+      </a>
+      <a href="faculty-assignments.html" class="sidebar-link">
+        <span class="material-icons-round text-[20px]">assignment_ind</span> Faculty Assignments
+      </a>
+      <a href="attendance-reports.html" class="sidebar-link">
+        <span class="material-icons-round text-[20px]">bar_chart</span> Attendance Reports
+      </a>
+    </nav>
+
+    <!-- User Info -->
+    <div class="p-4 border-t border-slate-800">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center text-sm font-700 text-white" style="font-weight:700;">RK</div>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-600 text-slate-200 truncate" style="font-weight:600;">Rajesh Kumar</p>
+          <p class="text-xs text-slate-500 truncate">Administrator</p>
+        </div>
+        <button class="text-slate-500 hover:text-red-400 transition-colors">
+          <span class="material-icons-round text-[20px]">logout</span>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="ml-64 min-h-screen p-8">
+    <!-- Top Bar -->
+    <div class="flex items-start justify-between mb-8 fade-in">
+      <div>
+        <h2 class="text-2xl font-800 text-white" style="font-weight:800;">Good morning, Rajesh 👋</h2>
+        <p class="text-slate-400 text-sm mt-1">Wednesday, June 4, 2026 · Techno Institute of Engineering</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <div class="glass px-4 py-2 rounded-xl flex items-center gap-2 text-sm text-slate-300">
+          <span class="material-icons-round text-emerald-400 text-[16px]">fiber_manual_record</span>
+          System Online
+        </div>
+        <button class="btn-primary px-4 py-2 rounded-xl text-sm font-600 text-white flex items-center gap-2" style="font-weight:600;">
+          <span class="material-icons-round text-[16px]">refresh</span> Refresh
+        </button>
+      </div>
+    </div>
+
+    <!-- Stats Row 1 -->
+    <div class="grid grid-cols-4 gap-5 mb-6 fade-in" style="animation-delay:0.1s;">
+      <!-- Total Students -->
+      <div class="stat-card">
+        <div class="flex items-start justify-between mb-4">
+          <div>
+            <p class="text-slate-400 text-xs font-500 uppercase tracking-wider" style="font-weight:500;">Total Students</p>
+            <p class="text-3xl font-800 text-white mt-1" style="font-weight:800;">248</p>
+          </div>
+          <div class="w-11 h-11 rounded-xl bg-blue-500/15 flex items-center justify-center">
+            <span class="material-icons-round text-blue-400 text-[22px]">people</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-1 text-xs text-emerald-400">
+          <span class="material-icons-round text-[14px]">trending_up</span>
+          +12 this month
+        </div>
+      </div>
+
+      <!-- Total Faculty -->
+      <div class="stat-card">
+        <div class="flex items-start justify-between mb-4">
+          <div>
+            <p class="text-slate-400 text-xs font-500 uppercase tracking-wider" style="font-weight:500;">Total Faculty</p>
+            <p class="text-3xl font-800 text-white mt-1" style="font-weight:800;">18</p>
+          </div>
+          <div class="w-11 h-11 rounded-xl bg-violet-500/15 flex items-center justify-center">
+            <span class="material-icons-round text-violet-400 text-[22px]">school</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-1 text-xs text-emerald-400">
+          <span class="material-icons-round text-[14px]">trending_up</span>
+          +2 this month
+        </div>
+      </div>
+
+      <!-- Pending Approvals -->
+      <div class="stat-card">
+        <div class="flex items-start justify-between mb-4">
+          <div>
+            <p class="text-slate-400 text-xs font-500 uppercase tracking-wider" style="font-weight:500;">Pending Approvals</p>
+            <p class="text-3xl font-800 text-white mt-1" style="font-weight:800;">3</p>
+          </div>
+          <div class="w-11 h-11 rounded-xl bg-amber-500/15 flex items-center justify-center">
+            <span class="material-icons-round text-amber-400 text-[22px]">pending_actions</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-1 text-xs text-amber-400">
+          <span class="material-icons-round text-[14px]">schedule</span>
+          Awaiting review
+        </div>
+      </div>
+
+      <!-- Locked Accounts -->
+      <div class="stat-card">
+        <div class="flex items-start justify-between mb-4">
+          <div>
+            <p class="text-slate-400 text-xs font-500 uppercase tracking-wider" style="font-weight:500;">Locked Accounts</p>
+            <p class="text-3xl font-800 text-white mt-1" style="font-weight:800;">2</p>
+          </div>
+          <div class="w-11 h-11 rounded-xl bg-red-500/15 flex items-center justify-center">
+            <span class="material-icons-round text-red-400 text-[22px]">lock</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-1 text-xs text-red-400">
+          <span class="material-icons-round text-[14px]">warning</span>
+          Needs attention
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats Row 2 -->
+    <div class="grid grid-cols-3 gap-5 mb-6 fade-in" style="animation-delay:0.2s;">
+      <!-- Face Registered -->
+      <div class="stat-card">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <div class="w-9 h-9 rounded-xl bg-emerald-500/15 flex items-center justify-center">
+              <span class="material-icons-round text-emerald-400 text-[18px]">face</span>
+            </div>
+            <div>
+              <p class="text-xs text-slate-400 font-500" style="font-weight:500;">Face Registered</p>
+              <p class="text-lg font-700 text-white" style="font-weight:700;">201 <span class="text-slate-500 text-sm font-400">/ 248</span></p>
+            </div>
+          </div>
+          <span class="text-emerald-400 text-sm font-600" style="font-weight:600;">81%</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill bg-gradient-to-r from-emerald-500 to-teal-400" style="width:81%;"></div>
+        </div>
+        <p class="text-xs text-slate-500 mt-2">47 students pending face registration</p>
+      </div>
+
+      <!-- Active Today -->
+      <div class="stat-card">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <div class="w-9 h-9 rounded-xl bg-teal-500/15 flex items-center justify-center">
+              <span class="material-icons-round text-teal-400 text-[18px]">wifi</span>
+            </div>
+            <div>
+              <p class="text-xs text-slate-400 font-500" style="font-weight:500;">Active Today</p>
+              <p class="text-lg font-700 text-white" style="font-weight:700;">142</p>
+            </div>
+          </div>
+          <span class="badge-green">57%</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill bg-gradient-to-r from-teal-500 to-cyan-400" style="width:57%;"></div>
+        </div>
+        <p class="text-xs text-slate-500 mt-2">Users logged in today</p>
+      </div>
+
+      <!-- New This Week -->
+      <div class="stat-card">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <div class="w-9 h-9 rounded-xl bg-indigo-500/15 flex items-center justify-center">
+              <span class="material-icons-round text-indigo-400 text-[18px]">person_add</span>
+            </div>
+            <div>
+              <p class="text-xs text-slate-400 font-500" style="font-weight:500;">New This Week</p>
+              <p class="text-lg font-700 text-white" style="font-weight:700;">7</p>
+            </div>
+          </div>
+          <span class="badge-blue">↑ 40%</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill bg-gradient-to-r from-indigo-500 to-violet-400" style="width:40%;"></div>
+        </div>
+        <p class="text-xs text-slate-500 mt-2">New registrations this week</p>
+      </div>
+    </div>
+
+    <!-- Bottom Section: Activity Table + System Health -->
+    <div class="grid grid-cols-3 gap-6 fade-in" style="animation-delay:0.3s;">
+      <!-- Recent Activity Table -->
+      <div class="col-span-2 card p-6">
+        <div class="flex items-center justify-between mb-5">
+          <h3 class="text-base font-700 text-white" style="font-weight:700;">Recent Activity</h3>
+          <button class="text-xs text-brand-400 hover:text-brand-400/80 font-500" style="font-weight:500;">View All →</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full">
+            <thead>
+              <tr class="border-b border-slate-800">
+                <th class="text-left text-xs font-600 text-slate-400 pb-3 pr-4 uppercase tracking-wider" style="font-weight:600;">Email</th>
+                <th class="text-left text-xs font-600 text-slate-400 pb-3 pr-4 uppercase tracking-wider" style="font-weight:600;">Role</th>
+                <th class="text-left text-xs font-600 text-slate-400 pb-3 pr-4 uppercase tracking-wider" style="font-weight:600;">Last Login</th>
+                <th class="text-left text-xs font-600 text-slate-400 pb-3 uppercase tracking-wider" style="font-weight:600;">Status</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/50">
+              <tr class="table-row transition-colors">
+                <td class="py-3 pr-4">
+                  <div>
+                    <p class="text-sm text-slate-200 font-500" style="font-weight:500;">rohit.patel@techno.edu</p>
+                    <p class="text-xs text-slate-500">Rohit Patel</p>
+                  </div>
+                </td>
+                <td class="py-3 pr-4"><span class="badge-blue">Student</span></td>
+                <td class="py-3 pr-4 text-sm text-slate-400">2 mins ago</td>
+                <td class="py-3"><span class="badge-green">Active</span></td>
+              </tr>
+              <tr class="table-row transition-colors">
+                <td class="py-3 pr-4">
+                  <div>
+                    <p class="text-sm text-slate-200 font-500" style="font-weight:500;">priya.sharma@techno.edu</p>
+                    <p class="text-xs text-slate-500">Dr. Priya Sharma</p>
+                  </div>
+                </td>
+                <td class="py-3 pr-4"><span class="badge-yellow">Faculty</span></td>
+                <td class="py-3 pr-4 text-sm text-slate-400">18 mins ago</td>
+                <td class="py-3"><span class="badge-green">Active</span></td>
+              </tr>
+              <tr class="table-row transition-colors">
+                <td class="py-3 pr-4">
+                  <div>
+                    <p class="text-sm text-slate-200 font-500" style="font-weight:500;">ananya.singh@techno.edu</p>
+                    <p class="text-xs text-slate-500">Ananya Singh</p>
+                  </div>
+                </td>
+                <td class="py-3 pr-4"><span class="badge-blue">Student</span></td>
+                <td class="py-3 pr-4 text-sm text-slate-400">45 mins ago</td>
+                <td class="py-3"><span class="badge-green">Active</span></td>
+              </tr>
+              <tr class="table-row transition-colors">
+                <td class="py-3 pr-4">
+                  <div>
+                    <p class="text-sm text-slate-200 font-500" style="font-weight:500;">arjun.mehta@techno.edu</p>
+                    <p class="text-xs text-slate-500">Prof. Arjun Mehta</p>
+                  </div>
+                </td>
+                <td class="py-3 pr-4"><span class="badge-yellow">Faculty</span></td>
+                <td class="py-3 pr-4 text-sm text-slate-400">1 hr ago</td>
+                <td class="py-3"><span class="badge-green">Active</span></td>
+              </tr>
+              <tr class="table-row transition-colors">
+                <td class="py-3 pr-4">
+                  <div>
+                    <p class="text-sm text-slate-200 font-500" style="font-weight:500;">vikram.das@techno.edu</p>
+                    <p class="text-xs text-slate-500">Vikram Das</p>
+                  </div>
+                </td>
+                <td class="py-3 pr-4"><span class="badge-blue">Student</span></td>
+                <td class="py-3 pr-4 text-sm text-slate-400">3 hrs ago</td>
+                <td class="py-3"><span class="badge-red">Inactive</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- System Health -->
+      <div class="card p-6">
+        <div class="flex items-center gap-2 mb-5">
+          <span class="material-icons-round text-violet-400 text-[20px]">monitor_heart</span>
+          <h3 class="text-base font-700 text-white" style="font-weight:700;">System Health</h3>
+        </div>
+
+        <!-- Memory -->
+        <div class="mb-5">
+          <div class="flex justify-between text-xs mb-2">
+            <span class="text-slate-400 font-500" style="font-weight:500;">Memory Usage</span>
+            <span class="text-slate-200 font-600" style="font-weight:600;">45%</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill bg-gradient-to-r from-blue-500 to-cyan-400" style="width:45%;"></div>
+          </div>
+        </div>
+
+        <!-- CPU -->
+        <div class="mb-5">
+          <div class="flex justify-between text-xs mb-2">
+            <span class="text-slate-400 font-500" style="font-weight:500;">CPU Usage</span>
+            <span class="text-slate-200 font-600" style="font-weight:600;">12%</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill bg-gradient-to-r from-emerald-500 to-teal-400" style="width:12%;"></div>
+          </div>
+        </div>
+
+        <!-- Storage -->
+        <div class="mb-5">
+          <div class="flex justify-between text-xs mb-2">
+            <span class="text-slate-400 font-500" style="font-weight:500;">Storage</span>
+            <span class="text-slate-200 font-600" style="font-weight:600;">63%</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill bg-gradient-to-r from-amber-500 to-orange-400" style="width:63%;"></div>
+          </div>
+        </div>
+
+        <div class="space-y-3 pt-3 border-t border-slate-800">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2 text-sm text-slate-400">
+              <span class="material-icons-round text-[16px]">storage</span> Database
+            </div>
+            <div class="flex items-center gap-1.5 text-xs text-emerald-400">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+              Connected
+            </div>
+          </div>
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2 text-sm text-slate-400">
+              <span class="material-icons-round text-[16px]">timer</span> Uptime
+            </div>
+            <span class="text-xs text-slate-300 font-600" style="font-weight:600;">3d 14h 22m</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2 text-sm text-slate-400">
+              <span class="material-icons-round text-[16px]">cloud</span> API Status
+            </div>
+            <div class="flex items-center gap-1.5 text-xs text-emerald-400">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+              Operational
+            </div>
+          </div>
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2 text-sm text-slate-400">
+              <span class="material-icons-round text-[16px]">security</span> Last Backup
+            </div>
+            <span class="text-xs text-slate-300 font-600" style="font-weight:600;">2h ago</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+</body>
+</html>

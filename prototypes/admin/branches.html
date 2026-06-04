@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Branches — AttendX</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: { brand: { 500: '#7c3aed', 600: '#6d28d9', 400: '#a78bfa' } }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    .btn-primary { background: linear-gradient(135deg, #7c3aed, #4f46e5); transition: all 0.2s; }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 25px rgba(124, 58, 237, 0.4); }
+    .card { background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(148, 163, 184, 0.1); border-radius: 16px; }
+    .sidebar-link { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 10px; color: #94a3b8; transition: all 0.2s; font-size: 14px; font-weight: 500; }
+    .sidebar-link:hover { background: rgba(124, 58, 237, 0.15); color: #a78bfa; }
+    .sidebar-link.active { background: linear-gradient(135deg, rgba(124,58,237,0.3), rgba(79,70,229,0.3)); color: #c4b5fd; border: 1px solid rgba(124,58,237,0.3); }
+    .input-field { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 10px; color: #e2e8f0; padding: 10px 14px; width: 100%; outline: none; font-size: 14px; transition: border-color 0.2s; }
+    .input-field:focus { border-color: #7c3aed; box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.15); }
+    .select-field { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 10px; color: #e2e8f0; padding: 10px 14px; width: 100%; outline: none; font-size: 14px; }
+    .textarea-field { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 10px; color: #e2e8f0; padding: 10px 14px; width: 100%; outline: none; font-size: 14px; resize: none; }
+    .badge-green { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
+    .badge-red { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .fade-in { animation: fadeIn 0.4s ease forwards; }
+    .branch-card { background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(148, 163, 184, 0.1); border-radius: 14px; padding: 22px; transition: all 0.25s; }
+    .branch-card:hover { border-color: rgba(124, 58, 237, 0.35); transform: translateY(-3px); box-shadow: 0 12px 35px rgba(0,0,0,0.3); }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+
+  <a href="../index.html" class="fixed top-4 right-4 z-50 text-xs text-slate-400 hover:text-violet-400 transition-colors bg-slate-800/80 px-3 py-1.5 rounded-lg border border-slate-700">← Index</a>
+
+  <!-- Sidebar -->
+  <aside class="fixed left-0 top-0 h-full w-64 bg-slate-900 border-r border-slate-800 flex flex-col z-40">
+    <div class="p-6 border-b border-slate-800">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl btn-primary flex items-center justify-center">
+          <span class="material-icons-round text-white text-lg">bolt</span>
+        </div>
+        <div>
+          <h1 class="text-lg font-800 text-white" style="font-weight:800;">AttendX</h1>
+          <p class="text-xs text-slate-500">Admin Panel</p>
+        </div>
+      </div>
+    </div>
+    <nav class="flex-1 p-4 space-y-1 overflow-y-auto">
+      <p class="text-xs text-slate-600 uppercase tracking-wider font-600 px-2 mb-3" style="font-weight:600;">Main Menu</p>
+      <a href="dashboard.html" class="sidebar-link"><span class="material-icons-round text-[20px]">dashboard</span> Dashboard</a>
+      <a href="users.html" class="sidebar-link"><span class="material-icons-round text-[20px]">people</span> All Users</a>
+      <a href="add-user.html" class="sidebar-link"><span class="material-icons-round text-[20px]">person_add</span> Add User</a>
+      <a href="pending-approvals.html" class="sidebar-link">
+        <span class="material-icons-round text-[20px]">pending_actions</span> Pending Approvals
+        <span class="ml-auto bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-600" style="font-weight:600;">3</span>
+      </a>
+      <div class="pt-2 pb-1"><p class="text-xs text-slate-600 uppercase tracking-wider font-600 px-2 mb-3" style="font-weight:600;">Academic</p></div>
+      <a href="subjects.html" class="sidebar-link"><span class="material-icons-round text-[20px]">menu_book</span> Subjects</a>
+      <a href="branches.html" class="sidebar-link active"><span class="material-icons-round text-[20px]">account_tree</span> Branches</a>
+      <a href="faculty-assignments.html" class="sidebar-link"><span class="material-icons-round text-[20px]">assignment_ind</span> Faculty Assignments</a>
+      <a href="attendance-reports.html" class="sidebar-link"><span class="material-icons-round text-[20px]">bar_chart</span> Attendance Reports</a>
+    </nav>
+    <div class="p-4 border-t border-slate-800">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center text-sm font-700 text-white" style="font-weight:700;">RK</div>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-600 text-slate-200 truncate" style="font-weight:600;">Rajesh Kumar</p>
+          <p class="text-xs text-slate-500 truncate">Administrator</p>
+        </div>
+        <button class="text-slate-500 hover:text-red-400 transition-colors"><span class="material-icons-round text-[20px]">logout</span></button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="ml-64 min-h-screen p-8">
+    <!-- Top Bar -->
+    <div class="flex items-center justify-between mb-8 fade-in">
+      <div>
+        <h2 class="text-2xl font-800 text-white" style="font-weight:800;">Branch Management</h2>
+        <p class="text-slate-400 text-sm mt-1">Manage all academic branches at Techno Institute of Engineering</p>
+      </div>
+      <button class="btn-primary px-5 py-2.5 rounded-xl text-sm font-600 text-white flex items-center gap-2" style="font-weight:600;">
+        <span class="material-icons-round text-[18px]">add</span> Add Branch
+      </button>
+    </div>
+
+    <div class="flex gap-6">
+      <!-- Branch Cards Grid -->
+      <div class="flex-1">
+        <div class="grid grid-cols-2 gap-5 fade-in" style="animation-delay:0.1s;">
+
+          <!-- CSE -->
+          <div class="branch-card">
+            <div class="flex items-start justify-between mb-4">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center">
+                  <span class="material-icons-round text-white text-[22px]">computer</span>
+                </div>
+                <div>
+                  <h3 class="text-base font-700 text-white" style="font-weight:700;">Computer Science</h3>
+                  <p class="text-xs text-slate-400 font-500" style="font-weight:500;">CSE</p>
+                </div>
+              </div>
+              <span class="badge-green">Active</span>
+            </div>
+            <div class="grid grid-cols-3 gap-3 mb-4">
+              <div class="bg-slate-900/70 rounded-xl p-3 text-center">
+                <p class="text-xl font-800 text-white" style="font-weight:800;">142</p>
+                <p class="text-xs text-slate-500 mt-0.5">Students</p>
+              </div>
+              <div class="bg-slate-900/70 rounded-xl p-3 text-center">
+                <p class="text-xl font-800 text-white" style="font-weight:800;">8</p>
+                <p class="text-xs text-slate-500 mt-0.5">Faculty</p>
+              </div>
+              <div class="bg-slate-900/70 rounded-xl p-3 text-center">
+                <p class="text-xl font-800 text-white" style="font-weight:800;">8</p>
+                <p class="text-xs text-slate-500 mt-0.5">Semesters</p>
+              </div>
+            </div>
+            <div class="flex items-center justify-between pt-3 border-t border-slate-800">
+              <p class="text-xs text-slate-500">28 active subjects</p>
+              <button class="flex items-center gap-1.5 text-xs text-violet-400 hover:text-violet-300 transition-colors font-500" style="font-weight:500;">
+                <span class="material-icons-round text-[14px]">edit</span> Edit Branch
+              </button>
+            </div>
+          </div>
+
+          <!-- IT -->
+          <div class="branch-card">
+            <div class="flex items-start justify-between mb-4">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-600 flex items-center justify-center">
+                  <span class="material-icons-round text-white text-[22px]">lan</span>
+                </div>
+                <div>
+                  <h3 class="text-base font-700 text-white" style="font-weight:700;">Information Technology</h3>
+                  <p class="text-xs text-slate-400 font-500" style="font-weight:500;">IT</p>
+                </div>
+              </div>
+              <span class="badge-green">Active</span>
+            </div>
+            <div class="grid grid-cols-3 gap-3 mb-4">
+              <div class="bg-slate-900/70 rounded-xl p-3 text-center">
+                <p class="text-xl font-800 text-white" style="font-weight:800;">68</p>
+                <p class="text-xs text-slate-500 mt-0.5">Students</p>
+              </div>
+              <div class="bg-slate-900/70 rounded-xl p-3 text-center">
+                <p class="text-xl font-800 text-white" style="font-weight:800;">5</p>
+                <p class="text-xs text-slate-500 mt-0.5">Faculty</p>
+              </div>
+              <div class="bg-slate-900/70 rounded-xl p-3 text-center">
+                <p class="text-xl font-800 text-white" style="font-weight:800;">8</p>
+                <p class="text-xs text-slate-500 mt-0.5">Semesters</p>
+              </div>
+            </div>
+            <div class="flex items-center justify-between pt-3 border-t border-slate-800">
+              <p class="text-xs text-slate-500">22 active subjects</p>
+              <button class="flex items-center gap-1.5 text-xs text-violet-400 hover:text-violet-300 transition-colors font-500" style="font-weight:500;">
+                <span class="material-icons-round text-[14px]">edit</span> Edit Branch
+              </button>
+            </div>
+          </div>
+
+          <!-- ECE -->
+          <div class="branch-card">
+            <div class="flex items-start justify-between mb-4">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center">
+                  <span class="material-icons-round text-white text-[22px]">memory</span>
+                </div>
+                <div>
+                  <h3 class="text-base font-700 text-white" style="font-weight:700;">Electronics & Comm</h3>
+                  <p class="text-xs text-slate-400 font-500" style="font-weight:500;">ECE</p>
+                </div>
+              </div>
+              <span class="badge-green">Active</span>
+            </div>
+            <div class="grid grid-cols-3 gap-3 mb-4">
+              <div class="bg-slate-900/70 rounded-xl p-3 text-center">
+                <p class="text-xl font-800 text-white" style="font-weight:800;">54</p>
+                <p class="text-xs text-slate-500 mt-0.5">Students</p>
+              </div>
+              <div class="bg-slate-900/70 rounded-xl p-3 text-center">
+                <p class="text-xl font-800 text-white" style="font-weight:800;">4</p>
+                <p class="text-xs text-slate-500 mt-0.5">Faculty</p>
+              </div>
+              <div class="bg-slate-900/70 rounded-xl p-3 text-center">
+                <p class="text-xl font-800 text-white" style="font-weight:800;">8</p>
+                <p class="text-xs text-slate-500 mt-0.5">Semesters</p>
+              </div>
+            </div>
+            <div class="flex items-center justify-between pt-3 border-t border-slate-800">
+              <p class="text-xs text-slate-500">20 active subjects</p>
+              <button class="flex items-center gap-1.5 text-xs text-violet-400 hover:text-violet-300 transition-colors font-500" style="font-weight:500;">
+                <span class="material-icons-round text-[14px]">edit</span> Edit Branch
+              </button>
+            </div>
+          </div>
+
+          <!-- ME -->
+          <div class="branch-card">
+            <div class="flex items-start justify-between mb-4">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center">
+                  <span class="material-icons-round text-white text-[22px]">engineering</span>
+                </div>
+                <div>
+                  <h3 class="text-base font-700 text-white" style="font-weight:700;">Mechanical Engg</h3>
+                  <p class="text-xs text-slate-400 font-500" style="font-weight:500;">ME</p>
+                </div>
+              </div>
+              <span class="badge-green">Active</span>
+            </div>
+            <div class="grid grid-cols-3 gap-3 mb-4">
+              <div class="bg-slate-900/70 rounded-xl p-3 text-center">
+                <p class="text-xl font-800 text-white" style="font-weight:800;">41</p>
+                <p class="text-xs text-slate-500 mt-0.5">Students</p>
+              </div>
+              <div class="bg-slate-900/70 rounded-xl p-3 text-center">
+                <p class="text-xl font-800 text-white" style="font-weight:800;">3</p>
+                <p class="text-xs text-slate-500 mt-0.5">Faculty</p>
+              </div>
+              <div class="bg-slate-900/70 rounded-xl p-3 text-center">
+                <p class="text-xl font-800 text-white" style="font-weight:800;">8</p>
+                <p class="text-xs text-slate-500 mt-0.5">Semesters</p>
+              </div>
+            </div>
+            <div class="flex items-center justify-between pt-3 border-t border-slate-800">
+              <p class="text-xs text-slate-500">18 active subjects</p>
+              <button class="flex items-center gap-1.5 text-xs text-violet-400 hover:text-violet-300 transition-colors font-500" style="font-weight:500;">
+                <span class="material-icons-round text-[14px]">edit</span> Edit Branch
+              </button>
+            </div>
+          </div>
+
+          <!-- CIVIL -->
+          <div class="branch-card">
+            <div class="flex items-start justify-between mb-4">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-stone-500 to-slate-600 flex items-center justify-center">
+                  <span class="material-icons-round text-white text-[22px]">architecture</span>
+                </div>
+                <div>
+                  <h3 class="text-base font-700 text-white" style="font-weight:700;">Civil Engineering</h3>
+                  <p class="text-xs text-slate-400 font-500" style="font-weight:500;">CIVIL</p>
+                </div>
+              </div>
+              <span class="badge-green">Active</span>
+            </div>
+            <div class="grid grid-cols-3 gap-3 mb-4">
+              <div class="bg-slate-900/70 rounded-xl p-3 text-center">
+                <p class="text-xl font-800 text-white" style="font-weight:800;">38</p>
+                <p class="text-xs text-slate-500 mt-0.5">Students</p>
+              </div>
+              <div class="bg-slate-900/70 rounded-xl p-3 text-center">
+                <p class="text-xl font-800 text-white" style="font-weight:800;">3</p>
+                <p class="text-xs text-slate-500 mt-0.5">Faculty</p>
+              </div>
+              <div class="bg-slate-900/70 rounded-xl p-3 text-center">
+                <p class="text-xl font-800 text-white" style="font-weight:800;">8</p>
+                <p class="text-xs text-slate-500 mt-0.5">Semesters</p>
+              </div>
+            </div>
+            <div class="flex items-center justify-between pt-3 border-t border-slate-800">
+              <p class="text-xs text-slate-500">16 active subjects</p>
+              <button class="flex items-center gap-1.5 text-xs text-violet-400 hover:text-violet-300 transition-colors font-500" style="font-weight:500;">
+                <span class="material-icons-round text-[14px]">edit</span> Edit Branch
+              </button>
+            </div>
+          </div>
+
+          <!-- EEE -->
+          <div class="branch-card">
+            <div class="flex items-start justify-between mb-4">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-yellow-500 to-lime-500 flex items-center justify-center">
+                  <span class="material-icons-round text-white text-[22px]">electrical_services</span>
+                </div>
+                <div>
+                  <h3 class="text-base font-700 text-white" style="font-weight:700;">Electrical Engg</h3>
+                  <p class="text-xs text-slate-400 font-500" style="font-weight:500;">EEE</p>
+                </div>
+              </div>
+              <span class="badge-red">Inactive</span>
+            </div>
+            <div class="grid grid-cols-3 gap-3 mb-4">
+              <div class="bg-slate-900/70 rounded-xl p-3 text-center">
+                <p class="text-xl font-800 text-white opacity-50" style="font-weight:800;">0</p>
+                <p class="text-xs text-slate-500 mt-0.5">Students</p>
+              </div>
+              <div class="bg-slate-900/70 rounded-xl p-3 text-center">
+                <p class="text-xl font-800 text-white opacity-50" style="font-weight:800;">0</p>
+                <p class="text-xs text-slate-500 mt-0.5">Faculty</p>
+              </div>
+              <div class="bg-slate-900/70 rounded-xl p-3 text-center">
+                <p class="text-xl font-800 text-white opacity-50" style="font-weight:800;">8</p>
+                <p class="text-xs text-slate-500 mt-0.5">Semesters</p>
+              </div>
+            </div>
+            <div class="flex items-center justify-between pt-3 border-t border-slate-800">
+              <p class="text-xs text-slate-500">Not accepting admissions</p>
+              <button class="flex items-center gap-1.5 text-xs text-violet-400 hover:text-violet-300 transition-colors font-500" style="font-weight:500;">
+                <span class="material-icons-round text-[14px]">edit</span> Edit Branch
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Add Branch Form -->
+      <div class="w-72 flex-shrink-0">
+        <div class="card p-6 fade-in" style="animation-delay:0.15s; position:sticky; top:0;">
+          <div class="flex items-center gap-2 mb-5">
+            <span class="material-icons-round text-violet-400 text-[20px]">add_circle</span>
+            <h3 class="text-base font-700 text-white" style="font-weight:700;">Add Branch</h3>
+          </div>
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs font-600 text-slate-400 mb-1.5 uppercase tracking-wider" style="font-weight:600;">Branch Name *</label>
+              <input type="text" placeholder="e.g. Computer Science" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs font-600 text-slate-400 mb-1.5 uppercase tracking-wider" style="font-weight:600;">Branch Code *</label>
+              <input type="text" placeholder="e.g. CSE" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs font-600 text-slate-400 mb-1.5 uppercase tracking-wider" style="font-weight:600;">Total Semesters *</label>
+              <select class="select-field">
+                <option>6 Semesters</option>
+                <option selected>8 Semesters</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-600 text-slate-400 mb-1.5 uppercase tracking-wider" style="font-weight:600;">Description</label>
+              <textarea rows="3" placeholder="Branch description..." class="textarea-field"></textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-600 text-slate-400 mb-1.5 uppercase tracking-wider" style="font-weight:600;">Status</label>
+              <select class="select-field">
+                <option>Active</option>
+                <option>Inactive</option>
+              </select>
+            </div>
+            <button class="btn-primary w-full py-3 rounded-xl text-sm font-700 text-white flex items-center justify-center gap-2" style="font-weight:700;">
+              <span class="material-icons-round text-[16px]">save</span> Save Branch
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

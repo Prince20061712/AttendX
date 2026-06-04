@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Faculty Dashboard — AttendX</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            brand: { 500: '#7c3aed', 600: '#6d28d9', 400: '#a78bfa' }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    .glass { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(148, 163, 184, 0.1); }
+    .gradient-text { background: linear-gradient(135deg, #a78bfa, #60a5fa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .btn-primary { background: linear-gradient(135deg, #7c3aed, #4f46e5); transition: all 0.2s; }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 25px rgba(124, 58, 237, 0.4); }
+    .card { background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(148, 163, 184, 0.1); border-radius: 16px; }
+    .sidebar-link { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 10px; color: #94a3b8; transition: all 0.2s; font-size: 14px; font-weight: 500; }
+    .sidebar-link:hover { background: rgba(124, 58, 237, 0.15); color: #a78bfa; }
+    .sidebar-link.active { background: linear-gradient(135deg, rgba(124,58,237,0.3), rgba(79,70,229,0.3)); color: #c4b5fd; border: 1px solid rgba(124,58,237,0.3); }
+    .stat-card { background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(148, 163, 184, 0.1); border-radius: 14px; padding: 20px; }
+    .input-field { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 10px; color: #e2e8f0; padding: 10px 14px; width: 100%; outline: none; font-size: 14px; transition: border-color 0.2s; }
+    .badge-green { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
+    .badge-red { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
+    .badge-yellow { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
+    .badge-blue { background: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
+    @keyframes pulse-ring { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.8); opacity: 0; } }
+    .pulse-dot { position: relative; display: inline-block; width: 10px; height: 10px; background: #10b981; border-radius: 50%; }
+    .pulse-dot::before { content: ''; position: absolute; inset: -3px; border-radius: 50%; background: rgba(16,185,129,0.4); animation: pulse-ring 1.5s infinite; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .fade-in { animation: fadeIn 0.4s ease forwards; }
+    .subject-card { background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(148, 163, 184, 0.1); border-radius: 14px; padding: 20px; transition: all 0.2s; }
+    .subject-card:hover { border-color: rgba(124, 58, 237, 0.4); transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0,0,0,0.3); }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+
+  <!-- Back to Index -->
+  <a href="../index.html" class="fixed top-4 right-4 z-50 text-xs text-slate-400 hover:text-slate-200 bg-slate-800/80 px-3 py-1.5 rounded-full border border-slate-700 transition-all">← Index</a>
+
+  <!-- Sidebar -->
+  <aside class="fixed left-0 top-0 h-full w-64 bg-slate-900 border-r border-slate-800 flex flex-col z-40">
+    <!-- Logo -->
+    <div class="p-6 border-b border-slate-800">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl btn-primary flex items-center justify-center shadow-lg">
+          <span class="material-icons-round text-white text-lg">bolt</span>
+        </div>
+        <span class="text-xl font-bold gradient-text">AttendX</span>
+      </div>
+      <p class="text-xs text-slate-500 mt-1 ml-12">Faculty Portal</p>
+    </div>
+
+    <!-- Nav -->
+    <nav class="flex-1 p-4 space-y-1 overflow-y-auto">
+      <a href="dashboard.html" class="sidebar-link active">
+        <span class="material-icons-round text-[20px]">dashboard</span> Dashboard
+      </a>
+      <a href="generate-qr.html" class="sidebar-link">
+        <span class="material-icons-round text-[20px]">qr_code_2</span> Generate QR
+      </a>
+      <a href="active-sessions.html" class="sidebar-link">
+        <span class="material-icons-round text-[20px]">sensors</span> Active Sessions
+      </a>
+      <a href="attendance-records.html" class="sidebar-link">
+        <span class="material-icons-round text-[20px]">fact_check</span> Attendance Records
+      </a>
+      <a href="manual-attendance.html" class="sidebar-link">
+        <span class="material-icons-round text-[20px]">edit_note</span> Manual Attendance
+      </a>
+      <a href="profile.html" class="sidebar-link">
+        <span class="material-icons-round text-[20px]">account_circle</span> My Profile
+      </a>
+    </nav>
+
+    <!-- User Info -->
+    <div class="p-4 border-t border-slate-800">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center text-sm font-bold text-white flex-shrink-0">PS</div>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-600 text-slate-200 truncate">Dr. Priya Sharma</p>
+          <p class="text-xs text-slate-500 truncate">Faculty — CS Dept</p>
+        </div>
+        <button class="text-slate-500 hover:text-red-400 transition-colors">
+          <span class="material-icons-round text-[20px]">logout</span>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="ml-64 min-h-screen p-8">
+
+    <!-- Active Session Alert -->
+    <div class="mb-6 fade-in" style="animation-delay:0s">
+      <div class="flex items-center gap-4 bg-amber-500/10 border border-amber-500/30 rounded-2xl px-5 py-4">
+        <div class="flex items-center gap-2 flex-1">
+          <span class="pulse-dot"></span>
+          <span class="material-icons-round text-amber-400 text-[20px] ml-2">notifications_active</span>
+          <span class="text-sm font-500 text-amber-200"><strong>CS201 session is live</strong> — 23 students have scanned <span class="text-amber-400">(42 total)</span></span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button class="px-4 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 text-sm font-500 border border-amber-500/30 hover:bg-amber-500/30 transition-all">View</button>
+          <button class="px-4 py-1.5 rounded-lg bg-red-500/20 text-red-400 text-sm font-500 border border-red-500/30 hover:bg-red-500/30 transition-all">Stop</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Header -->
+    <div class="flex items-start justify-between mb-8 fade-in" style="animation-delay:0.05s">
+      <div>
+        <h1 class="text-3xl font-800 text-slate-100">Hello, Dr. Sharma 👋</h1>
+        <p class="text-slate-400 mt-1">Wednesday, 4 June 2026 · Semester 4 in progress</p>
+      </div>
+      <a href="generate-qr.html" class="btn-primary flex items-center gap-2 px-5 py-2.5 rounded-xl text-white font-600 text-sm shadow-lg">
+        <span class="material-icons-round text-[18px]">qr_code_2</span> New QR Session
+      </a>
+    </div>
+
+    <!-- Stats Row -->
+    <div class="grid grid-cols-4 gap-5 mb-8 fade-in" style="animation-delay:0.1s">
+      <!-- My Subjects -->
+      <div class="stat-card">
+        <div class="flex items-start justify-between mb-4">
+          <div class="w-10 h-10 rounded-xl bg-violet-500/20 flex items-center justify-center">
+            <span class="material-icons-round text-violet-400 text-[20px]">book</span>
+          </div>
+          <span class="badge-blue">Active</span>
+        </div>
+        <p class="text-3xl font-800 text-slate-100">4</p>
+        <p class="text-sm text-slate-400 mt-1">My Subjects</p>
+      </div>
+
+      <!-- Total Students -->
+      <div class="stat-card">
+        <div class="flex items-start justify-between mb-4">
+          <div class="w-10 h-10 rounded-xl bg-blue-500/20 flex items-center justify-center">
+            <span class="material-icons-round text-blue-400 text-[20px]">group</span>
+          </div>
+          <span class="text-xs text-slate-500 font-500">Across all</span>
+        </div>
+        <p class="text-3xl font-800 text-slate-100">95</p>
+        <p class="text-sm text-slate-400 mt-1">Total Students</p>
+      </div>
+
+      <!-- Classes Today -->
+      <div class="stat-card">
+        <div class="flex items-start justify-between mb-4">
+          <div class="w-10 h-10 rounded-xl bg-teal-500/20 flex items-center justify-center">
+            <span class="material-icons-round text-teal-400 text-[20px]">today</span>
+          </div>
+          <span class="badge-green">Today</span>
+        </div>
+        <p class="text-3xl font-800 text-slate-100">2</p>
+        <p class="text-sm text-slate-400 mt-1">Classes Today</p>
+      </div>
+
+      <!-- Active QR -->
+      <div class="stat-card border-green-500/30" style="border-color: rgba(16,185,129,0.3);">
+        <div class="flex items-start justify-between mb-4">
+          <div class="w-10 h-10 rounded-xl bg-green-500/20 flex items-center justify-center">
+            <span class="material-icons-round text-green-400 text-[20px]">qr_code</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <div class="pulse-dot"></div>
+            <span class="text-xs text-green-400 font-500">Live</span>
+          </div>
+        </div>
+        <p class="text-3xl font-800 text-slate-100">1</p>
+        <p class="text-sm text-slate-400 mt-1">Active QR Session</p>
+      </div>
+    </div>
+
+    <!-- My Subjects -->
+    <div class="mb-8 fade-in" style="animation-delay:0.15s">
+      <div class="flex items-center justify-between mb-5">
+        <h2 class="text-lg font-700 text-slate-100">My Subjects</h2>
+        <a href="attendance-records.html" class="text-sm text-brand-400 hover:text-violet-300 transition-colors flex items-center gap-1">
+          View all records <span class="material-icons-round text-[14px]">arrow_forward</span>
+        </a>
+      </div>
+      <div class="grid grid-cols-2 gap-5">
+
+        <!-- Subject Card 1 — Active session -->
+        <div class="subject-card" style="border-color: rgba(16,185,129,0.35);">
+          <div class="flex items-start justify-between mb-4">
+            <div>
+              <div class="flex items-center gap-2 mb-1">
+                <h3 class="text-base font-700 text-slate-100">Data Structures</h3>
+                <div class="flex items-center gap-1 bg-green-500/15 border border-green-500/30 rounded-full px-2 py-0.5">
+                  <div class="pulse-dot w-2 h-2" style="width:7px;height:7px;"></div>
+                  <span class="text-[11px] text-green-400 font-500 ml-1">Live</span>
+                </div>
+              </div>
+              <p class="text-xs text-slate-400">CS201 · CSE · Sem 4</p>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-violet-500/20 flex items-center justify-center">
+              <span class="material-icons-round text-violet-400 text-[20px]">data_object</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-4 mb-4">
+            <div class="flex items-center gap-1.5 text-slate-400 text-xs">
+              <span class="material-icons-round text-[14px]">group</span> 42 students
+            </div>
+            <div class="flex items-center gap-1.5 text-slate-400 text-xs">
+              <span class="material-icons-round text-[14px]">event_note</span> 18 classes
+            </div>
+          </div>
+          <div class="mb-4">
+            <div class="flex justify-between text-xs mb-1.5">
+              <span class="text-slate-400">Avg Attendance</span>
+              <span class="text-emerald-400 font-600">82%</span>
+            </div>
+            <div class="w-full bg-slate-700/50 rounded-full h-1.5">
+              <div class="h-1.5 rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400" style="width:82%"></div>
+            </div>
+          </div>
+          <a href="generate-qr.html" class="flex items-center justify-center gap-2 w-full py-2 rounded-xl bg-violet-500/20 border border-violet-500/30 text-violet-300 text-sm font-500 hover:bg-violet-500/30 transition-all">
+            <span class="material-icons-round text-[16px]">qr_code_2</span> Generate QR
+          </a>
+        </div>
+
+        <!-- Subject Card 2 -->
+        <div class="subject-card">
+          <div class="flex items-start justify-between mb-4">
+            <div>
+              <h3 class="text-base font-700 text-slate-100">Algorithms</h3>
+              <p class="text-xs text-slate-400">CS202 · CSE · Sem 4</p>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-blue-500/20 flex items-center justify-center">
+              <span class="material-icons-round text-blue-400 text-[20px]">psychology</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-4 mb-4">
+            <div class="flex items-center gap-1.5 text-slate-400 text-xs">
+              <span class="material-icons-round text-[14px]">group</span> 42 students
+            </div>
+            <div class="flex items-center gap-1.5 text-slate-400 text-xs">
+              <span class="material-icons-round text-[14px]">event_note</span> 16 classes
+            </div>
+          </div>
+          <div class="mb-4">
+            <div class="flex justify-between text-xs mb-1.5">
+              <span class="text-slate-400">Avg Attendance</span>
+              <span class="text-amber-400 font-600">71%</span>
+            </div>
+            <div class="w-full bg-slate-700/50 rounded-full h-1.5">
+              <div class="h-1.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-400" style="width:71%"></div>
+            </div>
+          </div>
+          <a href="generate-qr.html" class="flex items-center justify-center gap-2 w-full py-2 rounded-xl bg-violet-500/20 border border-violet-500/30 text-violet-300 text-sm font-500 hover:bg-violet-500/30 transition-all">
+            <span class="material-icons-round text-[16px]">qr_code_2</span> Generate QR
+          </a>
+        </div>
+
+        <!-- Subject Card 3 -->
+        <div class="subject-card">
+          <div class="flex items-start justify-between mb-4">
+            <div>
+              <h3 class="text-base font-700 text-slate-100">Database Systems</h3>
+              <p class="text-xs text-slate-400">CS203 · CSE · Sem 4</p>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-teal-500/20 flex items-center justify-center">
+              <span class="material-icons-round text-teal-400 text-[20px]">storage</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-4 mb-4">
+            <div class="flex items-center gap-1.5 text-slate-400 text-xs">
+              <span class="material-icons-round text-[14px]">group</span> 38 students
+            </div>
+            <div class="flex items-center gap-1.5 text-slate-400 text-xs">
+              <span class="material-icons-round text-[14px]">event_note</span> 20 classes
+            </div>
+          </div>
+          <div class="mb-4">
+            <div class="flex justify-between text-xs mb-1.5">
+              <span class="text-slate-400">Avg Attendance</span>
+              <span class="text-emerald-400 font-600">88%</span>
+            </div>
+            <div class="w-full bg-slate-700/50 rounded-full h-1.5">
+              <div class="h-1.5 rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400" style="width:88%"></div>
+            </div>
+          </div>
+          <a href="generate-qr.html" class="flex items-center justify-center gap-2 w-full py-2 rounded-xl bg-violet-500/20 border border-violet-500/30 text-violet-300 text-sm font-500 hover:bg-violet-500/30 transition-all">
+            <span class="material-icons-round text-[16px]">qr_code_2</span> Generate QR
+          </a>
+        </div>
+
+        <!-- Subject Card 4 -->
+        <div class="subject-card">
+          <div class="flex items-start justify-between mb-4">
+            <div>
+              <h3 class="text-base font-700 text-slate-100">Operating Systems</h3>
+              <p class="text-xs text-slate-400">CS204 · CSE · Sem 6</p>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-rose-500/20 flex items-center justify-center">
+              <span class="material-icons-round text-rose-400 text-[20px]">memory</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-4 mb-4">
+            <div class="flex items-center gap-1.5 text-slate-400 text-xs">
+              <span class="material-icons-round text-[14px]">group</span> 45 students
+            </div>
+            <div class="flex items-center gap-1.5 text-slate-400 text-xs">
+              <span class="material-icons-round text-[14px]">event_note</span> 14 classes
+            </div>
+          </div>
+          <div class="mb-4">
+            <div class="flex justify-between text-xs mb-1.5">
+              <span class="text-slate-400">Avg Attendance</span>
+              <span class="text-red-400 font-600">58%</span>
+            </div>
+            <div class="w-full bg-slate-700/50 rounded-full h-1.5">
+              <div class="h-1.5 rounded-full bg-gradient-to-r from-red-500 to-red-400" style="width:58%"></div>
+            </div>
+          </div>
+          <a href="generate-qr.html" class="flex items-center justify-center gap-2 w-full py-2 rounded-xl bg-violet-500/20 border border-violet-500/30 text-violet-300 text-sm font-500 hover:bg-violet-500/30 transition-all">
+            <span class="material-icons-round text-[16px]">qr_code_2</span> Generate QR
+          </a>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Today's Schedule -->
+    <div class="fade-in" style="animation-delay:0.2s">
+      <h2 class="text-lg font-700 text-slate-100 mb-5">Today's Schedule</h2>
+      <div class="card p-5">
+        <div class="space-y-3">
+          <div class="flex items-center gap-4 p-4 rounded-xl bg-slate-800/50 border border-slate-700/50">
+            <div class="text-center min-w-[60px]">
+              <p class="text-xs text-slate-500">10:00 AM</p>
+              <p class="text-xs text-slate-600">–</p>
+              <p class="text-xs text-slate-500">11:00 AM</p>
+            </div>
+            <div class="w-px h-10 bg-slate-700"></div>
+            <div class="flex-1">
+              <p class="text-sm font-600 text-slate-200">Data Structures · Lecture</p>
+              <p class="text-xs text-slate-400 mt-0.5">CS201 · Room 301 · 42 students</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <div class="pulse-dot"></div>
+              <span class="text-xs text-green-400 font-500">Active Now</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-4 p-4 rounded-xl bg-slate-800/50 border border-slate-700/50">
+            <div class="text-center min-w-[60px]">
+              <p class="text-xs text-slate-500">2:00 PM</p>
+              <p class="text-xs text-slate-600">–</p>
+              <p class="text-xs text-slate-500">3:00 PM</p>
+            </div>
+            <div class="w-px h-10 bg-slate-700"></div>
+            <div class="flex-1">
+              <p class="text-sm font-600 text-slate-200">Algorithms · Lab</p>
+              <p class="text-xs text-slate-400 mt-0.5">CS202 · Lab 102 · 42 students</p>
+            </div>
+            <span class="badge-blue">Upcoming</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</body>
+</html>
