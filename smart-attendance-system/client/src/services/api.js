@@ -314,6 +314,16 @@ export const authService = {
   }
 };
 
+// Helper for generic fetch requests
+export const apiFetch = async (endpoint, options = {}) => {
+  const config = {
+    url: endpoint,
+    method: options.method || 'GET',
+    data: options.body,
+  };
+  return await api.request(config);
+};
+
 // Initialize auth header if token exists on app start
 const token = authService.getToken();
 if (token) {

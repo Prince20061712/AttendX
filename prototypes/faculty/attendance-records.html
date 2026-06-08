@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Attendance Records — AttendX</title>
+  <title>Attendance Records — AttendX Faculty</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
@@ -18,52 +18,39 @@
     }
   </script>
   <style>
-    body { font-family: 'Inter', sans-serif; }
-    ::-webkit-scrollbar { width: 6px; }
-    ::-webkit-scrollbar-track { background: #0f172a; }
-    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
-    .gradient-text { background: linear-gradient(135deg, #a78bfa, #60a5fa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-    .btn-primary { background: linear-gradient(135deg, #7c3aed, #4f46e5); transition: all 0.2s; }
-    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 25px rgba(124, 58, 237, 0.4); }
-    .card { background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(148, 163, 184, 0.1); border-radius: 16px; }
-    .sidebar-link { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 10px; color: #94a3b8; transition: all 0.2s; font-size: 14px; font-weight: 500; }
-    .sidebar-link:hover { background: rgba(124, 58, 237, 0.15); color: #a78bfa; }
-    .sidebar-link.active { background: linear-gradient(135deg, rgba(124,58,237,0.3), rgba(79,70,229,0.3)); color: #c4b5fd; border: 1px solid rgba(124,58,237,0.3); }
-    .badge-green { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
-    .badge-red { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
-    .badge-yellow { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
-    .stat-card { background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(148, 163, 184, 0.1); border-radius: 14px; padding: 20px; }
-    .input-field { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 10px; color: #e2e8f0; padding: 10px 14px; width: 100%; outline: none; font-size: 14px; transition: border-color 0.2s; }
-    .input-field:focus { border-color: #7c3aed; }
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-    .fade-in { animation: fadeIn 0.4s ease forwards; }
-    .table-row { border-bottom: 1px solid rgba(148,163,184,0.06); cursor: pointer; transition: all 0.2s; }
-    .table-row:hover { background: rgba(124, 58, 237, 0.05); }
-    .expanded-row { background: rgba(15, 23, 42, 0.6) !important; border-bottom: 1px solid rgba(124,58,237,0.2); }
-    .day-dot { width: 18px; height: 18px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; }
-    .day-dot.present { background: rgba(16,185,129,0.2); color: #34d399; border: 1px solid rgba(16,185,129,0.3); }
-    .day-dot.absent { background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.2); }
-    .day-dot.holiday { background: rgba(148,163,184,0.1); color: #475569; border: 1px solid rgba(148,163,184,0.1); }
-    .expand-content { display: none; }
-    .expand-content.open { display: table-row; }
+    body{font-family:'Inter',sans-serif}
+    ::-webkit-scrollbar{width:6px}
+    ::-webkit-scrollbar-track{background:#0f172a}
+    ::-webkit-scrollbar-thumb{background:#334155;border-radius:3px}
+    .sidebar-link{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;color:#94a3b8;transition:all .2s;font-size:14px;font-weight:500;text-decoration:none}
+    .sidebar-link:hover{background:rgba(124,58,237,.15);color:#a78bfa}
+    .sidebar-link.active{background:linear-gradient(135deg,rgba(124,58,237,.3),rgba(79,70,229,.3));color:#c4b5fd;border:1px solid rgba(124,58,237,.3)}
+    .card{background:rgba(30,41,59,.5);border:1px solid rgba(148,163,184,.1);border-radius:14px}
+    .input-field{background:rgba(15,23,42,.8);border:1px solid rgba(148,163,184,.2);border-radius:10px;color:#e2e8f0;padding:9px 14px;outline:none;font-size:14px;transition:border-color .2s}
+    .input-field:focus{border-color:#7c3aed;box-shadow:0 0 0 3px rgba(124,58,237,.15)}
+    .badge-green{background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.3);border-radius:20px;padding:2px 10px;font-size:12px;font-weight:500}
+    .badge-red{background:rgba(239,68,68,.15);color:#f87171;border:1px solid rgba(239,68,68,.3);border-radius:20px;padding:2px 10px;font-size:12px;font-weight:500}
+    .badge-amber{background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.3);border-radius:20px;padding:2px 10px;font-size:12px;font-weight:500}
+    .table-row:hover{background:rgba(124,58,237,.04)}
+    select.input-field option{background:#1e293b;color:#e2e8f0}
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen">
+<body class="bg-slate-950 text-slate-100">
+  <a href="../index.html" class="fixed top-4 right-4 z-50 text-xs text-slate-400 hover:text-violet-400 transition-colors bg-slate-900/80 border border-slate-700 rounded-lg px-3 py-1.5 backdrop-blur-sm">← Index</a>
 
-  <a href="../index.html" class="fixed top-4 right-4 z-50 text-xs text-slate-400 hover:text-slate-200 bg-slate-800/80 px-3 py-1.5 rounded-full border border-slate-700 transition-all">← Index</a>
-
-  <!-- Sidebar -->
-  <aside class="fixed left-0 top-0 h-full w-64 bg-slate-900 border-r border-slate-800 flex flex-col z-40">
-    <div class="p-6 border-b border-slate-800">
+  <aside class="fixed top-0 left-0 h-screen w-64 bg-slate-900 border-r border-slate-800 flex flex-col z-40">
+    <div class="px-5 py-5 border-b border-slate-800">
       <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl btn-primary flex items-center justify-center shadow-lg">
-          <span class="material-icons-round text-white text-lg">bolt</span>
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center" style="background:linear-gradient(135deg,#7c3aed,#4f46e5)">
+          <span class="material-icons-round text-white text-[18px]">bolt</span>
         </div>
-        <span class="text-xl font-bold gradient-text">AttendX</span>
+        <div>
+          <div class="text-base text-white tracking-tight" style="font-weight:800">AttendX</div>
+          <div class="text-[10px] text-slate-500 font-medium">Faculty Portal</div>
+        </div>
       </div>
-      <p class="text-xs text-slate-500 mt-1 ml-12">Faculty Portal</p>
     </div>
-    <nav class="flex-1 p-4 space-y-1 overflow-y-auto">
+    <nav class="flex-1 px-3 py-4 space-y-1">
       <a href="dashboard.html" class="sidebar-link"><span class="material-icons-round text-[20px]">dashboard</span> Dashboard</a>
       <a href="generate-qr.html" class="sidebar-link"><span class="material-icons-round text-[20px]">qr_code_2</span> Generate QR</a>
       <a href="active-sessions.html" class="sidebar-link"><span class="material-icons-round text-[20px]">sensors</span> Active Sessions</a>
@@ -71,370 +58,273 @@
       <a href="manual-attendance.html" class="sidebar-link"><span class="material-icons-round text-[20px]">edit_note</span> Manual Attendance</a>
       <a href="profile.html" class="sidebar-link"><span class="material-icons-round text-[20px]">account_circle</span> My Profile</a>
     </nav>
-    <div class="p-4 border-t border-slate-800">
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center text-sm font-bold text-white flex-shrink-0">PS</div>
+    <div class="px-3 py-4 border-t border-slate-800">
+      <div class="flex items-center gap-3 px-2 py-2">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 text-sm text-white" style="background:linear-gradient(135deg,#7c3aed,#4f46e5);font-weight:700">PS</div>
         <div class="flex-1 min-w-0">
-          <p class="text-sm font-600 text-slate-200 truncate">Dr. Priya Sharma</p>
-          <p class="text-xs text-slate-500 truncate">Faculty — CS Dept</p>
+          <div class="text-sm text-slate-200 truncate" style="font-weight:600">Dr. Priya Sharma</div>
+          <div class="text-xs text-slate-500 truncate">Faculty — CS Dept</div>
         </div>
-        <button class="text-slate-500 hover:text-red-400 transition-colors">
-          <span class="material-icons-round text-[20px]">logout</span>
-        </button>
+        <button class="text-slate-500 hover:text-red-400 transition-colors"><span class="material-icons-round text-[18px]">logout</span></button>
       </div>
     </div>
   </aside>
 
-  <!-- Main Content -->
-  <main class="ml-64 min-h-screen p-8">
+  <main class="ml-64 min-h-screen bg-slate-950 p-7">
     <!-- Header -->
-    <div class="mb-8 fade-in">
-      <div class="flex items-center gap-2 text-sm text-slate-500 mb-2">
-        <a href="dashboard.html" class="hover:text-slate-300 transition-colors">Dashboard</a>
-        <span class="material-icons-round text-[14px]">chevron_right</span>
-        <span class="text-slate-300">Attendance Records</span>
+    <div class="flex items-start justify-between mb-7">
+      <div>
+        <h1 class="text-2xl font-bold text-white mb-1">Attendance Records</h1>
+        <p class="text-slate-400 text-sm">View and manage student attendance data</p>
       </div>
-      <h1 class="text-3xl font-800 text-slate-100">Attendance Records</h1>
-      <p class="text-slate-400 mt-1">Track and manage student attendance across all your subjects</p>
     </div>
 
     <!-- Filters Row -->
-    <div class="flex items-center gap-4 mb-6 fade-in" style="animation-delay:0.05s">
-      <div class="relative flex-1 max-w-xs">
-        <select class="input-field appearance-none pr-10 cursor-pointer">
-          <option>Data Structures (CS201)</option>
-          <option>Algorithms (CS202)</option>
-          <option>Database Systems (CS203)</option>
-          <option>Operating Systems (CS204)</option>
+    <div class="flex items-center gap-3 mb-6">
+      <div class="flex-1">
+        <select class="input-field w-full">
+          <option selected>Data Structures — CS201</option>
+          <option>Algorithms — CS202</option>
+          <option>Database Systems — CS203</option>
+          <option>Computer Networks — CS205</option>
         </select>
-        <span class="material-icons-round text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 text-[18px] pointer-events-none">expand_more</span>
       </div>
-      <div class="relative">
-        <input type="month" value="2026-06" class="input-field cursor-pointer" style="width: 180px;">
+      <div>
+        <input type="month" value="2026-06" class="input-field" style="color-scheme:dark">
       </div>
-      <div class="relative">
-        <select class="input-field appearance-none pr-10 cursor-pointer" style="width:160px;">
-          <option>All Students</option>
-          <option>Below 75%</option>
-          <option>Below 60%</option>
-          <option>Above 90%</option>
-        </select>
-        <span class="material-icons-round text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 text-[18px] pointer-events-none">expand_more</span>
-      </div>
-      <div class="ml-auto flex items-center gap-3">
-        <button class="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-600/50 bg-slate-700/40 text-slate-300 text-sm font-500 hover:bg-slate-700 transition-all">
-          <span class="material-icons-round text-[16px]">file_download</span> Export CSV
-        </button>
-      </div>
+      <button class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-300 border border-slate-600 hover:border-violet-500/40 hover:text-violet-300 transition-colors flex-shrink-0">
+        <span class="material-icons-round text-[16px]">download</span> Export CSV
+      </button>
+      <button class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-300 border border-slate-600 hover:border-violet-500/40 hover:text-violet-300 transition-colors flex-shrink-0">
+        <span class="material-icons-round text-[16px]">filter_list</span> Filter
+      </button>
     </div>
 
-    <!-- Summary Stats -->
-    <div class="grid grid-cols-3 gap-5 mb-6 fade-in" style="animation-delay:0.1s">
-      <div class="stat-card">
-        <div class="flex items-center gap-4">
-          <div class="w-12 h-12 rounded-xl bg-violet-500/20 flex items-center justify-center">
-            <span class="material-icons-round text-violet-400 text-[22px]">event_note</span>
-          </div>
-          <div>
-            <p class="text-2xl font-800 text-slate-100">24</p>
-            <p class="text-sm text-slate-400">Total Classes</p>
-          </div>
+    <!-- Stat Cards -->
+    <div class="grid grid-cols-3 gap-4 mb-6">
+      <div class="card p-5 flex items-center gap-4">
+        <div class="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style="background:rgba(59,130,246,.15)">
+          <span class="material-icons-round text-blue-400 text-[22px]">class</span>
+        </div>
+        <div>
+          <div class="text-2xl font-bold text-white">24</div>
+          <div class="text-sm text-slate-400">Total Classes Held</div>
         </div>
       </div>
-      <div class="stat-card">
-        <div class="flex items-center gap-4">
-          <div class="w-12 h-12 rounded-xl bg-emerald-500/20 flex items-center justify-center">
-            <span class="material-icons-round text-emerald-400 text-[22px]">trending_up</span>
-          </div>
-          <div>
-            <p class="text-2xl font-800 text-emerald-400">78%</p>
-            <p class="text-sm text-slate-400">Avg Attendance</p>
-          </div>
+      <div class="card p-5 flex items-center gap-4">
+        <div class="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style="background:rgba(16,185,129,.15)">
+          <span class="material-icons-round text-emerald-400 text-[22px]">trending_up</span>
+        </div>
+        <div>
+          <div class="text-2xl font-bold text-white">78.4%</div>
+          <div class="text-sm text-slate-400">Avg Attendance</div>
         </div>
       </div>
-      <div class="stat-card">
-        <div class="flex items-center gap-4">
-          <div class="w-12 h-12 rounded-xl bg-red-500/20 flex items-center justify-center">
-            <span class="material-icons-round text-red-400 text-[22px]">warning_amber</span>
-          </div>
-          <div>
-            <p class="text-2xl font-800 text-red-400">12</p>
-            <p class="text-sm text-slate-400">Below 75% Students</p>
-          </div>
+      <div class="card p-5 flex items-center gap-4" style="border-color:rgba(239,68,68,.25);background:rgba(239,68,68,.05)">
+        <div class="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style="background:rgba(239,68,68,.15)">
+          <span class="material-icons-round text-red-400 text-[22px]">warning</span>
+        </div>
+        <div>
+          <div class="text-2xl font-bold text-red-400">12</div>
+          <div class="text-sm text-slate-400">Students Below 75%</div>
         </div>
       </div>
     </div>
 
     <!-- Table -->
-    <div class="card p-6 fade-in" style="animation-delay:0.15s">
-      <div class="flex items-center justify-between mb-5">
-        <h2 class="text-base font-700 text-slate-100">Student-wise Attendance</h2>
-        <p class="text-xs text-slate-500 flex items-center gap-1">
-          <span class="material-icons-round text-[14px]">touch_app</span> Click a row to expand day-by-day details
-        </p>
+    <div class="card overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-700/60 flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-white">Student-wise Attendance</h2>
+        <div class="flex items-center gap-3">
+          <div class="flex items-center gap-1.5 text-xs text-slate-400">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> Good (≥75%)
+          </div>
+          <div class="flex items-center gap-1.5 text-xs text-slate-400">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span> At Risk (60–74%)
+          </div>
+          <div class="flex items-center gap-1.5 text-xs text-slate-400">
+            <span class="w-2.5 h-2.5 rounded-full bg-red-500 inline-block"></span> Critical (&lt;60%)
+          </div>
+        </div>
       </div>
+      <table class="w-full">
+        <thead>
+          <tr class="border-b border-slate-700/60">
+            <th class="text-left px-5 py-3.5 text-xs font-semibold text-slate-400 uppercase tracking-wider">Student</th>
+            <th class="text-left px-4 py-3.5 text-xs font-semibold text-slate-400 uppercase tracking-wider">Roll No</th>
+            <th class="text-left px-4 py-3.5 text-xs font-semibold text-slate-400 uppercase tracking-wider">Attended</th>
+            <th class="text-left px-4 py-3.5 text-xs font-semibold text-slate-400 uppercase tracking-wider">Percentage</th>
+            <th class="text-left px-4 py-3.5 text-xs font-semibold text-slate-400 uppercase tracking-wider">Status</th>
+            <th class="text-left px-4 py-3.5 text-xs font-semibold text-slate-400 uppercase tracking-wider"></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-700/40">
 
-      <div class="overflow-x-auto">
-        <table class="w-full">
-          <thead>
-            <tr class="border-b border-slate-700/50">
-              <th class="text-left text-xs font-600 text-slate-500 uppercase tracking-wider pb-3 pr-4">Student</th>
-              <th class="text-left text-xs font-600 text-slate-500 uppercase tracking-wider pb-3 pr-4">Roll No</th>
-              <th class="text-left text-xs font-600 text-slate-500 uppercase tracking-wider pb-3 pr-4">Attended / Total</th>
-              <th class="text-left text-xs font-600 text-slate-500 uppercase tracking-wider pb-3 pr-4" style="min-width:160px">Percentage</th>
-              <th class="text-left text-xs font-600 text-slate-500 uppercase tracking-wider pb-3">Status</th>
-            </tr>
-          </thead>
-          <tbody id="attendanceTable">
+          <!-- Rohit Patel 94% Good -->
+          <tr class="table-row">
+            <td class="px-5 py-4">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0" style="background:linear-gradient(135deg,#7c3aed,#4f46e5)">RP</div>
+                <span class="text-sm font-medium text-slate-200">Rohit Patel</span>
+              </div>
+            </td>
+            <td class="px-4 py-4 text-sm text-slate-400 font-mono">CS21001</td>
+            <td class="px-4 py-4 text-sm text-slate-300"><span class="text-emerald-400 font-semibold">45</span>/48</td>
+            <td class="px-4 py-4">
+              <div class="flex items-center gap-2">
+                <div class="h-1.5 rounded-full bg-slate-700 overflow-hidden" style="width:60px">
+                  <div class="h-full bg-emerald-500 rounded-full" style="width:94%"></div>
+                </div>
+                <span class="text-sm font-semibold text-emerald-400">94%</span>
+              </div>
+            </td>
+            <td class="px-4 py-4"><span class="badge-green text-[11px]">Good</span></td>
+            <td class="px-4 py-4"><button class="text-xs text-violet-400 hover:text-violet-300 transition-colors">View</button></td>
+          </tr>
 
-            <!-- Row 1 -->
-            <tr class="table-row" onclick="toggleExpand('row1')">
-              <td class="py-4 pr-4">
-                <div class="flex items-center gap-3">
-                  <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-700 text-white" style="background: linear-gradient(135deg, #7c3aed, #4f46e5);">RP</div>
-                  <span class="text-sm font-600 text-slate-200">Rohit Patel</span>
+          <!-- Ananya Singh 83% Good -->
+          <tr class="table-row">
+            <td class="px-5 py-4">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0" style="background:linear-gradient(135deg,#0ea5e9,#2563eb)">AS</div>
+                <span class="text-sm font-medium text-slate-200">Ananya Singh</span>
+              </div>
+            </td>
+            <td class="px-4 py-4 text-sm text-slate-400 font-mono">CS21002</td>
+            <td class="px-4 py-4 text-sm text-slate-300"><span class="text-emerald-400 font-semibold">40</span>/48</td>
+            <td class="px-4 py-4">
+              <div class="flex items-center gap-2">
+                <div class="h-1.5 rounded-full bg-slate-700 overflow-hidden" style="width:60px">
+                  <div class="h-full bg-emerald-500 rounded-full" style="width:83%"></div>
                 </div>
-              </td>
-              <td class="py-4 pr-4 text-sm text-slate-400 font-mono">CS21001</td>
-              <td class="py-4 pr-4 text-sm text-slate-300 font-600">20 / 24</td>
-              <td class="py-4 pr-4">
-                <div class="flex items-center gap-3">
-                  <div class="flex-1 max-w-[120px] bg-slate-700/50 rounded-full h-2">
-                    <div class="h-2 rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400" style="width:83%"></div>
-                  </div>
-                  <span class="text-sm font-700 text-emerald-400 w-10">83%</span>
-                </div>
-              </td>
-              <td class="py-4"><span class="badge-green">Good</span></td>
-            </tr>
-            <tr class="expand-content" id="row1">
-              <td colspan="5" class="px-4 py-4">
-                <div class="bg-slate-800/60 rounded-xl p-4">
-                  <p class="text-xs font-600 text-slate-400 mb-3 uppercase tracking-wider">June 2026 — Day-by-day Attendance</p>
-                  <div class="flex flex-wrap gap-1.5">
-                    <div class="day-dot present" title="Jun 1">1</div><div class="day-dot present" title="Jun 2">2</div><div class="day-dot absent" title="Jun 3">3</div><div class="day-dot present" title="Jun 4">4</div><div class="day-dot holiday" title="Jun 5">5</div><div class="day-dot present" title="Jun 6">6</div><div class="day-dot present" title="Jun 7">7</div><div class="day-dot absent" title="Jun 8">8</div><div class="day-dot present" title="Jun 9">9</div><div class="day-dot present" title="Jun 10">10</div><div class="day-dot present" title="Jun 11">11</div><div class="day-dot absent" title="Jun 12">12</div><div class="day-dot present" title="Jun 13">13</div><div class="day-dot present" title="Jun 14">14</div><div class="day-dot holiday" title="Jun 15">15</div><div class="day-dot present" title="Jun 16">16</div><div class="day-dot present" title="Jun 17">17</div><div class="day-dot present" title="Jun 18">18</div><div class="day-dot present" title="Jun 19">19</div><div class="day-dot absent" title="Jun 20">20</div>
-                  </div>
-                  <div class="flex items-center gap-4 mt-3">
-                    <div class="flex items-center gap-1.5"><div class="day-dot present" style="pointer-events:none">P</div><span class="text-xs text-slate-400">Present</span></div>
-                    <div class="flex items-center gap-1.5"><div class="day-dot absent" style="pointer-events:none">A</div><span class="text-xs text-slate-400">Absent</span></div>
-                    <div class="flex items-center gap-1.5"><div class="day-dot holiday" style="pointer-events:none">H</div><span class="text-xs text-slate-400">Holiday</span></div>
-                  </div>
-                </div>
-              </td>
-            </tr>
+                <span class="text-sm font-semibold text-emerald-400">83%</span>
+              </div>
+            </td>
+            <td class="px-4 py-4"><span class="badge-green text-[11px]">Good</span></td>
+            <td class="px-4 py-4"><button class="text-xs text-violet-400 hover:text-violet-300 transition-colors">View</button></td>
+          </tr>
 
-            <!-- Row 2 -->
-            <tr class="table-row" onclick="toggleExpand('row2')">
-              <td class="py-4 pr-4">
-                <div class="flex items-center gap-3">
-                  <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-700 text-white" style="background: linear-gradient(135deg, #0ea5e9, #6366f1);">AS</div>
-                  <span class="text-sm font-600 text-slate-200">Ananya Singh</span>
+          <!-- Vikram Das 79% Good -->
+          <tr class="table-row">
+            <td class="px-5 py-4">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0" style="background:linear-gradient(135deg,#f59e0b,#d97706)">VD</div>
+                <span class="text-sm font-medium text-slate-200">Vikram Das</span>
+              </div>
+            </td>
+            <td class="px-4 py-4 text-sm text-slate-400 font-mono">IT21003</td>
+            <td class="px-4 py-4 text-sm text-slate-300"><span class="text-emerald-400 font-semibold">38</span>/48</td>
+            <td class="px-4 py-4">
+              <div class="flex items-center gap-2">
+                <div class="h-1.5 rounded-full bg-slate-700 overflow-hidden" style="width:60px">
+                  <div class="h-full bg-emerald-500 rounded-full" style="width:79%"></div>
                 </div>
-              </td>
-              <td class="py-4 pr-4 text-sm text-slate-400 font-mono">CS21002</td>
-              <td class="py-4 pr-4 text-sm text-slate-300 font-600">18 / 24</td>
-              <td class="py-4 pr-4">
-                <div class="flex items-center gap-3">
-                  <div class="flex-1 max-w-[120px] bg-slate-700/50 rounded-full h-2">
-                    <div class="h-2 rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400" style="width:75%"></div>
-                  </div>
-                  <span class="text-sm font-700 text-emerald-400 w-10">75%</span>
-                </div>
-              </td>
-              <td class="py-4"><span class="badge-green">Good</span></td>
-            </tr>
-            <tr class="expand-content" id="row2">
-              <td colspan="5" class="px-4 py-4">
-                <div class="bg-slate-800/60 rounded-xl p-4">
-                  <p class="text-xs font-600 text-slate-400 mb-3 uppercase tracking-wider">June 2026 — Day-by-day Attendance</p>
-                  <div class="flex flex-wrap gap-1.5">
-                    <div class="day-dot present">1</div><div class="day-dot absent">2</div><div class="day-dot present">3</div><div class="day-dot present">4</div><div class="day-dot holiday">5</div><div class="day-dot present">6</div><div class="day-dot absent">7</div><div class="day-dot present">8</div><div class="day-dot present">9</div><div class="day-dot absent">10</div><div class="day-dot present">11</div><div class="day-dot present">12</div><div class="day-dot absent">13</div><div class="day-dot present">14</div><div class="day-dot holiday">15</div><div class="day-dot present">16</div><div class="day-dot present">17</div><div class="day-dot absent">18</div><div class="day-dot present">19</div><div class="day-dot present">20</div>
-                  </div>
-                </div>
-              </td>
-            </tr>
+                <span class="text-sm font-semibold text-emerald-400">79%</span>
+              </div>
+            </td>
+            <td class="px-4 py-4"><span class="badge-green text-[11px]">Good</span></td>
+            <td class="px-4 py-4"><button class="text-xs text-violet-400 hover:text-violet-300 transition-colors">View</button></td>
+          </tr>
 
-            <!-- Row 3 -->
-            <tr class="table-row" onclick="toggleExpand('row3')">
-              <td class="py-4 pr-4">
-                <div class="flex items-center gap-3">
-                  <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-700 text-white" style="background: linear-gradient(135deg, #10b981, #0ea5e9);">VD</div>
-                  <span class="text-sm font-600 text-slate-200">Vikram Das</span>
+          <!-- Meera Nair 73% At Risk -->
+          <tr class="table-row">
+            <td class="px-5 py-4">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0" style="background:linear-gradient(135deg,#10b981,#059669)">MN</div>
+                <span class="text-sm font-medium text-slate-200">Meera Nair</span>
+              </div>
+            </td>
+            <td class="px-4 py-4 text-sm text-slate-400 font-mono">CS21004</td>
+            <td class="px-4 py-4 text-sm text-slate-300"><span class="text-amber-400 font-semibold">35</span>/48</td>
+            <td class="px-4 py-4">
+              <div class="flex items-center gap-2">
+                <div class="h-1.5 rounded-full bg-slate-700 overflow-hidden" style="width:60px">
+                  <div class="h-full bg-amber-500 rounded-full" style="width:73%"></div>
                 </div>
-              </td>
-              <td class="py-4 pr-4 text-sm text-slate-400 font-mono">CS21003</td>
-              <td class="py-4 pr-4 text-sm text-slate-300 font-600">16 / 24</td>
-              <td class="py-4 pr-4">
-                <div class="flex items-center gap-3">
-                  <div class="flex-1 max-w-[120px] bg-slate-700/50 rounded-full h-2">
-                    <div class="h-2 rounded-full bg-gradient-to-r from-amber-500 to-amber-400" style="width:66%"></div>
-                  </div>
-                  <span class="text-sm font-700 text-amber-400 w-10">66%</span>
-                </div>
-              </td>
-              <td class="py-4"><span class="badge-yellow">At Risk</span></td>
-            </tr>
-            <tr class="expand-content" id="row3">
-              <td colspan="5" class="px-4 py-4">
-                <div class="bg-slate-800/60 rounded-xl p-4">
-                  <p class="text-xs font-600 text-slate-400 mb-3 uppercase tracking-wider">June 2026 — Day-by-day Attendance</p>
-                  <div class="flex flex-wrap gap-1.5">
-                    <div class="day-dot absent">1</div><div class="day-dot absent">2</div><div class="day-dot present">3</div><div class="day-dot present">4</div><div class="day-dot holiday">5</div><div class="day-dot absent">6</div><div class="day-dot present">7</div><div class="day-dot absent">8</div><div class="day-dot present">9</div><div class="day-dot present">10</div><div class="day-dot absent">11</div><div class="day-dot present">12</div><div class="day-dot present">13</div><div class="day-dot absent">14</div><div class="day-dot holiday">15</div><div class="day-dot present">16</div><div class="day-dot present">17</div><div class="day-dot absent">18</div><div class="day-dot present">19</div><div class="day-dot present">20</div>
-                  </div>
-                </div>
-              </td>
-            </tr>
+                <span class="text-sm font-semibold text-amber-400">73%</span>
+              </div>
+            </td>
+            <td class="px-4 py-4"><span class="badge-amber text-[11px]">At Risk</span></td>
+            <td class="px-4 py-4"><button class="text-xs text-violet-400 hover:text-violet-300 transition-colors">View</button></td>
+          </tr>
 
-            <!-- Row 4 -->
-            <tr class="table-row" onclick="toggleExpand('row4')">
-              <td class="py-4 pr-4">
-                <div class="flex items-center gap-3">
-                  <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-700 text-white" style="background: linear-gradient(135deg, #f59e0b, #ef4444);">MN</div>
-                  <span class="text-sm font-600 text-slate-200">Meera Nair</span>
+          <!-- Aditya Joshi 58% Critical -->
+          <tr class="table-row">
+            <td class="px-5 py-4">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0" style="background:linear-gradient(135deg,#ec4899,#be185d)">AJ</div>
+                <span class="text-sm font-medium text-slate-200">Aditya Joshi</span>
+              </div>
+            </td>
+            <td class="px-4 py-4 text-sm text-slate-400 font-mono">CS21005</td>
+            <td class="px-4 py-4 text-sm text-slate-300"><span class="text-red-400 font-semibold">28</span>/48</td>
+            <td class="px-4 py-4">
+              <div class="flex items-center gap-2">
+                <div class="h-1.5 rounded-full bg-slate-700 overflow-hidden" style="width:60px">
+                  <div class="h-full bg-red-500 rounded-full" style="width:58%"></div>
                 </div>
-              </td>
-              <td class="py-4 pr-4 text-sm text-slate-400 font-mono">CS21004</td>
-              <td class="py-4 pr-4 text-sm text-slate-300 font-600">13 / 24</td>
-              <td class="py-4 pr-4">
-                <div class="flex items-center gap-3">
-                  <div class="flex-1 max-w-[120px] bg-slate-700/50 rounded-full h-2">
-                    <div class="h-2 rounded-full bg-gradient-to-r from-red-500 to-red-400" style="width:54%"></div>
-                  </div>
-                  <span class="text-sm font-700 text-red-400 w-10">54%</span>
-                </div>
-              </td>
-              <td class="py-4"><span class="badge-red">Critical</span></td>
-            </tr>
-            <tr class="expand-content" id="row4">
-              <td colspan="5" class="px-4 py-4">
-                <div class="bg-slate-800/60 rounded-xl p-4">
-                  <p class="text-xs font-600 text-red-400 mb-3 uppercase tracking-wider">⚠ Critical — below 60% attendance</p>
-                  <div class="flex flex-wrap gap-1.5">
-                    <div class="day-dot absent">1</div><div class="day-dot absent">2</div><div class="day-dot absent">3</div><div class="day-dot present">4</div><div class="day-dot holiday">5</div><div class="day-dot absent">6</div><div class="day-dot present">7</div><div class="day-dot absent">8</div><div class="day-dot absent">9</div><div class="day-dot present">10</div><div class="day-dot absent">11</div><div class="day-dot present">12</div><div class="day-dot absent">13</div><div class="day-dot present">14</div><div class="day-dot holiday">15</div><div class="day-dot absent">16</div><div class="day-dot present">17</div><div class="day-dot absent">18</div><div class="day-dot present">19</div><div class="day-dot present">20</div>
-                  </div>
-                </div>
-              </td>
-            </tr>
+                <span class="text-sm font-semibold text-red-400">58%</span>
+              </div>
+            </td>
+            <td class="px-4 py-4"><span class="badge-red text-[11px]">Critical</span></td>
+            <td class="px-4 py-4"><button class="text-xs text-violet-400 hover:text-violet-300 transition-colors">View</button></td>
+          </tr>
 
-            <!-- Row 5 -->
-            <tr class="table-row" onclick="toggleExpand('row5')">
-              <td class="py-4 pr-4">
-                <div class="flex items-center gap-3">
-                  <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-700 text-white" style="background: linear-gradient(135deg, #ec4899, #8b5cf6);">AJ</div>
-                  <span class="text-sm font-600 text-slate-200">Aditya Joshi</span>
+          <!-- Priya Reddy 88% Good -->
+          <tr class="table-row">
+            <td class="px-5 py-4">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9)">PR</div>
+                <span class="text-sm font-medium text-slate-200">Priya Reddy</span>
+              </div>
+            </td>
+            <td class="px-4 py-4 text-sm text-slate-400 font-mono">CS21006</td>
+            <td class="px-4 py-4 text-sm text-slate-300"><span class="text-emerald-400 font-semibold">42</span>/48</td>
+            <td class="px-4 py-4">
+              <div class="flex items-center gap-2">
+                <div class="h-1.5 rounded-full bg-slate-700 overflow-hidden" style="width:60px">
+                  <div class="h-full bg-emerald-500 rounded-full" style="width:88%"></div>
                 </div>
-              </td>
-              <td class="py-4 pr-4 text-sm text-slate-400 font-mono">CS21005</td>
-              <td class="py-4 pr-4 text-sm text-slate-300 font-600">21 / 24</td>
-              <td class="py-4 pr-4">
-                <div class="flex items-center gap-3">
-                  <div class="flex-1 max-w-[120px] bg-slate-700/50 rounded-full h-2">
-                    <div class="h-2 rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400" style="width:87%"></div>
-                  </div>
-                  <span class="text-sm font-700 text-emerald-400 w-10">87%</span>
-                </div>
-              </td>
-              <td class="py-4"><span class="badge-green">Good</span></td>
-            </tr>
-            <tr class="expand-content" id="row5">
-              <td colspan="5" class="px-4 py-4">
-                <div class="bg-slate-800/60 rounded-xl p-4">
-                  <p class="text-xs font-600 text-slate-400 mb-3 uppercase tracking-wider">June 2026 — Day-by-day Attendance</p>
-                  <div class="flex flex-wrap gap-1.5">
-                    <div class="day-dot present">1</div><div class="day-dot present">2</div><div class="day-dot present">3</div><div class="day-dot present">4</div><div class="day-dot holiday">5</div><div class="day-dot present">6</div><div class="day-dot present">7</div><div class="day-dot present">8</div><div class="day-dot present">9</div><div class="day-dot present">10</div><div class="day-dot absent">11</div><div class="day-dot present">12</div><div class="day-dot present">13</div><div class="day-dot present">14</div><div class="day-dot holiday">15</div><div class="day-dot present">16</div><div class="day-dot present">17</div><div class="day-dot absent">18</div><div class="day-dot present">19</div><div class="day-dot absent">20</div>
-                  </div>
-                </div>
-              </td>
-            </tr>
+                <span class="text-sm font-semibold text-emerald-400">88%</span>
+              </div>
+            </td>
+            <td class="px-4 py-4"><span class="badge-green text-[11px]">Good</span></td>
+            <td class="px-4 py-4"><button class="text-xs text-violet-400 hover:text-violet-300 transition-colors">View</button></td>
+          </tr>
 
-            <!-- Row 6 -->
-            <tr class="table-row" onclick="toggleExpand('row6')">
-              <td class="py-4 pr-4">
-                <div class="flex items-center gap-3">
-                  <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-700 text-white" style="background: linear-gradient(135deg, #06b6d4, #3b82f6);">KR</div>
-                  <span class="text-sm font-600 text-slate-200">Kavya Reddy</span>
+          <!-- Rahul Shah 63% At Risk -->
+          <tr class="table-row">
+            <td class="px-5 py-4">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0" style="background:linear-gradient(135deg,#64748b,#475569)">RS</div>
+                <span class="text-sm font-medium text-slate-200">Rahul Shah</span>
+              </div>
+            </td>
+            <td class="px-4 py-4 text-sm text-slate-400 font-mono">CS21007</td>
+            <td class="px-4 py-4 text-sm text-slate-300"><span class="text-amber-400 font-semibold">30</span>/48</td>
+            <td class="px-4 py-4">
+              <div class="flex items-center gap-2">
+                <div class="h-1.5 rounded-full bg-slate-700 overflow-hidden" style="width:60px">
+                  <div class="h-full bg-amber-500 rounded-full" style="width:63%"></div>
                 </div>
-              </td>
-              <td class="py-4 pr-4 text-sm text-slate-400 font-mono">CS21006</td>
-              <td class="py-4 pr-4 text-sm text-slate-300 font-600">17 / 24</td>
-              <td class="py-4 pr-4">
-                <div class="flex items-center gap-3">
-                  <div class="flex-1 max-w-[120px] bg-slate-700/50 rounded-full h-2">
-                    <div class="h-2 rounded-full bg-gradient-to-r from-amber-500 to-amber-400" style="width:70%"></div>
-                  </div>
-                  <span class="text-sm font-700 text-amber-400 w-10">70%</span>
-                </div>
-              </td>
-              <td class="py-4"><span class="badge-yellow">At Risk</span></td>
-            </tr>
-            <tr class="expand-content" id="row6">
-              <td colspan="5" class="px-4 py-4">
-                <div class="bg-slate-800/60 rounded-xl p-4">
-                  <p class="text-xs font-600 text-slate-400 mb-3 uppercase tracking-wider">June 2026 — Day-by-day Attendance</p>
-                  <div class="flex flex-wrap gap-1.5">
-                    <div class="day-dot present">1</div><div class="day-dot present">2</div><div class="day-dot absent">3</div><div class="day-dot present">4</div><div class="day-dot holiday">5</div><div class="day-dot present">6</div><div class="day-dot absent">7</div><div class="day-dot present">8</div><div class="day-dot absent">9</div><div class="day-dot present">10</div><div class="day-dot present">11</div><div class="day-dot absent">12</div><div class="day-dot present">13</div><div class="day-dot present">14</div><div class="day-dot holiday">15</div><div class="day-dot absent">16</div><div class="day-dot present">17</div><div class="day-dot present">18</div><div class="day-dot present">19</div><div class="day-dot absent">20</div>
-                  </div>
-                </div>
-              </td>
-            </tr>
+                <span class="text-sm font-semibold text-amber-400">63%</span>
+              </div>
+            </td>
+            <td class="px-4 py-4"><span class="badge-amber text-[11px]">At Risk</span></td>
+            <td class="px-4 py-4"><button class="text-xs text-violet-400 hover:text-violet-300 transition-colors">View</button></td>
+          </tr>
 
-            <!-- Row 7 -->
-            <tr class="table-row" onclick="toggleExpand('row7')">
-              <td class="py-4 pr-4">
-                <div class="flex items-center gap-3">
-                  <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-700 text-white" style="background: linear-gradient(135deg, #a855f7, #ec4899);">SK</div>
-                  <span class="text-sm font-600 text-slate-200">Suresh Kumar</span>
-                </div>
-              </td>
-              <td class="py-4 pr-4 text-sm text-slate-400 font-mono">CS21007</td>
-              <td class="py-4 pr-4 text-sm text-slate-300 font-600">22 / 24</td>
-              <td class="py-4 pr-4">
-                <div class="flex items-center gap-3">
-                  <div class="flex-1 max-w-[120px] bg-slate-700/50 rounded-full h-2">
-                    <div class="h-2 rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400" style="width:91%"></div>
-                  </div>
-                  <span class="text-sm font-700 text-emerald-400 w-10">91%</span>
-                </div>
-              </td>
-              <td class="py-4"><span class="badge-green">Good</span></td>
-            </tr>
-            <tr class="expand-content" id="row7">
-              <td colspan="5" class="px-4 py-4">
-                <div class="bg-slate-800/60 rounded-xl p-4">
-                  <p class="text-xs font-600 text-slate-400 mb-3 uppercase tracking-wider">June 2026 — Day-by-day Attendance</p>
-                  <div class="flex flex-wrap gap-1.5">
-                    <div class="day-dot present">1</div><div class="day-dot present">2</div><div class="day-dot present">3</div><div class="day-dot present">4</div><div class="day-dot holiday">5</div><div class="day-dot present">6</div><div class="day-dot present">7</div><div class="day-dot present">8</div><div class="day-dot present">9</div><div class="day-dot present">10</div><div class="day-dot present">11</div><div class="day-dot present">12</div><div class="day-dot present">13</div><div class="day-dot absent">14</div><div class="day-dot holiday">15</div><div class="day-dot present">16</div><div class="day-dot present">17</div><div class="day-dot present">18</div><div class="day-dot present">19</div><div class="day-dot absent">20</div>
-                  </div>
-                </div>
-              </td>
-            </tr>
-
-          </tbody>
-        </table>
-      </div>
-
-      <!-- Pagination -->
-      <div class="flex items-center justify-between pt-5 border-t border-slate-700/50 mt-2">
-        <p class="text-sm text-slate-500">Showing 7 of 42 students</p>
-        <div class="flex gap-2">
-          <button class="px-3 py-1.5 rounded-lg border border-slate-700 text-slate-400 text-sm hover:border-violet-500/50 hover:text-violet-400 transition-all">← Prev</button>
-          <button class="px-3 py-1.5 rounded-lg border border-violet-500/50 bg-violet-500/10 text-violet-400 text-sm font-600">1</button>
-          <button class="px-3 py-1.5 rounded-lg border border-slate-700 text-slate-400 text-sm hover:border-violet-500/50 hover:text-violet-400 transition-all">2</button>
-          <button class="px-3 py-1.5 rounded-lg border border-slate-700 text-slate-400 text-sm hover:border-violet-500/50 hover:text-violet-400 transition-all">3</button>
-          <button class="px-3 py-1.5 rounded-lg border border-slate-700 text-slate-400 text-sm hover:border-violet-500/50 hover:text-violet-400 transition-all">Next →</button>
+        </tbody>
+      </table>
+      <div class="px-5 py-3 border-t border-slate-700/60 flex items-center justify-between">
+        <p class="text-xs text-slate-500">Showing 7 students · June 2026 · Data Structures CS201</p>
+        <div class="flex items-center gap-2">
+          <button class="text-xs text-slate-400 hover:text-violet-400 transition-colors px-3 py-1.5 rounded-lg border border-slate-700 hover:border-violet-500/40">← Prev</button>
+          <button class="text-xs text-white px-3 py-1.5 rounded-lg" style="background:rgba(124,58,237,.3);border:1px solid rgba(124,58,237,.4)">1</button>
+          <button class="text-xs text-slate-400 hover:text-violet-400 transition-colors px-3 py-1.5 rounded-lg border border-slate-700 hover:border-violet-500/40">Next →</button>
         </div>
       </div>
     </div>
   </main>
-
-  <script>
-    function toggleExpand(id) {
-      const row = document.getElementById(id);
-      const isOpen = row.classList.contains('open');
-      // Close all
-      document.querySelectorAll('.expand-content').forEach(r => r.classList.remove('open'));
-      if (!isOpen) row.classList.add('open');
-    }
-  </script>
 </body>
 </html>

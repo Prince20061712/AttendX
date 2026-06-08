@@ -386,31 +386,7 @@ function App() {
             }
           />
 
-          {/* Dashboard Redirect Routes */}
-          <Route
-            path="/admin/dashboard"
-            element={
-              <ProtectedRoute requiredRole="admin">
-                <AdminPage user={user} onLogout={handleLogout} />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/faculty/dashboard"
-            element={
-              <ProtectedRoute requiredRole="faculty">
-                <FacultyPage user={user} onLogout={handleLogout} />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/student/dashboard"
-            element={
-              <ProtectedRoute requiredRole="student">
-                <StudentPage user={user} onLogout={handleLogout} />
-              </ProtectedRoute>
-            }
-          />
+
 
           {/* Default Route */}
           <Route

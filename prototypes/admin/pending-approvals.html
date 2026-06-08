@@ -28,237 +28,268 @@
     .sidebar-link { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 10px; color: #94a3b8; transition: all 0.2s; font-size: 14px; font-weight: 500; }
     .sidebar-link:hover { background: rgba(124, 58, 237, 0.15); color: #a78bfa; }
     .sidebar-link.active { background: linear-gradient(135deg, rgba(124,58,237,0.3), rgba(79,70,229,0.3)); color: #c4b5fd; border: 1px solid rgba(124,58,237,0.3); }
+    .badge-green { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
+    .badge-blue { background: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
+    .badge-violet { background: rgba(124, 58, 237, 0.15); color: #a78bfa; border: 1px solid rgba(124, 58, 237, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
+    .badge-amber { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
     .fade-in { animation: fadeIn 0.4s ease forwards; }
-    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
-    .pending-badge { animation: pulse 2s infinite; }
-    .badge-blue { background: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
-    .badge-yellow { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 500; }
-    .approval-card { background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(148, 163, 184, 0.1); border-radius: 16px; transition: all 0.3s; }
-    .approval-card:hover { border-color: rgba(124, 58, 237, 0.3); transform: translateY(-2px); box-shadow: 0 8px 30px rgba(0,0,0,0.3); }
+    .approval-card { background: rgba(30, 41, 59, 0.6); border: 1px solid rgba(148, 163, 184, 0.1); border-radius: 18px; transition: all 0.2s; }
+    .approval-card:hover { border-color: rgba(148, 163, 184, 0.2); transform: translateY(-2px); box-shadow: 0 12px 32px rgba(0,0,0,0.3); }
+    .btn-approve { background: linear-gradient(135deg, #059669, #10b981); color: white; padding: 10px 20px; border-radius: 10px; font-size: 14px; font-weight: 600; transition: all 0.2s; display: flex; align-items: center; gap: 6px; justify-content: center; }
+    .btn-approve:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(16,185,129,0.4); }
+    .btn-reject { background: transparent; color: #f87171; border: 1px solid rgba(239,68,68,0.35); padding: 10px 20px; border-radius: 10px; font-size: 14px; font-weight: 600; transition: all 0.2s; display: flex; align-items: center; gap: 6px; justify-content: center; }
+    .btn-reject:hover { background: rgba(239,68,68,0.1); border-color: rgba(239,68,68,0.6); }
+    .info-row { display: flex; align-items: center; gap-gap: 8px; padding: 5px 0; border-bottom: 1px solid rgba(148,163,184,0.06); }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen">
+<body class="bg-slate-950" data-page="admin-pending-approvals">
 
-  <a href="../index.html" class="fixed top-4 right-4 z-50 text-xs text-slate-400 hover:text-violet-400 transition-colors bg-slate-800/80 px-3 py-1.5 rounded-lg border border-slate-700">← Index</a>
+  <!-- Back to Index -->
+  <a href="../index.html" class="fixed top-4 right-5 z-50 text-xs text-slate-500 hover:text-slate-300 transition-colors flex items-center gap-1 bg-slate-900/80 px-3 py-1.5 rounded-lg border border-slate-800">
+    <span class="material-icons-round text-sm">arrow_back</span> Index
+  </a>
 
   <!-- Sidebar -->
   <aside class="fixed left-0 top-0 h-full w-64 bg-slate-900 border-r border-slate-800 flex flex-col z-40">
-    <div class="p-6 border-b border-slate-800">
+    <div class="p-5 border-b border-slate-800">
       <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl btn-primary flex items-center justify-center">
-          <span class="material-icons-round text-white text-lg">bolt</span>
-        </div>
-        <div>
-          <h1 class="text-lg font-800 text-white" style="font-weight:800;">AttendX</h1>
-          <p class="text-xs text-slate-500">Admin Panel</p>
-        </div>
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center text-lg" style="background:linear-gradient(135deg,#7c3aed,#4f46e5)">⚡</div>
+        <span class="text-lg font-bold text-slate-100">AttendX</span>
       </div>
+      <div class="mt-1 text-xs text-slate-500 pl-12">Admin Panel</div>
     </div>
     <nav class="flex-1 p-4 space-y-1 overflow-y-auto">
-      <p class="text-xs text-slate-600 uppercase tracking-wider font-600 px-2 mb-3" style="font-weight:600;">Main Menu</p>
-      <a href="dashboard.html" class="sidebar-link"><span class="material-icons-round text-[20px]">dashboard</span> Dashboard</a>
-      <a href="users.html" class="sidebar-link"><span class="material-icons-round text-[20px]">people</span> All Users</a>
-      <a href="add-user.html" class="sidebar-link"><span class="material-icons-round text-[20px]">person_add</span> Add User</a>
-      <a href="pending-approvals.html" class="sidebar-link active">
-        <span class="material-icons-round text-[20px]">pending_actions</span> Pending Approvals
-        <span class="ml-auto bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-600 pending-badge" style="font-weight:600;">3</span>
+      <a href="dashboard.html" class="sidebar-link">
+        <span class="material-icons-round text-[18px]">dashboard</span> Dashboard
       </a>
-      <div class="pt-2 pb-1"><p class="text-xs text-slate-600 uppercase tracking-wider font-600 px-2 mb-3" style="font-weight:600;">Academic</p></div>
-      <a href="subjects.html" class="sidebar-link"><span class="material-icons-round text-[20px]">menu_book</span> Subjects</a>
-      <a href="branches.html" class="sidebar-link"><span class="material-icons-round text-[20px]">account_tree</span> Branches</a>
-      <a href="faculty-assignments.html" class="sidebar-link"><span class="material-icons-round text-[20px]">assignment_ind</span> Faculty Assignments</a>
-      <a href="attendance-reports.html" class="sidebar-link"><span class="material-icons-round text-[20px]">bar_chart</span> Attendance Reports</a>
+      <a href="users.html" class="sidebar-link">
+        <span class="material-icons-round text-[18px]">people</span> All Users
+      </a>
+      <a href="add-user.html" class="sidebar-link">
+        <span class="material-icons-round text-[18px]">person_add</span> Add User
+      </a>
+      <a href="pending-approvals.html" class="sidebar-link active">
+        <span class="material-icons-round text-[18px]">pending_actions</span>
+        <span class="flex-1">Pending Approvals</span>
+        <span class="text-xs font-bold px-1.5 py-0.5 rounded-md bg-red-500/20 text-red-400 border border-red-500/30">3</span>
+      </a>
+      <a href="subjects.html" class="sidebar-link">
+        <span class="material-icons-round text-[18px]">menu_book</span> Subjects
+      </a>
+      <a href="branches.html" class="sidebar-link">
+        <span class="material-icons-round text-[18px]">account_tree</span> Branches
+      </a>
+      <a href="faculty-assignments.html" class="sidebar-link">
+        <span class="material-icons-round text-[18px]">assignment_ind</span> Faculty Assignments
+      </a>
+      <a href="attendance-reports.html" class="sidebar-link">
+        <span class="material-icons-round text-[18px]">bar_chart</span> Attendance Reports
+      </a>
     </nav>
     <div class="p-4 border-t border-slate-800">
       <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center text-sm font-700 text-white" style="font-weight:700;">RK</div>
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center text-sm font-bold text-white flex-shrink-0" style="background: linear-gradient(135deg,#7c3aed,#4f46e5)">RK</div>
         <div class="flex-1 min-w-0">
-          <p class="text-sm font-600 text-slate-200 truncate" style="font-weight:600;">Rajesh Kumar</p>
-          <p class="text-xs text-slate-500 truncate">Administrator</p>
+          <p class="text-sm font-semibold text-slate-200 truncate">Rajesh Kumar</p>
+          <p class="text-xs text-slate-500 truncate">admin@techno.edu</p>
         </div>
-        <button class="text-slate-500 hover:text-red-400 transition-colors"><span class="material-icons-round text-[20px]">logout</span></button>
+        <button class="text-slate-500 hover:text-red-400 transition-colors">
+          <span class="material-icons-round text-[18px]">logout</span>
+        </button>
       </div>
     </div>
   </aside>
 
   <!-- Main Content -->
-  <main class="ml-64 min-h-screen p-8">
-    <!-- Top Bar -->
-    <div class="flex items-center justify-between mb-8 fade-in">
+  <main class="ml-64 min-h-screen bg-slate-950 p-7">
+    <!-- Header -->
+    <div class="flex items-start justify-between mb-7">
       <div>
-        <div class="flex items-center gap-3">
-          <h2 class="text-2xl font-800 text-white" style="font-weight:800;">Pending Approvals</h2>
-          <span class="bg-red-500/20 border border-red-500/40 text-red-400 text-sm font-700 px-3 py-0.5 rounded-full pending-badge" style="font-weight:700;">3 Pending</span>
+        <div class="flex items-center gap-2 text-xs text-slate-500 mb-2">
+          <span>Admin</span><span class="material-icons-round text-[12px]">chevron_right</span><span class="text-slate-400">Pending Approvals</span>
         </div>
-        <p class="text-slate-400 text-sm mt-1">Review and approve or reject new user registrations</p>
+        <div class="flex items-center gap-3">
+          <h1 class="text-2xl font-bold text-slate-100">Pending Approvals</h1>
+          <span id="pending-count-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-sm font-semibold" style="background: rgba(245,158,11,0.15); color: #fbbf24; border: 1px solid rgba(245,158,11,0.3);">
+            <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            <span id="pending-count-text">3 awaiting</span>
+          </span>
+        </div>
+        <p class="text-slate-400 text-sm mt-1">Review and approve users who have completed registration</p>
       </div>
-      <div class="flex items-center gap-3">
-        <button class="px-4 py-2.5 rounded-xl border border-emerald-500/30 text-emerald-400 text-sm font-600 hover:bg-emerald-500/10 transition-colors flex items-center gap-2" style="font-weight:600;">
+      <div class="flex items-center gap-2">
+        <button id="approve-all-btn" class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/10 transition-colors">
           <span class="material-icons-round text-[16px]">done_all</span> Approve All
         </button>
       </div>
     </div>
 
-    <!-- Info Banner -->
-    <div class="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4 mb-7 flex items-start gap-3 fade-in" style="animation-delay:0.05s;">
-      <span class="material-icons-round text-amber-400 text-[20px] flex-shrink-0 mt-0.5">info</span>
-      <p class="text-sm text-amber-300">These users have registered via the invite link but require admin approval before they can access the system. Please review their details carefully.</p>
+    <!-- Notification bar -->
+    <div class="flex items-center gap-3 px-5 py-3 rounded-xl mb-7" style="background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.2);">
+      <span class="material-icons-round text-amber-400 text-[18px]">info</span>
+      <p class="text-sm text-amber-200/80">These users have completed self-registration using their whitelisted emails and are awaiting admin approval.</p>
     </div>
 
-    <!-- Pending User Cards -->
-    <div class="grid grid-cols-3 gap-6 fade-in" style="animation-delay:0.1s;">
+    <!-- Approval Cards Grid -->
+    <div id="pending-approvals-grid" class="grid grid-cols-3 gap-5 mb-8">
 
-      <!-- Card 1: Student -->
-      <div class="approval-card p-6">
-        <!-- Header -->
-        <div class="flex items-start justify-between mb-5">
-          <div class="flex items-center gap-3">
-            <div class="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-lg font-800 text-white" style="font-weight:800;">SV</div>
-            <div>
-              <h3 class="text-base font-700 text-white" style="font-weight:700;">Sarthak Verma</h3>
-              <p class="text-xs text-slate-400">sarthak.verma@techno.edu</p>
-            </div>
-          </div>
-          <span class="badge-blue">Student</span>
+      <!-- Card 1: Vikram Das -->
+      <div class="approval-card p-5 fade-in">
+        <!-- Top badge + date -->
+        <div class="flex items-center justify-between mb-4">
+          <span class="badge-blue text-xs">Student</span>
+          <span class="text-xs text-slate-500 flex items-center gap-1">
+            <span class="material-icons-round text-[12px]">schedule</span>
+            3 Jun 2026
+          </span>
         </div>
 
-        <!-- Details -->
-        <div class="space-y-2.5 mb-5">
-          <div class="flex items-center justify-between text-sm">
-            <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px]">account_tree</span> Branch</span>
-            <span class="text-slate-300 font-500" style="font-weight:500;">Computer Science (CSE)</span>
+        <!-- Avatar + Name -->
+        <div class="flex flex-col items-center text-center mb-5">
+          <div class="w-16 h-16 rounded-2xl flex items-center justify-center text-xl font-bold text-white mb-3 shadow-lg" style="background: linear-gradient(135deg,#3b82f6,#6366f1)">VD</div>
+          <h3 class="text-lg font-bold text-slate-100">Vikram Das</h3>
+          <p class="text-sm text-slate-400 mt-0.5">vikram.das@techno.edu</p>
+        </div>
+
+        <!-- Info rows -->
+        <div class="space-y-2 mb-4 p-3 rounded-xl" style="background: rgba(15,23,42,0.5)">
+          <div class="flex justify-between items-center text-xs">
+            <span class="text-slate-500 flex items-center gap-1"><span class="material-icons-round text-[12px]">badge</span> Roll No.</span>
+            <span class="text-slate-300 font-semibold">CS21003</span>
           </div>
-          <div class="flex items-center justify-between text-sm">
-            <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px]">class</span> Semester</span>
-            <span class="text-slate-300 font-500" style="font-weight:500;">4th Semester</span>
+          <div class="flex justify-between items-center text-xs border-t border-slate-800/50 pt-2">
+            <span class="text-slate-500 flex items-center gap-1"><span class="material-icons-round text-[12px]">account_tree</span> Branch</span>
+            <span class="text-slate-300 font-semibold">CSE</span>
           </div>
-          <div class="flex items-center justify-between text-sm">
-            <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px]">badge</span> Roll No</span>
-            <span class="text-slate-300 font-500" style="font-weight:500;">CS21006</span>
-          </div>
-          <div class="flex items-center justify-between text-sm">
-            <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px]">event</span> Registered</span>
-            <span class="text-slate-300 font-500" style="font-weight:500;">June 4, 2026</span>
+          <div class="flex justify-between items-center text-xs border-t border-slate-800/50 pt-2">
+            <span class="text-slate-500 flex items-center gap-1"><span class="material-icons-round text-[12px]">school</span> Semester</span>
+            <span class="text-slate-300 font-semibold">Semester 4</span>
           </div>
         </div>
 
-        <!-- Via whitelist badge -->
-        <div class="flex items-center gap-1.5 text-xs text-violet-400 bg-violet-500/10 border border-violet-500/20 rounded-lg px-3 py-2 mb-5">
-          <span class="material-icons-round text-[14px]">verified</span>
-          Registered via whitelist invite
+        <!-- Whitelist note -->
+        <div class="flex items-center gap-1.5 mb-4 px-2">
+          <span class="material-icons-round text-emerald-400 text-[14px]">verified</span>
+          <span class="text-xs text-emerald-400 font-medium">Registered via whitelist</span>
         </div>
 
         <!-- Actions -->
-        <div class="flex items-center gap-3">
-          <button class="flex-1 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-sm font-600 hover:bg-emerald-500/25 transition-colors flex items-center justify-center gap-2" style="font-weight:600;">
-            <span class="material-icons-round text-[16px]">check</span> Approve
+        <div class="grid grid-cols-2 gap-2">
+          <button class="btn-approve">
+            <span class="material-icons-round text-[16px]">check_circle</span> Approve
           </button>
-          <button class="flex-1 py-2.5 rounded-xl bg-transparent border border-red-500/30 text-red-400 text-sm font-600 hover:bg-red-500/10 transition-colors flex items-center justify-center gap-2" style="font-weight:600;">
-            <span class="material-icons-round text-[16px]">close</span> Reject
-          </button>
-        </div>
-      </div>
-
-      <!-- Card 2: Faculty -->
-      <div class="approval-card p-6">
-        <div class="flex items-start justify-between mb-5">
-          <div class="flex items-center gap-3">
-            <div class="w-12 h-12 rounded-full bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center text-lg font-800 text-white" style="font-weight:800;">NP</div>
-            <div>
-              <h3 class="text-base font-700 text-white" style="font-weight:700;">Dr. Neha Pillai</h3>
-              <p class="text-xs text-slate-400">neha.pillai@techno.edu</p>
-            </div>
-          </div>
-          <span class="badge-yellow">Faculty</span>
-        </div>
-        <div class="space-y-2.5 mb-5">
-          <div class="flex items-center justify-between text-sm">
-            <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px]">business</span> Department</span>
-            <span class="text-slate-300 font-500" style="font-weight:500;">Computer Science</span>
-          </div>
-          <div class="flex items-center justify-between text-sm">
-            <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px]">badge</span> Emp ID</span>
-            <span class="text-slate-300 font-500" style="font-weight:500;">FAC-2024-019</span>
-          </div>
-          <div class="flex items-center justify-between text-sm">
-            <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px]">work</span> Designation</span>
-            <span class="text-slate-300 font-500" style="font-weight:500;">Assistant Professor</span>
-          </div>
-          <div class="flex items-center justify-between text-sm">
-            <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px]">event</span> Registered</span>
-            <span class="text-slate-300 font-500" style="font-weight:500;">June 3, 2026</span>
-          </div>
-        </div>
-        <div class="flex items-center gap-1.5 text-xs text-violet-400 bg-violet-500/10 border border-violet-500/20 rounded-lg px-3 py-2 mb-5">
-          <span class="material-icons-round text-[14px]">verified</span>
-          Registered via whitelist invite
-        </div>
-        <div class="flex items-center gap-3">
-          <button class="flex-1 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-sm font-600 hover:bg-emerald-500/25 transition-colors flex items-center justify-center gap-2" style="font-weight:600;">
-            <span class="material-icons-round text-[16px]">check</span> Approve
-          </button>
-          <button class="flex-1 py-2.5 rounded-xl bg-transparent border border-red-500/30 text-red-400 text-sm font-600 hover:bg-red-500/10 transition-colors flex items-center justify-center gap-2" style="font-weight:600;">
-            <span class="material-icons-round text-[16px]">close</span> Reject
+          <button class="btn-reject">
+            <span class="material-icons-round text-[16px]">cancel</span> Reject
           </button>
         </div>
       </div>
 
-      <!-- Card 3: Student -->
-      <div class="approval-card p-6">
-        <div class="flex items-start justify-between mb-5">
-          <div class="flex items-center gap-3">
-            <div class="w-12 h-12 rounded-full bg-gradient-to-br from-pink-500 to-rose-500 flex items-center justify-center text-lg font-800 text-white" style="font-weight:800;">KR</div>
-            <div>
-              <h3 class="text-base font-700 text-white" style="font-weight:700;">Kavya Reddy</h3>
-              <p class="text-xs text-slate-400">kavya.reddy@techno.edu</p>
-            </div>
-          </div>
-          <span class="badge-blue">Student</span>
+      <!-- Card 2: Rahul Gupta -->
+      <div class="approval-card p-5 fade-in" style="animation-delay: 0.1s">
+        <div class="flex items-center justify-between mb-4">
+          <span class="badge-violet text-xs">Faculty</span>
+          <span class="text-xs text-slate-500 flex items-center gap-1">
+            <span class="material-icons-round text-[12px]">schedule</span>
+            2 Jun 2026
+          </span>
         </div>
-        <div class="space-y-2.5 mb-5">
-          <div class="flex items-center justify-between text-sm">
-            <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px]">account_tree</span> Branch</span>
-            <span class="text-slate-300 font-500" style="font-weight:500;">Information Technology (IT)</span>
+
+        <div class="flex flex-col items-center text-center mb-5">
+          <div class="w-16 h-16 rounded-2xl flex items-center justify-center text-xl font-bold text-white mb-3 shadow-lg" style="background: linear-gradient(135deg,#7c3aed,#a855f7)">RG</div>
+          <h3 class="text-lg font-bold text-slate-100">Rahul Gupta</h3>
+          <p class="text-sm text-slate-400 mt-0.5">rahul.gupta@techno.edu</p>
+        </div>
+
+        <div class="space-y-2 mb-4 p-3 rounded-xl" style="background: rgba(15,23,42,0.5)">
+          <div class="flex justify-between items-center text-xs">
+            <span class="text-slate-500 flex items-center gap-1"><span class="material-icons-round text-[12px]">badge</span> Emp. ID</span>
+            <span class="text-slate-300 font-semibold">FAC004</span>
           </div>
-          <div class="flex items-center justify-between text-sm">
-            <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px]">class</span> Semester</span>
-            <span class="text-slate-300 font-500" style="font-weight:500;">2nd Semester</span>
+          <div class="flex justify-between items-center text-xs border-t border-slate-800/50 pt-2">
+            <span class="text-slate-500 flex items-center gap-1"><span class="material-icons-round text-[12px]">domain</span> Department</span>
+            <span class="text-slate-300 font-semibold">ECE</span>
           </div>
-          <div class="flex items-center justify-between text-sm">
-            <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px]">badge</span> Roll No</span>
-            <span class="text-slate-300 font-500" style="font-weight:500;">IT23005</span>
-          </div>
-          <div class="flex items-center justify-between text-sm">
-            <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px]">event</span> Registered</span>
-            <span class="text-slate-300 font-500" style="font-weight:500;">June 4, 2026</span>
+          <div class="flex justify-between items-center text-xs border-t border-slate-800/50 pt-2">
+            <span class="text-slate-500 flex items-center gap-1"><span class="material-icons-round text-[12px]">work</span> Designation</span>
+            <span class="text-slate-300 font-semibold">Asst. Professor</span>
           </div>
         </div>
-        <div class="flex items-center gap-1.5 text-xs text-violet-400 bg-violet-500/10 border border-violet-500/20 rounded-lg px-3 py-2 mb-5">
-          <span class="material-icons-round text-[14px]">verified</span>
-          Registered via whitelist invite
+
+        <div class="flex items-center gap-1.5 mb-4 px-2">
+          <span class="material-icons-round text-emerald-400 text-[14px]">verified</span>
+          <span class="text-xs text-emerald-400 font-medium">Registered via whitelist</span>
         </div>
-        <div class="flex items-center gap-3">
-          <button class="flex-1 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-sm font-600 hover:bg-emerald-500/25 transition-colors flex items-center justify-center gap-2" style="font-weight:600;">
-            <span class="material-icons-round text-[16px]">check</span> Approve
+
+        <div class="grid grid-cols-2 gap-2">
+          <button class="btn-approve">
+            <span class="material-icons-round text-[16px]">check_circle</span> Approve
           </button>
-          <button class="flex-1 py-2.5 rounded-xl bg-transparent border border-red-500/30 text-red-400 text-sm font-600 hover:bg-red-500/10 transition-colors flex items-center justify-center gap-2" style="font-weight:600;">
-            <span class="material-icons-round text-[16px]">close</span> Reject
+          <button class="btn-reject">
+            <span class="material-icons-round text-[16px]">cancel</span> Reject
+          </button>
+        </div>
+      </div>
+
+      <!-- Card 3: Sneha Verma -->
+      <div class="approval-card p-5 fade-in" style="animation-delay: 0.2s">
+        <div class="flex items-center justify-between mb-4">
+          <span class="badge-blue text-xs">Student</span>
+          <span class="text-xs text-slate-500 flex items-center gap-1">
+            <span class="material-icons-round text-[12px]">schedule</span>
+            4 Jun 2026
+          </span>
+        </div>
+
+        <div class="flex flex-col items-center text-center mb-5">
+          <div class="w-16 h-16 rounded-2xl flex items-center justify-center text-xl font-bold text-white mb-3 shadow-lg" style="background: linear-gradient(135deg,#f59e0b,#ef4444)">SV</div>
+          <h3 class="text-lg font-bold text-slate-100">Sneha Verma</h3>
+          <p class="text-sm text-slate-400 mt-0.5">sneha.verma@techno.edu</p>
+        </div>
+
+        <div class="space-y-2 mb-4 p-3 rounded-xl" style="background: rgba(15,23,42,0.5)">
+          <div class="flex justify-between items-center text-xs">
+            <span class="text-slate-500 flex items-center gap-1"><span class="material-icons-round text-[12px]">badge</span> Roll No.</span>
+            <span class="text-slate-300 font-semibold">IT21008</span>
+          </div>
+          <div class="flex justify-between items-center text-xs border-t border-slate-800/50 pt-2">
+            <span class="text-slate-500 flex items-center gap-1"><span class="material-icons-round text-[12px]">account_tree</span> Branch</span>
+            <span class="text-slate-300 font-semibold">IT</span>
+          </div>
+          <div class="flex justify-between items-center text-xs border-t border-slate-800/50 pt-2">
+            <span class="text-slate-500 flex items-center gap-1"><span class="material-icons-round text-[12px]">school</span> Semester</span>
+            <span class="text-slate-300 font-semibold">Semester 2</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 mb-4 px-2">
+          <span class="material-icons-round text-emerald-400 text-[14px]">verified</span>
+          <span class="text-xs text-emerald-400 font-medium">Registered via whitelist</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button class="btn-approve">
+            <span class="material-icons-round text-[16px]">check_circle</span> Approve
+          </button>
+          <button class="btn-reject">
+            <span class="material-icons-round text-[16px]">cancel</span> Reject
           </button>
         </div>
       </div>
     </div>
 
-    <!-- Empty State (shown after all approved) -->
-    <!-- Uncomment if needed: 
-    <div class="flex flex-col items-center justify-center py-24 text-center">
-      <div class="w-20 h-20 rounded-full bg-emerald-500/10 flex items-center justify-center mb-4">
-        <span class="material-icons-round text-emerald-400 text-[40px]">check_circle</span>
+    <!-- Bottom Note -->
+    <div class="flex items-center gap-3 px-5 py-4 rounded-xl" style="background: rgba(30,41,59,0.4); border: 1px solid rgba(148,163,184,0.08);">
+      <div class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style="background: rgba(16,185,129,0.1)">
+        <span class="material-icons-round text-emerald-400 text-[18px]">flash_on</span>
       </div>
-      <h3 class="text-lg font-700 text-white mb-2">All caught up!</h3>
-      <p class="text-slate-400 text-sm">No pending approvals at the moment.</p>
+      <div>
+        <p class="text-sm font-semibold text-slate-300">Instant Access on Approval</p>
+        <p class="text-xs text-slate-500 mt-0.5">Once approved, users can log in immediately with their registered credentials. Rejected users will be notified by email.</p>
+      </div>
     </div>
-    -->
   </main>
+
 </body>
+<script src="../assets/js/attendx-prototype.js"></script>
 </html>

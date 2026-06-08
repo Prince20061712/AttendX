@@ -16,16 +16,31 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     
-    <!-- Google Fonts for Material-UI -->
+    <!-- Google Fonts for Material-UI and Tailwind -->
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap"
     />
     
-    <!-- Material Icons -->
+    <!-- Tailwind CSS (Dev fallback to ensure styles load) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: { sans: ['Inter', 'sans-serif'] },
+            colors: {
+              brand: { 500: '#7c3aed', 600: '#6d28d9', 400: '#a78bfa' }
+            }
+          }
+        }
+      }
+    </script>
+    
+    <!-- Material Icons Round (Required for material-icons-round class) -->
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/icon?family=Material+Icons"
+      href="https://fonts.googleapis.com/icon?family=Material+Icons+Round"
     />
     
     <title>Smart Attendance System</title>

@@ -284,7 +284,7 @@ exports.getSubjects = async (req, res) => {
 // Add subject
 exports.addSubject = async (req, res) => {
   try {
-    const { year, semester, branch, name, code, description } = req.body;
+    const { year, semester, branch, name, code, description, academicYear } = req.body;
 
     if (!year || !semester || !branch || !name || !code) {
       return res.status(400).json({
@@ -292,6 +292,9 @@ exports.addSubject = async (req, res) => {
         message: 'Year, semester, branch, name, and code are required'
       });
     }
+
+    const currentYear = new Date().getFullYear();
+    const resolvedAcademicYear = academicYear || `${currentYear}-${currentYear + 1}`;
 
     let branchId = null;
     if (mongoose.Types.ObjectId.isValid(branch)) {
@@ -317,7 +320,8 @@ exports.addSubject = async (req, res) => {
       year: parseInt(year),
       semester: parseInt(semester),
       branch: branchId,
-      code: code.trim().toUpperCase()
+      code: code.trim().toUpperCase(),
+      academicYear: resolvedAcademicYear
     });
 
     if (existingSubject) {
@@ -334,6 +338,7 @@ exports.addSubject = async (req, res) => {
       name: name.trim(),
       code: code.trim().toUpperCase(),
       description: description?.trim(),
+      academicYear: resolvedAcademicYear,
       createdBy: req.user._id
     });
 
