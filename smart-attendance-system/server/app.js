@@ -257,6 +257,10 @@ try {
   console.log('⚠️ Attendance routes not found, skipping...');
 }
 
+// ==================== STATIC UI ====================
+const legacyUiRoot = path.resolve(__dirname, '../../frontend pages');
+app.use('/ui', express.static(legacyUiRoot));
+
 // ==================== BASIC ROUTES ====================
 // Root endpoint
 app.get('/', (req, res) => {

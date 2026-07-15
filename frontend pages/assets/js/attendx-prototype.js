@@ -1,5 +1,7 @@
 (() => {
-  const API_BASE_URL = window.ATTENDX_API_BASE_URL || 'http://localhost:5000/api';
+  const API_BASE_URL = window.ATTENDX_API_BASE_URL || (window.location.protocol === 'file:'
+    ? 'http://localhost:5001/api'
+    : `${window.location.origin}/api`);
 
   const STORAGE_KEYS = [
     'smart_attendance_token',
@@ -241,9 +243,9 @@
           <td class="p-4"><span class="material-icons-round ${faceClass}" style="font-size:18px">${faceIcon}</span></td>
           <td class="p-4">
             <div class="flex items-center gap-1">
-              <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-blue-400 hover:bg-blue-500/10 transition-colors" title="View"><span class="material-icons-round" style="font-size:16px">visibility</span></button>
-              <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-violet-400 hover:bg-violet-500/10 transition-colors" title="Edit"><span class="material-icons-round" style="font-size:16px">edit</span></button>
-              <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-colors" title="Disable"><span class="material-icons-round" style="font-size:16px">block</span></button>
+              <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-blue-400 hover:bg-blue-500/10 transition-colors" title="View" data-user-id="${escapeHtml(user._id || user.id || '')}" data-user-action="view"><span class="material-icons-round" style="font-size:16px">visibility</span></button>
+              <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-violet-400 hover:bg-violet-500/10 transition-colors" title="Edit" data-user-id="${escapeHtml(user._id || user.id || '')}" data-user-action="edit"><span class="material-icons-round" style="font-size:16px">edit</span></button>
+              <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-colors" title="Disable" data-user-id="${escapeHtml(user._id || user.id || '')}" data-user-action="toggle-active"><span class="material-icons-round" style="font-size:16px">block</span></button>
             </div>
           </td>
         </tr>
@@ -324,7 +326,7 @@
           </div>
           <div class="grid grid-cols-2 gap-2">
             <button class="btn-approve" type="button" data-approve-user="${escapeHtml(user._id || user.id || '')}"><span class="material-icons-round text-[16px]">check_circle</span> Approve</button>
-            <button class="btn-reject" disabled title="Reject is not implemented in the backend"><span class="material-icons-round text-[16px]">cancel</span> Reject</button>
+            <button class="btn-reject" type="button" data-reject-user="${escapeHtml(user._id || user.id || '')}"><span class="material-icons-round text-[16px]">cancel</span> Reject</button>
           </div>
         </div>
       `;
@@ -513,6 +515,45 @@
         showToast(error.message || 'Failed to load users', 'error');
       }
     }
+
+    tableBody?.addEventListener('click', async (event) => {
+      const button = event.target.closest('button[data-user-action]');
+      if (!button) return;
+
+      const userId = button.getAttribute('data-user-id');
+      const action = button.getAttribute('data-user-action');
+      if (!userId) return;
+
+      if (action === 'toggle-active') {
+        const isActive = !button.classList.contains('user-disabled');
+        button.disabled = true;
+        try {
+          await apiFetch('/admin/users/batch', {
+            method: 'PATCH',
+            body: { userIds: [userId], updateData: { isActive: false } }
+          });
+          showToast('User deactivated');
+          await refresh();
+        } catch (error) {
+          showToast(error.message || 'Failed to update user', 'error');
+        } finally {
+          button.disabled = false;
+        }
+        return;
+      }
+
+      if (action === 'view') {
+        try {
+          const response = await apiFetch(`/admin/users/${userId}`);
+          const user = response.data?.user;
+          if (user) {
+            showToast(`${user.profile?.fullName || user.email} loaded`);
+          }
+        } catch (error) {
+          showToast(error.message || 'Failed to load user', 'error');
+        }
+      }
+    });
 
     const debouncedRefresh = debounce(refresh, 250);
     searchInput?.addEventListener('input', (event) => {
@@ -777,6 +818,26 @@
             }
           });
         });
+
+        grid?.querySelectorAll('[data-reject-user]').forEach((button) => {
+          button.addEventListener('click', async () => {
+            const userId = button.getAttribute('data-reject-user');
+            if (!userId) return;
+
+            button.disabled = true;
+            try {
+              await apiFetch('/admin/users/batch', {
+                method: 'PATCH',
+                body: { userIds: [userId], updateData: { isPending: false, isActive: false } }
+              });
+              showToast('User rejected');
+              await refresh();
+            } catch (error) {
+              showToast(error.message || 'Failed to reject user', 'error');
+              button.disabled = false;
+            }
+          });
+        });
       } catch (error) {
         showToast(error.message || 'Failed to load pending approvals', 'error');
       }
@@ -800,6 +861,213 @@
     });
 
     await refresh();
+  }
+
+  async function initBranchesPage() {
+    const summaryCards = Array.from(document.querySelectorAll('.grid.grid-cols-3.gap-4.mb-6 > div'));
+    const branchCardGrid = document.querySelector('.grid.grid-cols-3.gap-4:not(.mb-6)');
+    const addBranchCard = document.querySelector('main .w-72 .card');
+
+    const branchNameInput = addBranchCard?.querySelector('input[type="text"]');
+    const branchCodeInput = addBranchCard?.querySelectorAll('input[type="text"]')?.[1];
+    const durationSelect = addBranchCard?.querySelector('select');
+    const descriptionInput = addBranchCard?.querySelector('textarea');
+    const statusToggle = document.getElementById('toggle-status');
+    const statusLabel = document.getElementById('status-label');
+    const toggleKnob = document.getElementById('toggle-knob');
+    const submitButton = addBranchCard?.querySelector('button.btn-primary');
+
+    let branchActive = true;
+
+    function setBranchToggle(active) {
+      branchActive = active;
+      if (statusToggle) statusToggle.style.background = active ? '#7c3aed' : '#475569';
+      if (toggleKnob) toggleKnob.style.transform = active ? 'translateX(20px)' : 'translateX(0)';
+      if (statusLabel) {
+        statusLabel.textContent = active ? 'Active' : 'Inactive';
+        statusLabel.className = active ? 'text-xs text-emerald-400 font-medium' : 'text-xs text-red-400 font-medium';
+      }
+    }
+
+    async function loadBranches() {
+      try {
+        const response = await apiFetch('/admin/branches');
+        const branches = response.data || [];
+        const activeCount = branches.filter((branch) => branch.isActive !== false).length;
+
+        if (summaryCards?.[0]) summaryCards[0].querySelector('p.text-xl')?.replaceChildren(document.createTextNode(String(branches.length)));
+        if (summaryCards?.[1]) summaryCards[1].querySelector('p.text-xl')?.replaceChildren(document.createTextNode(String(activeCount)));
+
+        if (branchCardGrid) {
+          const colors = [
+            'linear-gradient(90deg,#3b82f6,#6366f1)',
+            'linear-gradient(90deg,#14b8a6,#06b6d4)',
+            'linear-gradient(90deg,#f59e0b,#fbbf24)',
+            'linear-gradient(90deg,#f97316,#fb923c)',
+            'linear-gradient(90deg,#22c55e,#16a34a)',
+            'linear-gradient(90deg,#ef4444,#dc2626)'
+          ];
+
+          branchCardGrid.innerHTML = branches.map((branch, index) => {
+            const isActive = branch.isActive !== false;
+            const statusClass = isActive ? 'badge-green' : 'badge-red';
+            const statusText = isActive ? 'Active' : 'Inactive';
+            const description = branch.description || '';
+            const accent = colors[index % colors.length];
+
+            return `
+              <div class="branch-card fade-in">
+                <div class="h-1.5" style="background: ${accent}"></div>
+                <div class="p-5">
+                  <div class="flex items-start justify-between mb-3">
+                    <div>
+                      <h3 class="text-lg font-bold text-slate-100">${escapeHtml(branch.code || branch.name || '')}</h3>
+                      <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(branch.name || '')}</p>
+                    </div>
+                    <button class="p-1.5 rounded-lg text-slate-500 hover:text-blue-400 hover:bg-blue-400/10 transition-colors" type="button" data-branch-edit="${escapeHtml(branch.id || branch._id || '')}">
+                      <span class="material-icons-round text-[18px]">edit</span>
+                    </button>
+                  </div>
+                  <div class="space-y-2.5 mb-4">
+                    <div class="flex justify-between items-center text-xs">
+                      <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px] text-blue-400">info</span> Description</span>
+                      <span class="text-slate-200 font-semibold text-right max-w-[9rem] truncate">${escapeHtml(description || '—')}</span>
+                    </div>
+                    <div class="flex justify-between items-center text-xs">
+                      <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px] text-blue-400">event</span> Duration</span>
+                      <span class="text-slate-200 font-semibold">${escapeHtml(String(branch.duration || '4'))} years</span>
+                    </div>
+                    <div class="flex justify-between items-center text-xs">
+                      <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px] text-blue-400">layers</span> Code</span>
+                      <span class="text-slate-200 font-semibold">${escapeHtml(branch.code || '—')}</span>
+                    </div>
+                  </div>
+                  <span class="${statusClass}">${statusText}</span>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      } catch (error) {
+        showToast(error.message || 'Failed to load branches', 'error');
+      }
+    }
+
+    statusToggle?.addEventListener('click', () => setBranchToggle(!branchActive));
+    setBranchToggle(true);
+
+    submitButton?.addEventListener('click', async (event) => {
+      event.preventDefault();
+
+      const name = branchNameInput?.value.trim();
+      const code = branchCodeInput?.value.trim();
+      const description = descriptionInput?.value.trim() || '';
+
+      if (!name) {
+        showToast('Branch name is required.', 'error');
+        return;
+      }
+
+      submitButton.disabled = true;
+
+      try {
+        const response = await apiFetch('/admin/branches', {
+          method: 'POST',
+          body: { name, code, description, duration: parseInt(durationSelect?.value || '4', 10), isActive: branchActive }
+        });
+
+        showToast(response.message || 'Branch added successfully');
+        branchNameInput.value = '';
+        if (branchCodeInput) branchCodeInput.value = '';
+        if (descriptionInput) descriptionInput.value = '';
+        setBranchToggle(true);
+        await loadBranches();
+      } catch (error) {
+        showToast(error.message || 'Failed to add branch', 'error');
+      } finally {
+        submitButton.disabled = false;
+      }
+    });
+
+    await loadBranches();
+  }
+
+  async function initAttendanceReportsPage() {
+    const searchButton = document.querySelector('#panel-search button.btn-primary') || document.querySelector('#panel-search button');
+    const searchInput = document.querySelector('#panel-search input[type="email"]');
+    const overviewGenerateButton = document.querySelector('#panel-overview button.btn-primary');
+    const tabSearch = document.getElementById('tab-search');
+    const tabOverview = document.getElementById('tab-overview');
+
+    window.switchTab = function switchTab(tab) {
+      tabSearch?.classList.remove('active');
+      tabOverview?.classList.remove('active');
+      document.getElementById('panel-search')?.classList.add('hidden');
+      document.getElementById('panel-overview')?.classList.add('hidden');
+      document.getElementById(`tab-${tab}`)?.classList.add('active');
+      document.getElementById(`panel-${tab}`)?.classList.remove('hidden');
+    };
+
+    async function runStudentSearch() {
+      const email = searchInput?.value.trim().toLowerCase();
+      if (!email) {
+        showToast('Enter a student email to search.', 'error');
+        return;
+      }
+
+      try {
+        const response = await apiFetch(`/admin/attendance/student/${encodeURIComponent(email)}`);
+        const record = response.data || {};
+        const subjectTable = document.querySelector('#panel-search table tbody');
+
+        if (subjectTable) {
+          const rows = Array.isArray(record.attendanceRecords) ? record.attendanceRecords : [];
+          subjectTable.innerHTML = rows.length ? rows.map((entry) => `
+            <tr class="table-row border-t border-slate-800/40 transition-colors">
+              <td class="px-5 py-4"><p class="text-slate-200 font-semibold text-sm">${escapeHtml(entry.subjectName || entry.subject?.name || 'Subject')}</p><span class="text-xs text-violet-400 font-mono">${escapeHtml(entry.subjectCode || entry.subject?.code || '')}</span></td>
+              <td class="px-5 py-4 text-center text-slate-300 font-semibold">${escapeHtml(String(entry.totalClasses || '—'))}</td>
+              <td class="px-5 py-4 text-center text-emerald-400 font-bold">${escapeHtml(String(entry.presentCount || '—'))}</td>
+              <td class="px-5 py-4 text-center text-red-400 font-semibold">${escapeHtml(String(entry.absentCount || '—'))}</td>
+              <td class="px-5 py-4"><div class="flex items-center gap-3"><div class="progress-bar-track"><div class="h-full rounded-full" style="width: ${Number(entry.percentage || 0)}%; background: linear-gradient(90deg,#10b981,#34d399)"></div></div><span class="text-emerald-400 font-bold text-sm w-12 text-right">${escapeHtml(String(entry.percentage || 0))}%</span></div></td>
+            </tr>
+          `).join('') : '<tr><td class="px-5 py-4 text-slate-500" colspan="5">No attendance records found.</td></tr>';
+        }
+
+        showToast('Student attendance loaded');
+      } catch (error) {
+        showToast(error.message || 'Failed to fetch student attendance', 'error');
+      }
+    }
+
+    searchButton?.addEventListener('click', runStudentSearch);
+    searchInput?.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        runStudentSearch();
+      }
+    });
+
+    overviewGenerateButton?.addEventListener('click', async (event) => {
+      event.preventDefault();
+      try {
+        const response = await apiFetch('/admin/attendance/general');
+        const rows = response.data || [];
+        const tableBody = document.querySelector('#panel-overview tbody');
+        if (tableBody && Array.isArray(rows) && rows.length) {
+          tableBody.innerHTML = rows.map((row) => `
+            <tr class="table-row border-t border-slate-800/40">
+              <td class="px-5 py-3.5">${escapeHtml(row.name || row.studentName || 'Student')}</td>
+              <td class="px-5 py-3.5 text-xs text-slate-400">${escapeHtml(row.branch || '—')} / ${escapeHtml(String(row.semester || '—'))}</td>
+              <td class="px-5 py-3.5 text-xs text-slate-400">${escapeHtml(row.lowSubject || '—')}</td>
+              <td class="px-5 py-3.5 text-center"><span class="badge-amber">${escapeHtml(String(row.percentage || 0))}%</span></td>
+            </tr>
+          `).join('');
+        }
+        showToast('Attendance overview refreshed');
+      } catch (error) {
+        showToast(error.message || 'Failed to load overview', 'error');
+      }
+    });
   }
 
   function initCommonGuards() {
@@ -831,6 +1099,10 @@
       await initSubjectsPage();
     } else if (page === 'admin-pending-approvals') {
       await initPendingApprovalsPage();
+    } else if (page === 'admin-branches') {
+      await initBranchesPage();
+    } else if (page === 'admin-attendance-reports') {
+      await initAttendanceReportsPage();
     }
   });
 
