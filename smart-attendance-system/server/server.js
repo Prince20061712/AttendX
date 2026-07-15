@@ -1,6 +1,7 @@
 require('dotenv').config();
 
 const mongoose = require('mongoose');
+const config = require('./config');
 
 // Import the app from app.js
 const app = require('./app');
@@ -61,8 +62,8 @@ const seedAdmin = async () => {
     const User = require('./models/User');
     const bcrypt = require('bcryptjs');
 
-    const adminEmail = process.env.ADMIN_EMAIL || 'princegupta09372@gmail.com';
-    const adminPassword = process.env.ADMIN_PASSWORD || 'Admin123@';
+    const adminEmail = process.env.ADMIN_EMAIL || config.security.defaultAdminEmail;
+    const adminPassword = process.env.ADMIN_PASSWORD || config.security.defaultAdminPassword;
 
     // Check if admin already exists
     const existingAdmin = await User.findOne({
@@ -77,8 +78,8 @@ const seedAdmin = async () => {
       console.log('🔑 Password:', adminPassword);
       console.log('👤 Role: Admin');
 
-      if (adminPassword === 'Admin123@') {
-        const isDefaultPassword = await existingAdmin.comparePassword('Admin123@');
+      if (adminPassword === config.security.defaultAdminPassword) {
+        const isDefaultPassword = await existingAdmin.comparePassword(config.security.defaultAdminPassword);
         if (isDefaultPassword) {
           console.warn('⚠️  Admin is using default password. Please change it for security.');
         }
@@ -135,10 +136,10 @@ const fixAdminPassword = async () => {
     const User = require('./models/User');
     const bcrypt = require('bcryptjs');
 
-    const admin = await User.findOne({ email: 'princegupta09372@gmail.com' });
+    const admin = await User.findOne({ email: config.security.defaultAdminEmail });
     if (admin && !admin.password) {
       console.log('🔄 Fixing admin password...');
-      admin.password = await bcrypt.hash('Admin123@', 12);
+      admin.password = await bcrypt.hash(config.security.defaultAdminPassword, 12);
       await admin.save();
       console.log('✅ Admin password fixed');
     }

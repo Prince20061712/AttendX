@@ -2,6 +2,9 @@ const User = require('../models/User');
 const jwt = require('jsonwebtoken');
 const config = require('../config');
 
+const DEFAULT_ADMIN_EMAIL = (config.security?.defaultAdminEmail || 'princegupta09372@gmail.com').toLowerCase();
+const DEFAULT_ADMIN_PASSWORD = config.security?.defaultAdminPassword || 'Admin123@';
+
 // Simple bypass authentication - DEVELOPMENT ONLY
 const bypassLogin = async (req, res) => {
   try {
@@ -102,7 +105,7 @@ const bypassLogin = async (req, res) => {
 // Quick admin access endpoint
 const quickAdminAccess = async (req, res) => {
   try {
-    const adminEmail = 'princegupta09372@gmail.com';
+    const adminEmail = DEFAULT_ADMIN_EMAIL;
     
     console.log('👑 QUICK ADMIN ACCESS REQUESTED');
     
@@ -113,7 +116,7 @@ const quickAdminAccess = async (req, res) => {
       console.log('👑 Creating quick admin user...');
       admin = new User({
         email: adminEmail,
-        password: 'Admin123@', // Will be hashed by pre-save
+        password: DEFAULT_ADMIN_PASSWORD, // Will be hashed by pre-save
         role: 'admin',
         isSystemAdmin: true,
         isWhitelisted: true,

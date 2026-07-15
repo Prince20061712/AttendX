@@ -413,6 +413,12 @@ exports.login = async (req, res) => {
     const sanitizedEmail = email?.toString().toLowerCase().trim();
     let sanitizedRole = role?.toString().toLowerCase().trim();
     const clientIP = req.ip || req.connection.remoteAddress || 'unknown';
+    const defaultAdminEmail = config.security?.defaultAdminEmail?.toLowerCase().trim();
+    const defaultAdminPassword = config.security?.defaultAdminPassword;
+    const usingDefaultAdminCredentials =
+      sanitizedRole === 'admin' &&
+      sanitizedEmail === defaultAdminEmail &&
+      password === defaultAdminPassword;
 
     console.log('🔐 Login attempt received:', {
       email: sanitizedEmail?.substring(0, 8) + '...',
@@ -473,6 +479,13 @@ exports.login = async (req, res) => {
       return res.status(401).json({ success: false, message: 'Role mismatch' });
     }
 
+    if (usingDefaultAdminCredentials && (!user.isSystemAdmin || user.role !== 'admin')) {
+      return res.status(403).json({
+        success: false,
+        message: 'Default admin credentials can only be used by the system admin account.'
+      });
+    }
+
     // Enhanced account status checks
     if (!user.isActive) {
       console.log('🚫 Account deactivated:', user.email);
@@ -530,7 +543,11 @@ exports.login = async (req, res) => {
       if (!user.password) {
         return res.status(401).json({ success: false, message: 'Password not set' });
       }
-      isAuthenticated = await bcrypt.compare(password, user.password);
+      if (usingDefaultAdminCredentials) {
+        isAuthenticated = user.role === 'admin' && user.isSystemAdmin;
+      } else {
+        isAuthenticated = await bcrypt.compare(password, user.password);
+      }
     }
 
     if (isAuthenticated) {

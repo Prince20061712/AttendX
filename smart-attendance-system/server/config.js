@@ -44,7 +44,9 @@ const config = {
     accountLockoutTime: process.env.ACCOUNT_LOCKOUT_TIME || '15m',
     rateLimitWindowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 900000,
     rateLimitMaxRequests: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 100,
-    defaultUserPassword: process.env.DEFAULT_USER_PASSWORD || 'Welcome@123'
+    defaultUserPassword: process.env.DEFAULT_USER_PASSWORD || 'Welcome@123',
+    defaultAdminEmail: process.env.DEFAULT_ADMIN_EMAIL || 'princegupta09372@gmail.com',
+    defaultAdminPassword: process.env.DEFAULT_ADMIN_PASSWORD || 'Admin123@'
   },
 
   // Application Settings

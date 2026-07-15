@@ -2,11 +2,12 @@ const mongoose = require('mongoose');
 const User = require('./models/User');
 const Branch = require('./models/Branch');
 const bcrypt = require('bcryptjs');
+const config = require('./config');
 
 const seedAdminUser = async () => {
   try {
-    const adminEmail = 'princegupta09372@gmail.com';
-    const adminPassword = 'Admin123@';
+    const adminEmail = config.security?.defaultAdminEmail || 'princegupta09372@gmail.com';
+    const adminPassword = config.security?.defaultAdminPassword || 'Admin123@';
 
     console.log('🌱 Starting admin user seeding...');
 
