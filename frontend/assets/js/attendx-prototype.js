@@ -219,13 +219,32 @@
     return users.map((user) => {
       const fullName = user.profile?.fullName || user.name || user.email;
       const roleClass = getRoleBadge(user.role);
-      const statusClass = getStatusBadge(user);
-      const faceIcon = user.faceData?.isRegistered || user.faceRegistered ? 'check_circle' : 'remove_circle';
-      const faceClass = user.faceData?.isRegistered || user.faceRegistered ? 'text-emerald-400' : 'text-slate-600';
-      const idValue = user.profile?.rollNumber || user.profile?.employeeId || user.profile?.studentId || '—';
+      
+      // Determine account status badge
+      let statusText = 'Active';
+      let statusClass = 'badge-green';
+      const now = new Date();
+      if (user.isPending) {
+        statusText = 'Pending';
+        statusClass = 'badge-amber';
+      } else if (user.isActive === false) {
+        statusText = 'Inactive';
+        statusClass = 'badge-red';
+      } else if (user.accountLockedUntil && new Date(user.accountLockedUntil) > now) {
+        statusText = 'Locked';
+        statusClass = 'badge-red';
+      }
+
+      // Approved status badge
+      const approvedText = user.isPending ? 'Pending' : 'Approved';
+      const approvedClass = user.isPending ? 'badge-amber' : 'badge-green';
+
+      const branchCode = user.profile?.branch?.code || user.profile?.branch?.name || user.profile?.department || '—';
+      const semesterVal = user.profile?.semester ? `Sem ${user.profile.semester}` : '—';
+      const createdDateVal = formatDate(user.createdAt, { dateStyle: 'medium' });
 
       return `
-        <tr class="table-row">
+        <tr class="table-row cursor-pointer" data-user-id="${escapeHtml(user._id || user.id || '')}">
           <td class="p-4"><input type="checkbox" class="rounded"></td>
           <td class="p-4">
             <div class="flex items-center gap-3">
@@ -237,15 +256,14 @@
             </div>
           </td>
           <td class="p-4"><span class="${roleClass}">${escapeHtml(user.role || 'user')}</span></td>
-          <td class="p-4 text-slate-400 font-mono text-xs">${escapeHtml(idValue)}</td>
-          <td class="p-4"><span class="${statusClass}">${user.isPending ? 'Pending' : user.isActive === false ? 'Inactive' : 'Active'}</span></td>
-          <td class="p-4 text-slate-400">${escapeHtml(formatRelative(user.lastLogin || user.createdAt))}</td>
-          <td class="p-4"><span class="material-icons-round ${faceClass}" style="font-size:18px">${faceIcon}</span></td>
+          <td class="p-4 text-slate-400">${escapeHtml(branchCode)}</td>
+          <td class="p-4 text-slate-400 font-mono text-xs">${escapeHtml(semesterVal)}</td>
+          <td class="p-4"><span class="${statusClass}">${statusText}</span></td>
+          <td class="p-4"><span class="${approvedClass}">${approvedText}</span></td>
+          <td class="p-4 text-slate-400">${escapeHtml(createdDateVal)}</td>
           <td class="p-4">
             <div class="flex items-center gap-1">
-              <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-blue-400 hover:bg-blue-500/10 transition-colors" title="View" data-user-id="${escapeHtml(user._id || user.id || '')}" data-user-action="view"><span class="material-icons-round" style="font-size:16px">visibility</span></button>
-              <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-violet-400 hover:bg-violet-500/10 transition-colors" title="Edit" data-user-id="${escapeHtml(user._id || user.id || '')}" data-user-action="edit"><span class="material-icons-round" style="font-size:16px">edit</span></button>
-              <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-colors" title="Disable" data-user-id="${escapeHtml(user._id || user.id || '')}" data-user-action="toggle-active"><span class="material-icons-round" style="font-size:16px">block</span></button>
+              <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-blue-400 hover:bg-blue-500/10 transition-colors" title="View details" data-user-id="${escapeHtml(user._id || user.id || '')}" data-user-action="view"><span class="material-icons-round" style="font-size:16px">visibility</span></button>
             </div>
           </td>
         </tr>
@@ -578,99 +596,349 @@
   async function loadUsersPage() {
     const searchInput = byId('users-search');
     const roleFilter = byId('users-role-filter');
+    const branchFilter = byId('users-branch-filter');
+    const semesterFilter = byId('users-semester-filter');
+    const approvedFilter = byId('users-approved-filter');
     const statusFilter = byId('users-status-filter');
-    const departmentFilter = byId('users-department-filter');
+    
     const tableBody = byId('users-table-body');
     const summary = byId('users-summary');
+    const loadingState = byId('users-loading-state');
+    const emptyState = byId('users-empty-state');
+    const errorState = byId('users-error-state');
+    const retryBtn = byId('btn-retry-load');
+    
+    const paginationContainer = byId('users-pagination-container');
+    const paginationLabel = byId('users-pagination-label');
+    const paginationControls = byId('users-pagination-controls');
 
     const state = {
       page: 1,
-      limit: 8,
+      limit: 10,
       search: searchInput?.value || '',
       role: roleFilter?.value || '',
+      branch: branchFilter?.value || '',
+      semester: semesterFilter?.value || '',
+      approved: approvedFilter?.value || '',
       status: statusFilter?.value || '',
-      department: departmentFilter?.value || ''
+      sort: 'createdAt',
+      order: 'desc'
     };
 
+    // Load admin profile to update sidebar details
+    try {
+      const profileRes = await apiFetch('/admin/profile');
+      const personal = profileRes.data?.personal || {};
+      setText('admin-sidebar-name', personal.name || 'System Administrator');
+      const sideAvatar = byId('admin-avatar');
+      if (sideAvatar) {
+        sideAvatar.textContent = initials(personal.name || 'System Administrator');
+      }
+    } catch (_) {}
+
+    // Update pending count in sidebar
+    try {
+      const dashRes = await apiFetch('/admin/dashboard');
+      const stats = dashRes.data?.stats || {};
+      setText('admin-pending-badge', stats.pendingApprovals ?? 0);
+    } catch (_) {}
+
     async function refresh() {
+      // Toggle states
+      loadingState?.classList.remove('hidden');
+      emptyState?.classList.add('hidden');
+      errorState?.classList.add('hidden');
+      if (tableBody) tableBody.closest('table').classList.add('hidden');
+      if (paginationContainer) paginationContainer.classList.add('hidden');
+
       const query = new URLSearchParams();
       query.set('page', String(state.page));
       query.set('limit', String(state.limit));
+      query.set('sort', state.sort);
+      query.set('order', state.order);
+      
       if (state.search) query.set('search', state.search);
       if (state.role) query.set('role', state.role);
+      if (state.branch) query.set('branch', state.branch);
+      if (state.semester) query.set('semester', state.semester);
+      if (state.approved) query.set('approved', state.approved);
       if (state.status) query.set('status', state.status);
-      if (state.department) query.set('department', state.department);
 
       try {
-        const response = await apiFetch(`/admin/users?${query.toString()}`);
-        const users = response.data?.users || [];
-        const pagination = response.data?.pagination || { total: users.length };
+        const response = await apiFetch(`/v1/admin/users?${query.toString()}`);
+        const data = response.data || {};
+        const users = data.users || [];
+        const totalUsers = data.totalUsers || 0;
+        const totalPages = data.totalPages || 0;
+        const currentPage = data.currentPage || 1;
+        const pageSize = data.pageSize || 10;
 
-        if (tableBody) tableBody.innerHTML = renderUserTable(users);
-        if (summary) summary.textContent = `${pagination.total || users.length} accounts`;
-        setText('users-pagination-label', `Showing ${users.length} of ${pagination.total || users.length} users`);
+        loadingState?.classList.add('hidden');
+
+        if (users.length === 0) {
+          emptyState?.classList.remove('hidden');
+          if (summary) summary.textContent = '0 total accounts';
+          return;
+        }
+
+        // Show table
+        if (tableBody) {
+          tableBody.innerHTML = renderUserTable(users);
+          tableBody.closest('table').classList.remove('hidden');
+        }
+
+        // Summary
+        if (summary) {
+          summary.textContent = `${totalUsers} total accounts`;
+        }
+
+        // Pagination label
+        if (paginationLabel) {
+          const start = (currentPage - 1) * pageSize + 1;
+          const end = Math.min(currentPage * pageSize, totalUsers);
+          paginationLabel.textContent = `Showing ${start}–${end} of ${totalUsers} users`;
+        }
+
+        // Render Pagination buttons
+        if (paginationControls) {
+          paginationControls.innerHTML = '';
+          if (paginationContainer) paginationContainer.classList.remove('hidden');
+
+          // Left Arrow
+          const prevBtn = document.createElement('button');
+          prevBtn.className = `w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 border border-slate-700 hover:border-slate-500 transition-colors ${currentPage === 1 ? 'opacity-50 cursor-not-allowed' : ''}`;
+          prevBtn.innerHTML = '<span class="material-icons-round" style="font-size:16px">chevron_left</span>';
+          if (currentPage > 1) {
+            prevBtn.addEventListener('click', () => {
+              state.page = currentPage - 1;
+              refresh();
+            });
+          }
+          paginationControls.appendChild(prevBtn);
+
+          // Page numbers
+          for (let i = 1; i <= totalPages; i++) {
+            // Simple truncation logic for pagination: show first, last, and surrounding pages
+            if (totalPages > 6 && i !== 1 && i !== totalPages && Math.abs(i - currentPage) > 1) {
+              if (i === 2 || i === totalPages - 1) {
+                const ellipsis = document.createElement('span');
+                ellipsis.className = 'text-slate-600 text-sm px-1';
+                ellipsis.textContent = '...';
+                paginationControls.appendChild(ellipsis);
+              }
+              continue;
+            }
+
+            const pageBtn = document.createElement('button');
+            pageBtn.className = `w-8 h-8 rounded-lg flex items-center justify-center text-sm font-semibold transition-colors ${i === currentPage ? 'text-white bg-gradient-to-r from-violet-600 to-indigo-600' : 'text-slate-400 hover:bg-slate-800'}`;
+            pageBtn.textContent = String(i);
+            pageBtn.addEventListener('click', () => {
+              state.page = i;
+              refresh();
+            });
+            paginationControls.appendChild(pageBtn);
+          }
+
+          // Right Arrow
+          const nextBtn = document.createElement('button');
+          nextBtn.className = `w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 border border-slate-700 hover:border-slate-500 transition-colors ${currentPage === totalPages ? 'opacity-50 cursor-not-allowed' : ''}`;
+          nextBtn.innerHTML = '<span class="material-icons-round" style="font-size:16px">chevron_right</span>';
+          if (currentPage < totalPages) {
+            nextBtn.addEventListener('click', () => {
+              state.page = currentPage + 1;
+              refresh();
+            });
+          }
+          paginationControls.appendChild(nextBtn);
+        }
+
       } catch (error) {
-        showToast(error.message || 'Failed to load users', 'error');
+        console.error(error);
+        loadingState?.classList.add('hidden');
+        errorState?.classList.remove('hidden');
       }
     }
 
+    // Modal view details trigger
+    const modal = byId('user-details-modal');
+    const closeBtn = byId('close-modal-btn');
+    const closeBtnBottom = byId('close-modal-btn-bottom');
+
+    const closeModal = () => {
+      modal?.classList.add('hidden');
+    };
+
+    closeBtn?.addEventListener('click', closeModal);
+    closeBtnBottom?.addEventListener('click', closeModal);
+    modal?.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+
     tableBody?.addEventListener('click', async (event) => {
-      const button = event.target.closest('button[data-user-action]');
-      if (!button) return;
-
-      const userId = button.getAttribute('data-user-id');
-      const action = button.getAttribute('data-user-action');
-      if (!userId) return;
-
-      if (action === 'toggle-active') {
-        const isActive = !button.classList.contains('user-disabled');
-        button.disabled = true;
-        try {
-          await apiFetch('/admin/users/batch', {
-            method: 'PATCH',
-            body: { userIds: [userId], updateData: { isActive: false } }
-          });
-          showToast('User deactivated');
-          await refresh();
-        } catch (error) {
-          showToast(error.message || 'Failed to update user', 'error');
-        } finally {
-          button.disabled = false;
-        }
-        return;
+      // Direct click on row or the visibility button
+      const button = event.target.closest('button[data-user-action="view"]');
+      const row = event.target.closest('tr.table-row');
+      
+      let userId = '';
+      if (button) {
+        userId = button.getAttribute('data-user-id');
+      } else if (row) {
+        userId = row.getAttribute('data-user-id');
       }
 
-      if (action === 'view') {
-        try {
-          const response = await apiFetch(`/admin/users/${userId}`);
-          const user = response.data?.user;
-          if (user) {
-            showToast(`${user.profile?.fullName || user.email} loaded`);
-          }
-        } catch (error) {
-          showToast(error.message || 'Failed to load user', 'error');
+      if (!userId) return;
+
+      try {
+        const response = await apiFetch(`/v1/admin/users/${userId}`);
+        const user = response.data?.user;
+        if (!user) {
+          showToast('User data could not be found', 'error');
+          return;
         }
+
+        const fullName = user.profile?.fullName || user.name || user.email;
+        setText('modal-user-name', fullName);
+        setText('modal-user-avatar', initials(fullName));
+        setText('modal-user-email', user.email || '—');
+        setText('modal-user-phone', user.profile?.phoneNumber || '—');
+        setText('modal-user-id', user.profile?.rollNumber || user.profile?.employeeId || '—');
+        setText('modal-user-branch', user.profile?.branch?.name || user.profile?.department || '—');
+        
+        // Status Badges
+        const statusEl = byId('modal-user-status');
+        if (statusEl) {
+          statusEl.textContent = user.isPending ? 'Pending' : user.isActive === false ? 'Inactive' : 'Active';
+          statusEl.className = user.isPending ? 'badge-amber' : user.isActive === false ? 'badge-red' : 'badge-green';
+        }
+
+        const roleEl = byId('modal-user-role');
+        if (roleEl) {
+          roleEl.textContent = user.role.toUpperCase();
+          roleEl.className = getRoleBadge(user.role);
+        }
+
+        // Academic details conditional display
+        const studentInfo = byId('modal-student-info');
+        const facultyInfo = byId('modal-faculty-info');
+
+        if (user.role === 'student') {
+          studentInfo?.classList.remove('hidden');
+          facultyInfo?.classList.add('hidden');
+          setText('modal-user-semester', user.profile?.semester ? `Semester ${user.profile.semester}` : '—');
+          setText('modal-user-academic-year', user.profile?.academicYear ? `Year ${user.profile.academicYear}` : '—');
+        } else if (user.role === 'faculty') {
+          studentInfo?.classList.add('hidden');
+          facultyInfo?.classList.remove('hidden');
+          setText('modal-user-designation', user.profile?.designation || 'Faculty Member');
+        } else {
+          studentInfo?.classList.add('hidden');
+          facultyInfo?.classList.add('hidden');
+        }
+
+        // Biometrics
+        const biometricsEl = byId('modal-user-face-status');
+        if (biometricsEl) {
+          biometricsEl.textContent = user.faceRegistered 
+            ? `Registered (${formatDate(user.faceRegistrationDate || user.createdAt)})`
+            : 'Not Registered';
+          biometricsEl.className = user.faceRegistered ? 'text-emerald-400 font-semibold' : 'text-slate-400';
+        }
+
+        setText('modal-user-last-login', user.lastLogin ? formatDate(user.lastLogin, { dateStyle: 'medium', timeStyle: 'short' }) : 'Never');
+        setText('modal-user-login-count', String(user.loginCount || 0));
+
+        const lockEl = byId('modal-user-lock-status');
+        if (lockEl) {
+          const now = new Date();
+          const isLocked = user.accountLockedUntil && new Date(user.accountLockedUntil) > now;
+          lockEl.textContent = isLocked ? 'Locked' : 'Unlocked';
+          lockEl.className = isLocked ? 'text-red-400 font-semibold' : 'text-slate-400';
+        }
+
+        modal?.classList.remove('hidden');
+
+      } catch (error) {
+        showToast(error.message || 'Failed to fetch user details', 'error');
       }
     });
 
-    const debouncedRefresh = debounce(refresh, 250);
+    // Column sorting handler
+    const sortColumns = ['name', 'role', 'branch', 'semester', 'createdAt'];
+    sortColumns.forEach((colId) => {
+      const header = byId(`sort-${colId}`);
+      if (header) {
+        header.addEventListener('click', () => {
+          if (state.sort === colId) {
+            state.order = state.order === 'asc' ? 'desc' : 'asc';
+          } else {
+            state.sort = colId;
+            state.order = 'desc';
+          }
+
+          // Clear sort icons on all columns
+          sortColumns.forEach((c) => {
+            const icon = byId(`icon-sort-${c}`);
+            if (icon) icon.textContent = '';
+          });
+
+          // Set active sort icon
+          const activeIcon = byId(`icon-sort-${colId}`);
+          if (activeIcon) {
+            activeIcon.textContent = state.order === 'asc' ? 'arrow_upward' : 'arrow_downward';
+          }
+
+          state.page = 1;
+          refresh();
+        });
+      }
+    });
+
+    // Listeners for searching & filtering
+    const debouncedRefresh = debounce(() => {
+      state.page = 1;
+      refresh();
+    }, 300);
+
     searchInput?.addEventListener('input', (event) => {
       state.search = event.target.value;
       debouncedRefresh();
     });
+
     roleFilter?.addEventListener('change', (event) => {
       state.role = event.target.value;
-      refresh();
-    });
-    statusFilter?.addEventListener('change', (event) => {
-      state.status = event.target.value;
-      refresh();
-    });
-    departmentFilter?.addEventListener('change', (event) => {
-      state.department = event.target.value;
+      state.page = 1;
       refresh();
     });
 
+    branchFilter?.addEventListener('change', (event) => {
+      state.branch = event.target.value;
+      state.page = 1;
+      refresh();
+    });
+
+    semesterFilter?.addEventListener('change', (event) => {
+      state.semester = event.target.value;
+      state.page = 1;
+      refresh();
+    });
+
+    approvedFilter?.addEventListener('change', (event) => {
+      state.approved = event.target.value;
+      state.page = 1;
+      refresh();
+    });
+
+    statusFilter?.addEventListener('change', (event) => {
+      state.status = event.target.value;
+      state.page = 1;
+      refresh();
+    });
+
+    retryBtn?.addEventListener('click', () => {
+      refresh();
+    });
+
+    // Initial load
     await refresh();
   }
 

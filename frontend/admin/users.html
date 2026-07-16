@@ -22,6 +22,7 @@
     .badge-violet{background:rgba(124,58,237,.15);color:#a78bfa;border:1px solid rgba(124,58,237,.3);border-radius:20px;padding:2px 10px;font-size:12px;font-weight:500}
     .table-row:hover{background:rgba(124,58,237,.04)}
     select.input-field option{background:#1e293b;color:#e2e8f0}
+    .sticky-thead { position: sticky; top: 0; background: #0f172a; z-index: 10; box-shadow: 0 1px 0 rgba(148, 163, 184, 0.1); }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100" data-page="admin-users">
@@ -33,19 +34,20 @@
     <a href="dashboard.html" class="sidebar-link"><span class="material-icons-round" style="font-size:20px">dashboard</span>Dashboard</a>
     <a href="users.html" class="sidebar-link active"><span class="material-icons-round" style="font-size:20px">people</span>All Users</a>
     <a href="add-user.html" class="sidebar-link"><span class="material-icons-round" style="font-size:20px">person_add</span>Add User</a>
-    <a href="pending-approvals.html" class="sidebar-link"><span class="material-icons-round" style="font-size:20px">pending_actions</span>Pending Approvals<span class="ml-auto text-xs bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center font-bold">3</span></a>
+    <a href="pending-approvals.html" class="sidebar-link"><span class="material-icons-round" style="font-size:20px">pending_actions</span>Pending Approvals<span id="admin-pending-badge" class="ml-auto text-xs bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center font-bold">0</span></a>
     <a href="subjects.html" class="sidebar-link"><span class="material-icons-round" style="font-size:20px">menu_book</span>Subjects</a>
     <a href="branches.html" class="sidebar-link"><span class="material-icons-round" style="font-size:20px">account_tree</span>Branches</a>
     <a href="faculty-assignments.html" class="sidebar-link"><span class="material-icons-round" style="font-size:20px">assignment_ind</span>Faculty Assignments</a>
     <a href="attendance-reports.html" class="sidebar-link"><span class="material-icons-round" style="font-size:20px">bar_chart</span>Attendance Reports</a>
+    <a href="profile.html" class="sidebar-link"><span class="material-icons-round" style="font-size:20px">account_circle</span>My Profile</a>
   </nav>
-  <div class="p-4 border-t border-slate-800"><div class="flex items-center gap-3"><div class="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold text-white" style="background:linear-gradient(135deg,#7c3aed,#4f46e5)">RK</div><div class="flex-1 min-w-0"><div class="text-sm font-semibold text-slate-200 truncate">Rajesh Kumar</div><div class="text-xs text-slate-500">Administrator</div></div><a href="../auth/login.html"><span class="material-icons-round text-slate-500 hover:text-red-400 transition-colors" style="font-size:18px">logout</span></a></div></div>
+  <div class="p-4 border-t border-slate-800"><div class="flex items-center gap-3"><div id="admin-avatar" class="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold text-white" style="background:linear-gradient(135deg,#7c3aed,#4f46e5)">RK</div><div class="flex-1 min-w-0"><div id="admin-sidebar-name" class="text-sm font-semibold text-slate-200 truncate">Rajesh Kumar</div><div class="text-xs text-slate-500">Administrator</div></div><a href="../auth/login.html"><span class="material-icons-round text-slate-500 hover:text-red-400 transition-colors" style="font-size:18px">logout</span></a></div></div>
 </aside>
 
 <main class="ml-64 min-h-screen bg-slate-950 p-7">
   <!-- Header -->
   <div class="flex items-center justify-between mb-7">
-    <div><h1 class="text-2xl font-bold text-slate-100">User Management</h1><p id="users-summary" class="text-slate-500 text-sm mt-1">266 total accounts · 248 students · 18 faculty</p></div>
+    <div><h1 class="text-2xl font-bold text-slate-100">User Management</h1><p id="users-summary" class="text-slate-500 text-sm mt-1">Loading accounts count...</p></div>
     <a href="add-user.html" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white transition-all hover:-translate-y-0.5" style="background:linear-gradient(135deg,#7c3aed,#4f46e5);box-shadow:0 4px 15px rgba(124,58,237,.3)">
       <span class="material-icons-round" style="font-size:18px">person_add</span> Add User
     </a>
@@ -55,158 +57,163 @@
   <div class="card p-4 mb-5 flex items-center gap-3 flex-wrap">
     <div class="flex-1 min-w-48 relative">
       <span class="material-icons-round absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" style="font-size:18px">search</span>
-      <input id="users-search" class="input-field w-full pl-9" placeholder="Search by name, email, roll number...">
+      <input id="users-search" class="input-field w-full pl-9" placeholder="Search by name, email, roll number, employee ID...">
     </div>
     <select id="users-role-filter" class="input-field w-40"><option value="">All Roles</option><option value="student">Student</option><option value="faculty">Faculty</option><option value="admin">Admin</option></select>
-    <select id="users-status-filter" class="input-field w-40"><option value="">All Status</option><option value="active">Active</option><option value="inactive">Inactive</option><option value="pending">Pending</option><option value="locked">Locked</option></select>
-    <select id="users-department-filter" class="input-field w-44"><option value="">All Departments</option><option value="Computer Science">Computer Science</option><option value="Information Tech">Information Tech</option><option value="Electronics">Electronics</option></select>
-    <button class="flex items-center gap-2 px-3 py-2 text-sm text-slate-400 border border-slate-700 rounded-xl hover:border-slate-500 transition-colors">
-      <span class="material-icons-round" style="font-size:16px">filter_list</span> More Filters
-    </button>
+    <select id="users-branch-filter" class="input-field w-40"><option value="">All Branches</option><option value="CSE">CSE</option><option value="IT">IT</option><option value="ECE">ECE</option><option value="ME">ME</option><option value="CE">CE</option></select>
+    <select id="users-semester-filter" class="input-field w-40"><option value="">All Semesters</option><option value="1">Sem 1</option><option value="2">Sem 2</option><option value="3">Sem 3</option><option value="4">Sem 4</option><option value="5">Sem 5</option><option value="6">Sem 6</option><option value="7">Sem 7</option><option value="8">Sem 8</option></select>
+    <select id="users-approved-filter" class="input-field w-40"><option value="">Approval Status</option><option value="true">Approved</option><option value="false">Pending Approval</option></select>
+    <select id="users-status-filter" class="input-field w-40"><option value="">Account Status</option><option value="active">Active</option><option value="inactive">Inactive</option><option value="locked">Locked</option></select>
   </div>
 
   <!-- Table -->
-  <div class="card overflow-hidden">
-    <table class="w-full">
-      <thead class="border-b border-slate-700/50">
-        <tr class="text-xs text-slate-500">
-          <th class="text-left p-4 font-semibold"><input type="checkbox" class="rounded"></th>
-          <th class="text-left p-4 font-semibold">USER</th>
-          <th class="text-left p-4 font-semibold">ROLE</th>
-          <th class="text-left p-4 font-semibold">ID / ROLL NO</th>
-          <th class="text-left p-4 font-semibold">STATUS</th>
-          <th class="text-left p-4 font-semibold">LAST LOGIN</th>
-          <th class="text-left p-4 font-semibold">FACE</th>
-          <th class="text-left p-4 font-semibold">ACTIONS</th>
-        </tr>
-      </thead>
-      <tbody id="users-table-body" class="text-sm divide-y divide-slate-700/30">
-        <!-- Row 1 -->
-        <tr class="table-row"><td class="p-4"><input type="checkbox" class="rounded"></td>
-          <td class="p-4"><div class="flex items-center gap-3"><div class="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold bg-blue-500/20 text-blue-400">RP</div><div><div class="text-slate-200 font-medium">Rohit Patel</div><div class="text-xs text-slate-500">rohit.patel@techno.edu</div></div></div></td>
-          <td class="p-4"><span class="badge-blue">Student</span></td>
-          <td class="p-4 text-slate-400 font-mono text-xs">CS21001</td>
-          <td class="p-4"><span class="badge-green">Active</span></td>
-          <td class="p-4 text-slate-400">2 mins ago</td>
-          <td class="p-4"><span class="material-icons-round text-emerald-400" style="font-size:18px">check_circle</span></td>
-          <td class="p-4"><div class="flex items-center gap-1">
-            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-blue-400 hover:bg-blue-500/10 transition-colors"><span class="material-icons-round" style="font-size:16px">visibility</span></button>
-            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-violet-400 hover:bg-violet-500/10 transition-colors"><span class="material-icons-round" style="font-size:16px">edit</span></button>
-            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-colors"><span class="material-icons-round" style="font-size:16px">block</span></button>
-          </div></td>
-        </tr>
-        <!-- Row 2 -->
-        <tr class="table-row"><td class="p-4"><input type="checkbox" class="rounded"></td>
-          <td class="p-4"><div class="flex items-center gap-3"><div class="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold bg-violet-500/20 text-violet-400">PS</div><div><div class="text-slate-200 font-medium">Dr. Priya Sharma</div><div class="text-xs text-slate-500">priya.sharma@techno.edu</div></div></div></td>
-          <td class="p-4"><span class="badge-violet">Faculty</span></td>
-          <td class="p-4 text-slate-400 font-mono text-xs">FAC001</td>
-          <td class="p-4"><span class="badge-green">Active</span></td>
-          <td class="p-4 text-slate-400">18 mins ago</td>
-          <td class="p-4"><span class="material-icons-round text-slate-600" style="font-size:18px">remove_circle</span></td>
-          <td class="p-4"><div class="flex items-center gap-1">
-            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-blue-400 hover:bg-blue-500/10 transition-colors"><span class="material-icons-round" style="font-size:16px">visibility</span></button>
-            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-violet-400 hover:bg-violet-500/10 transition-colors"><span class="material-icons-round" style="font-size:16px">edit</span></button>
-            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-colors"><span class="material-icons-round" style="font-size:16px">block</span></button>
-          </div></td>
-        </tr>
-        <!-- Row 3 -->
-        <tr class="table-row"><td class="p-4"><input type="checkbox" class="rounded"></td>
-          <td class="p-4"><div class="flex items-center gap-3"><div class="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold bg-teal-500/20 text-teal-400">AS</div><div><div class="text-slate-200 font-medium">Ananya Singh</div><div class="text-xs text-slate-500">ananya.singh@techno.edu</div></div></div></td>
-          <td class="p-4"><span class="badge-blue">Student</span></td>
-          <td class="p-4 text-slate-400 font-mono text-xs">CS21002</td>
-          <td class="p-4"><span class="badge-green">Active</span></td>
-          <td class="p-4 text-slate-400">45 mins ago</td>
-          <td class="p-4"><span class="material-icons-round text-emerald-400" style="font-size:18px">check_circle</span></td>
-          <td class="p-4"><div class="flex items-center gap-1">
-            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-blue-400 hover:bg-blue-500/10"><span class="material-icons-round" style="font-size:16px">visibility</span></button>
-            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-violet-400 hover:bg-violet-500/10"><span class="material-icons-round" style="font-size:16px">edit</span></button>
-            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-400 hover:bg-red-500/10"><span class="material-icons-round" style="font-size:16px">block</span></button>
-          </div></td>
-        </tr>
-        <!-- Row 4 -->
-        <tr class="table-row"><td class="p-4"><input type="checkbox" class="rounded"></td>
-          <td class="p-4"><div class="flex items-center gap-3"><div class="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold bg-amber-500/20 text-amber-400">AM</div><div><div class="text-slate-200 font-medium">Prof. Arjun Mehta</div><div class="text-xs text-slate-500">arjun.mehta@techno.edu</div></div></div></td>
-          <td class="p-4"><span class="badge-violet">Faculty</span></td>
-          <td class="p-4 text-slate-400 font-mono text-xs">FAC002</td>
-          <td class="p-4"><span class="badge-green">Active</span></td>
-          <td class="p-4 text-slate-400">1h 12m ago</td>
-          <td class="p-4"><span class="material-icons-round text-slate-600" style="font-size:18px">remove_circle</span></td>
-          <td class="p-4"><div class="flex items-center gap-1">
-            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-blue-400 hover:bg-blue-500/10"><span class="material-icons-round" style="font-size:16px">visibility</span></button>
-            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-violet-400 hover:bg-violet-500/10"><span class="material-icons-round" style="font-size:16px">edit</span></button>
-            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-400 hover:bg-red-500/10"><span class="material-icons-round" style="font-size:16px">block</span></button>
-          </div></td>
-        </tr>
-        <!-- Row 5 -->
-        <tr class="table-row"><td class="p-4"><input type="checkbox" class="rounded"></td>
-          <td class="p-4"><div class="flex items-center gap-3"><div class="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold bg-red-500/20 text-red-400">VD</div><div><div class="text-slate-200 font-medium">Vikram Das</div><div class="text-xs text-slate-500">vikram.das@techno.edu</div></div></div></td>
-          <td class="p-4"><span class="badge-blue">Student</span></td>
-          <td class="p-4 text-slate-400 font-mono text-xs">IT21003</td>
-          <td class="p-4"><span class="badge-amber">Pending</span></td>
-          <td class="p-4 text-slate-400">3h ago</td>
-          <td class="p-4"><span class="material-icons-round text-amber-400" style="font-size:18px">hourglass_empty</span></td>
-          <td class="p-4"><div class="flex items-center gap-1">
-            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-blue-400 hover:bg-blue-500/10"><span class="material-icons-round" style="font-size:16px">visibility</span></button>
-            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-emerald-400 bg-emerald-500/10 rounded-lg"><span class="material-icons-round" style="font-size:16px">check</span></button>
-            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-400 hover:bg-red-500/10"><span class="material-icons-round" style="font-size:16px">close</span></button>
-          </div></td>
-        </tr>
-        <!-- Row 6 -->
-        <tr class="table-row"><td class="p-4"><input type="checkbox" class="rounded"></td>
-          <td class="p-4"><div class="flex items-center gap-3"><div class="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold bg-pink-500/20 text-pink-400">MN</div><div><div class="text-slate-200 font-medium">Meera Nair</div><div class="text-xs text-slate-500">meera.nair@techno.edu</div></div></div></td>
-          <td class="p-4"><span class="badge-blue">Student</span></td>
-          <td class="p-4 text-slate-400 font-mono text-xs">CS21004</td>
-          <td class="p-4"><span class="badge-green">Active</span></td>
-          <td class="p-4 text-slate-400">Yesterday</td>
-          <td class="p-4"><span class="material-icons-round text-emerald-400" style="font-size:18px">check_circle</span></td>
-          <td class="p-4"><div class="flex items-center gap-1">
-            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-blue-400 hover:bg-blue-500/10"><span class="material-icons-round" style="font-size:16px">visibility</span></button>
-            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-violet-400 hover:bg-violet-500/10"><span class="material-icons-round" style="font-size:16px">edit</span></button>
-            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-400 hover:bg-red-500/10"><span class="material-icons-round" style="font-size:16px">block</span></button>
-          </div></td>
-        </tr>
-        <!-- Row 7 - locked account -->
-        <tr class="table-row"><td class="p-4"><input type="checkbox" class="rounded"></td>
-          <td class="p-4"><div class="flex items-center gap-3"><div class="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold bg-slate-500/20 text-slate-400">AJ</div><div><div class="text-slate-200 font-medium">Aditya Joshi</div><div class="text-xs text-slate-500">aditya.joshi@techno.edu</div></div></div></td>
-          <td class="p-4"><span class="badge-blue">Student</span></td>
-          <td class="p-4 text-slate-400 font-mono text-xs">CS21005</td>
-          <td class="p-4"><span class="badge-red">Locked</span></td>
-          <td class="p-4 text-slate-400">2 days ago</td>
-          <td class="p-4"><span class="material-icons-round text-emerald-400" style="font-size:18px">check_circle</span></td>
-          <td class="p-4"><div class="flex items-center gap-1">
-            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-blue-400 hover:bg-blue-500/10"><span class="material-icons-round" style="font-size:16px">visibility</span></button>
-            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-amber-400 bg-amber-500/10"><span class="material-icons-round" style="font-size:16px">lock_open</span></button>
-            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-400 hover:bg-red-500/10"><span class="material-icons-round" style="font-size:16px">delete</span></button>
-          </div></td>
-        </tr>
-        <!-- Row 8 -->
-        <tr class="table-row"><td class="p-4"><input type="checkbox" class="rounded"></td>
-          <td class="p-4"><div class="flex items-center gap-3"><div class="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold bg-indigo-500/20 text-indigo-400">KR</div><div><div class="text-slate-200 font-medium">Dr. Kavita Rao</div><div class="text-xs text-slate-500">kavita.rao@techno.edu</div></div></div></td>
-          <td class="p-4"><span class="badge-violet">Faculty</span></td>
-          <td class="p-4 text-slate-400 font-mono text-xs">FAC003</td>
-          <td class="p-4"><span class="badge-green">Active</span></td>
-          <td class="p-4 text-slate-400">5h ago</td>
-          <td class="p-4"><span class="material-icons-round text-slate-600" style="font-size:18px">remove_circle</span></td>
-          <td class="p-4"><div class="flex items-center gap-1">
-            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-blue-400 hover:bg-blue-500/10"><span class="material-icons-round" style="font-size:16px">visibility</span></button>
-            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-violet-400 hover:bg-violet-500/10"><span class="material-icons-round" style="font-size:16px">edit</span></button>
-            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-400 hover:bg-red-500/10"><span class="material-icons-round" style="font-size:16px">block</span></button>
-          </div></td>
-        </tr>
-      </tbody>
-    </table>
+  <div class="card overflow-hidden relative" style="min-height: 200px;">
+    <div class="overflow-x-auto max-h-[600px] overflow-y-auto">
+      <table class="w-full border-collapse">
+        <thead class="sticky-thead">
+          <tr class="text-xs text-slate-500 text-left">
+            <th class="p-4 font-semibold w-10"><input type="checkbox" class="rounded"></th>
+            <th class="p-4 font-semibold cursor-pointer select-none hover:text-slate-300" id="sort-name">USER <span class="material-icons-round text-xs align-middle inline-block h-3" id="icon-sort-name"></span></th>
+            <th class="p-4 font-semibold cursor-pointer select-none hover:text-slate-300" id="sort-role">ROLE <span class="material-icons-round text-xs align-middle inline-block h-3" id="icon-sort-role"></span></th>
+            <th class="p-4 font-semibold cursor-pointer select-none hover:text-slate-300" id="sort-branch">BRANCH <span class="material-icons-round text-xs align-middle inline-block h-3" id="icon-sort-branch"></span></th>
+            <th class="p-4 font-semibold cursor-pointer select-none hover:text-slate-300" id="sort-semester">SEMESTER <span class="material-icons-round text-xs align-middle inline-block h-3" id="icon-sort-semester"></span></th>
+            <th class="p-4 font-semibold">STATUS</th>
+            <th class="p-4 font-semibold">APPROVED</th>
+            <th class="p-4 font-semibold cursor-pointer select-none hover:text-slate-300" id="sort-createdAt">CREATED DATE <span class="material-icons-round text-xs align-middle inline-block h-3" id="icon-sort-createdAt"></span></th>
+            <th class="p-4 font-semibold">ACTIONS</th>
+          </tr>
+        </thead>
+        <tbody id="users-table-body" class="text-sm divide-y divide-slate-700/30">
+          <!-- Will be dynamically populated -->
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Loading State -->
+    <div id="users-loading-state" class="flex flex-col items-center justify-center p-12">
+      <div class="w-10 h-10 border-4 border-violet-500 border-t-transparent rounded-full animate-spin"></div>
+      <p class="text-slate-400 text-sm mt-4">Loading user accounts...</p>
+    </div>
+
+    <!-- Empty State -->
+    <div id="users-empty-state" class="hidden flex flex-col items-center justify-center p-12 text-center">
+      <span class="material-icons-round text-slate-600 text-5xl mb-3">search_off</span>
+      <h3 class="text-slate-200 font-semibold">No users found</h3>
+      <p class="text-slate-500 text-sm mt-1">Try adjusting your filters or search keywords</p>
+    </div>
+
+    <!-- Error State -->
+    <div id="users-error-state" class="hidden flex flex-col items-center justify-center p-12 text-center">
+      <span class="material-icons-round text-red-500/80 text-5xl mb-3">error_outline</span>
+      <h3 class="text-slate-200 font-semibold">Failed to load users</h3>
+      <p class="text-slate-500 text-sm mt-1 mb-4">There was a problem retrieving data from the server</p>
+      <button id="btn-retry-load" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-sm font-semibold rounded-xl transition-colors">
+        Retry Loading
+      </button>
+    </div>
 
     <!-- Pagination -->
-    <div class="flex items-center justify-between p-4 border-t border-slate-700/50">
-      <span id="users-pagination-label" class="text-sm text-slate-500">Showing 1–8 of 266 users</span>
-      <div class="flex items-center gap-2">
-        <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 border border-slate-700 hover:border-slate-500 transition-colors"><span class="material-icons-round" style="font-size:16px">chevron_left</span></button>
-        <button class="w-8 h-8 rounded-lg flex items-center justify-center text-white text-sm font-semibold" style="background:linear-gradient(135deg,#7c3aed,#4f46e5)">1</button>
-        <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 text-sm hover:bg-slate-800 transition-colors">2</button>
-        <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 text-sm hover:bg-slate-800 transition-colors">3</button>
-        <span class="text-slate-600 text-sm">...</span>
-        <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 text-sm hover:bg-slate-800 transition-colors">34</button>
-        <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 border border-slate-700 hover:border-slate-500 transition-colors"><span class="material-icons-round" style="font-size:16px">chevron_right</span></button>
+    <div id="users-pagination-container" class="flex items-center justify-between p-4 border-t border-slate-700/50">
+      <span id="users-pagination-label" class="text-sm text-slate-500">Showing users...</span>
+      <div class="flex items-center gap-2" id="users-pagination-controls">
+        <!-- Pagination controls dynamically rendered -->
+      </div>
+    </div>
+  </div>
+
+  <!-- User Details Modal overlay -->
+  <div id="user-details-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm hidden">
+    <div class="card w-full max-w-lg p-6 bg-slate-900 border border-slate-800 rounded-2xl relative shadow-2xl fade-in" style="background-color: rgba(15,23,42,0.95)">
+      <button id="close-modal-btn" class="absolute top-4 right-4 text-slate-500 hover:text-slate-300 transition-colors">
+        <span class="material-icons-round">close</span>
+      </button>
+      
+      <div class="flex items-center gap-4 pb-5 border-b border-slate-800/80 mb-5">
+        <div id="modal-user-avatar" class="w-16 h-16 rounded-2xl flex items-center justify-center text-xl font-bold text-white" style="background:linear-gradient(135deg,#7c3aed,#4f46e5)">UR</div>
+        <div>
+          <h2 id="modal-user-name" class="text-xl font-bold text-slate-100">User Full Name</h2>
+          <div class="flex items-center gap-2 mt-1">
+            <span id="modal-user-role" class="badge-blue">Student</span>
+            <span id="modal-user-status" class="badge-green">Active</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="space-y-4">
+        <!-- Personal Info -->
+        <div>
+          <h4 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Personal Information</h4>
+          <div class="grid grid-cols-2 gap-3.5 bg-slate-950/40 p-3 rounded-xl border border-slate-800">
+            <div>
+              <p class="text-[10px] text-slate-500">Email Address</p>
+              <p id="modal-user-email" class="text-sm font-medium text-slate-200 mt-0.5 truncate">email@example.com</p>
+            </div>
+            <div>
+              <p class="text-[10px] text-slate-500">Phone Number</p>
+              <p id="modal-user-phone" class="text-sm font-medium text-slate-200 mt-0.5">—</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Role Specific Info -->
+        <div>
+          <h4 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Academic & Role Details</h4>
+          <div class="grid grid-cols-2 gap-3.5 bg-slate-950/40 p-3 rounded-xl border border-slate-800">
+            <div>
+              <p class="text-[10px] text-slate-500">ID / Roll / Employee ID</p>
+              <p id="modal-user-id" class="text-sm font-medium text-slate-200 mt-0.5">—</p>
+            </div>
+            <div>
+              <p class="text-[10px] text-slate-500">Department / Branch</p>
+              <p id="modal-user-branch" class="text-sm font-medium text-slate-200 mt-0.5">—</p>
+            </div>
+            <div id="modal-student-info" class="col-span-2 grid grid-cols-2 gap-3.5">
+              <div>
+                <p class="text-[10px] text-slate-500">Semester</p>
+                <p id="modal-user-semester" class="text-sm font-medium text-slate-200 mt-0.5">—</p>
+              </div>
+              <div>
+                <p class="text-[10px] text-slate-500">Academic Year</p>
+                <p id="modal-user-academic-year" class="text-sm font-medium text-slate-200 mt-0.5">—</p>
+              </div>
+            </div>
+            <div id="modal-faculty-info" class="col-span-2">
+              <div>
+                <p class="text-[10px] text-slate-500">Designation</p>
+                <p id="modal-user-designation" class="text-sm font-medium text-slate-200 mt-0.5">—</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Biometrics & Security -->
+        <div>
+          <h4 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Biometrics & Activity</h4>
+          <div class="grid grid-cols-2 gap-3.5 bg-slate-950/40 p-3 rounded-xl border border-slate-800">
+            <div>
+              <p class="text-[10px] text-slate-500">Face Biometrics Status</p>
+              <p id="modal-user-face-status" class="text-sm font-medium text-slate-200 mt-0.5">Not Registered</p>
+            </div>
+            <div>
+              <p class="text-[10px] text-slate-500">Last Login Date</p>
+              <p id="modal-user-last-login" class="text-sm font-medium text-slate-200 mt-0.5">—</p>
+            </div>
+            <div>
+              <p class="text-[10px] text-slate-500">Total Logins</p>
+              <p id="modal-user-login-count" class="text-sm font-medium text-slate-200 mt-0.5">0</p>
+            </div>
+            <div>
+              <p class="text-[10px] text-slate-500">Account Lock Status</p>
+              <p id="modal-user-lock-status" class="text-sm font-medium text-slate-200 mt-0.5">Unlocked</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="pt-5 border-t border-slate-800/80 mt-5 flex justify-end">
+        <button id="close-modal-btn-bottom" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 bg-slate-800 hover:bg-slate-700 transition-colors">
+          Close Details
+        </button>
       </div>
     </div>
   </div>
