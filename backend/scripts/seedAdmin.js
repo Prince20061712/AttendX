@@ -1,8 +1,8 @@
 const mongoose = require('mongoose');
-const User = require('./models/User');
-const Branch = require('./models/Branch');
+const User = require('../models/User');
+const Branch = require('../models/Branch');
 const bcrypt = require('bcryptjs');
-const config = require('./config');
+const config = require('../config');
 
 const seedAdminUser = async () => {
   try {

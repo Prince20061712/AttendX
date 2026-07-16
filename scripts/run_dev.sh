@@ -32,10 +32,10 @@ echo "Node: $(node -v)"
 echo "Npm: $(npm -v)"
 
 # Move to server directory
-SERVER_DIR="$(pwd)/smart-attendance-system/server"
+SERVER_DIR="$(pwd)/backend"
 if [ ! -d "$SERVER_DIR" ]; then
   # Fallback when script is run from repo root
-  SERVER_DIR="$(dirname "$0")/../smart-attendance-system/server"
+  SERVER_DIR="$(dirname "$0")/../backend"
 fi
 SERVER_DIR="$(cd "$SERVER_DIR" && pwd)"
 

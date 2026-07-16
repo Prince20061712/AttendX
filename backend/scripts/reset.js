@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 require('dotenv').config();
-const { getMongoUri } = require('./utils/mongoUri');
+const { getMongoUri } = require('../utils/mongoUri');
 
 async function resetDB(options = { dryRun: false, force: false }) {
   try {
@@ -12,7 +12,7 @@ async function resetDB(options = { dryRun: false, force: false }) {
     console.log('✅ Connected to MongoDB');
 
     // Import models
-    const User = require('./models/User');
+    const User = require('../models/User');
 
     // Query to delete non-system-admin users
     const query = {

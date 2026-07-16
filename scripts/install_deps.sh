@@ -28,8 +28,7 @@ install_dir() {
   fi
 }
 
-install_dir "$repo_root" "repo root"
-install_dir "$repo_root/smart-attendance-system/server" "server"
-install_dir "$repo_root/smart-attendance-system/client" "client"
+install_dir "$repo_root/backend" "backend"
+install_dir "$repo_root/frontend" "frontend"
 
 echo "All available dependencies are installed."

@@ -27,6 +27,7 @@ describe('Whitelist -> Register -> Login integration', () => {
         isSystemAdmin: false,
         isWhitelisted: true,
         isActive: true,
+        isPending: false,
         profile: { fullName: 'Integration Test Admin', employeeId: 'INT-ADMIN' }
       });
       await admin.save();
@@ -56,10 +57,10 @@ describe('Whitelist -> Register -> Login integration', () => {
 
     // whitelist user
     const wlRes = await request(server)
-      .post('/api/admin/users/whitelist')
+      .post('/api/admin/users')
       .set('Authorization', `Bearer ${token}`)
       .send({ email: newEmail, role: 'faculty' })
-      .expect(200);
+      .expect(201);
 
     expect(wlRes.body.success).toBe(true);
 
