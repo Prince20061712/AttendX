@@ -3,6 +3,7 @@ const router = express.Router();
 const User = require('../models/User');
 const Subject = require('../models/Subject');
 const FacultySubject = require('../models/FacultySubject');
+const AuditLog = require('../models/AuditLog');
 const adminController = require('../controllers/adminController');
 const mongoose = require('mongoose');
 const { authenticate, requireAdmin } = require('../middleware/auth');
@@ -329,7 +330,412 @@ router.get('/users', async (req, res) => {
   }
 });
 
-// Get user by ID (read-only detailed view)
+// ==================== ACCOUNT LIFECYCLE MANAGEMENT ====================
+
+// Get pending users with pagination and filtering
+router.get('/users/pending', async (req, res) => {
+  try {
+    const {
+      page = 1,
+      limit = 10,
+      search,
+      sort = 'createdAt',
+      sortBy,
+      order = 'desc'
+    } = req.query;
+
+    // Validate page
+    const parsedPage = parseInt(page, 10);
+    if (isNaN(parsedPage) || parsedPage <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid page parameter. Must be a positive integer.'
+      });
+    }
+
+    // Validate limit
+    const parsedLimit = parseInt(limit, 10);
+    if (isNaN(parsedLimit) || parsedLimit <= 0 || parsedLimit > 100) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid limit parameter. Must be a positive integer not exceeding 100.'
+      });
+    }
+
+    // Validate sort field
+    const sortField = sort || sortBy || 'createdAt';
+    const allowedSortFields = ['name', 'email', 'createdAt', 'role'];
+    if (!allowedSortFields.includes(sortField)) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid sort field. Allowed values: ${allowedSortFields.join(', ')}`
+      });
+    }
+
+    // Validate order
+    const sortOrder = order.toLowerCase();
+    if (sortOrder !== 'asc' && sortOrder !== 'desc') {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid order parameter. Must be "asc" or "desc".'
+      });
+    }
+
+    const query = { isWhitelisted: true, isPending: true };
+
+    // Search across name, email, roll number, and employee ID
+    if (search) {
+      query.$or = [
+        { email: { $regex: search, $options: 'i' } },
+        { 'profile.fullName': { $regex: search, $options: 'i' } },
+        { 'profile.rollNumber': { $regex: search, $options: 'i' } },
+        { 'profile.employeeId': { $regex: search, $options: 'i' } }
+      ];
+    }
+
+    // Mapped sorting paths
+    const sortParams = {};
+    if (sortField === 'name') {
+      sortParams['profile.fullName'] = sortOrder === 'asc' ? 1 : -1;
+    } else {
+      sortParams[sortField] = sortOrder === 'asc' ? 1 : -1;
+    }
+
+    const users = await User.find(query)
+      .select('email role isActive isWhitelisted isPending profile lastLogin createdAt faceRegistered')
+      .populate('profile.branch', 'name code')
+      .sort(sortParams)
+      .limit(parsedLimit)
+      .skip((parsedPage - 1) * parsedLimit)
+      .lean();
+
+    const total = await User.countDocuments(query);
+
+    return res.success({
+      totalUsers: total,
+      totalPages: Math.ceil(total / parsedLimit),
+      currentPage: parsedPage,
+      pageSize: parsedLimit,
+      users
+    }, 'Pending users fetched successfully');
+
+  } catch (error) {
+    console.error('Get pending users error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching pending users'
+    });
+  }
+});
+
+// Approve pending user
+router.patch('/users/:id/approve', async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid user ID format.' });
+    }
+
+    // Check self action
+    if (id === req.userId.toString()) {
+      return res.status(400).json({ success: false, message: 'Admins cannot perform self-approval.' });
+    }
+
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+
+    if (!user.isPending) {
+      return res.status(400).json({ success: false, message: 'User is already approved or is not in pending state.' });
+    }
+
+    if (user.isRejected) {
+      return res.status(400).json({ success: false, message: 'Rejected users cannot be approved.' });
+    }
+
+    // Update user state
+    user.isPending = false;
+    user.isActive = true;
+    user.approvedBy = req.userId;
+    user.approvedAt = new Date();
+
+    await user.save();
+
+    // Create audit log
+    const audit = new AuditLog({
+      action: 'approve',
+      performedBy: req.userId,
+      targetUser: user._id,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent']
+    });
+    await audit.save();
+
+    return res.success({ user }, 'User approved successfully');
+  } catch (error) {
+    console.error('Approve user error:', error);
+    res.status(500).json({ success: false, message: 'Error approving user.' });
+  }
+});
+
+// Reject pending user
+router.patch('/users/:id/reject', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { reason } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid user ID format.' });
+    }
+
+    if (!reason || reason.trim() === '') {
+      return res.status(400).json({ success: false, message: 'Rejection reason is required.' });
+    }
+
+    // Check self action
+    if (id === req.userId.toString()) {
+      return res.status(400).json({ success: false, message: 'Admins cannot perform self-rejection.' });
+    }
+
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+
+    if (user.isRejected) {
+      return res.status(400).json({ success: false, message: 'User is already rejected.' });
+    }
+
+    if (!user.isPending) {
+      return res.status(400).json({ success: false, message: 'User is already processed.' });
+    }
+
+    // Update user state
+    user.isPending = false;
+    user.isRejected = true;
+    user.isActive = false;
+    user.rejectedBy = req.userId;
+    user.rejectedAt = new Date();
+    user.rejectionReason = reason;
+
+    await user.save();
+
+    // Create audit log
+    const audit = new AuditLog({
+      action: 'reject',
+      performedBy: req.userId,
+      targetUser: user._id,
+      reason,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent']
+    });
+    await audit.save();
+
+    return res.success({ user }, 'User rejected successfully');
+  } catch (error) {
+    console.error('Reject user error:', error);
+    res.status(500).json({ success: false, message: 'Error rejecting user.' });
+  }
+});
+
+// Deactivate user
+router.patch('/users/:id/deactivate', async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid user ID format.' });
+    }
+
+    // Check self action
+    if (id === req.userId.toString()) {
+      return res.status(400).json({ success: false, message: 'Admins cannot deactivate their own accounts.' });
+    }
+
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+
+    if (user.role === 'admin' && user.isSystemAdmin) {
+      return res.status(400).json({ success: false, message: 'System Administrator accounts cannot be deactivated.' });
+    }
+
+    if (!user.isActive) {
+      return res.status(400).json({ success: false, message: 'Account is already deactivated.' });
+    }
+
+    // Update user state
+    user.isActive = false;
+    user.deactivatedBy = req.userId;
+    user.deactivatedAt = new Date();
+
+    await user.save();
+
+    // Create audit log
+    const audit = new AuditLog({
+      action: 'deactivate',
+      performedBy: req.userId,
+      targetUser: user._id,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent']
+    });
+    await audit.save();
+
+    return res.success({ user }, 'User deactivated successfully');
+  } catch (error) {
+    console.error('Deactivate user error:', error);
+    res.status(500).json({ success: false, message: 'Error deactivating user.' });
+  }
+});
+
+// Reactivate user
+router.patch('/users/:id/reactivate', async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid user ID format.' });
+    }
+
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+
+    if (user.isActive) {
+      return res.status(400).json({ success: false, message: 'Account is already active.' });
+    }
+
+    // Update user state
+    user.isActive = true;
+    user.reactivatedBy = req.userId;
+    user.reactivatedAt = new Date();
+
+    await user.save();
+
+    // Create audit log
+    const audit = new AuditLog({
+      action: 'reactivate',
+      performedBy: req.userId,
+      targetUser: user._id,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent']
+    });
+    await audit.save();
+
+    return res.success({ user }, 'User reactivated successfully');
+  } catch (error) {
+    console.error('Reactivate user error:', error);
+    res.status(500).json({ success: false, message: 'Error reactivating user.' });
+  }
+});
+
+// Lock user
+router.patch('/users/:id/lock', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { reason, minutes = 60 } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid user ID format.' });
+    }
+
+    if (!reason || reason.trim() === '') {
+      return res.status(400).json({ success: false, message: 'Lock reason is required.' });
+    }
+
+    // Check self action
+    if (id === req.userId.toString()) {
+      return res.status(400).json({ success: false, message: 'Admins cannot lock their own accounts.' });
+    }
+
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+
+    if (user.role === 'admin' && user.isSystemAdmin) {
+      return res.status(400).json({ success: false, message: 'System Administrator accounts cannot be locked.' });
+    }
+
+    const now = new Date();
+    if (user.accountLockedUntil && new Date(user.accountLockedUntil) > now) {
+      return res.status(400).json({ success: false, message: 'Account is already locked.' });
+    }
+
+    // Update user state
+    user.accountLockedUntil = new Date(Date.now() + minutes * 60 * 1000);
+    user.lockedBy = req.userId;
+    user.lockedAt = now;
+    user.lockReason = reason;
+
+    await user.save();
+
+    // Create audit log
+    const audit = new AuditLog({
+      action: 'lock',
+      performedBy: req.userId,
+      targetUser: user._id,
+      reason,
+      metadata: { lockDurationMinutes: minutes },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent']
+    });
+    await audit.save();
+
+    return res.success({ user }, 'User locked successfully');
+  } catch (error) {
+    console.error('Lock user error:', error);
+    res.status(500).json({ success: false, message: 'Error locking user.' });
+  }
+});
+
+// Unlock user
+router.patch('/users/:id/unlock', async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid user ID format.' });
+    }
+
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+
+    const now = new Date();
+    if (!user.accountLockedUntil || new Date(user.accountLockedUntil) <= now) {
+      return res.status(400).json({ success: false, message: 'Account is not locked.' });
+    }
+
+    // Update user state
+    user.accountLockedUntil = null;
+    user.failedLoginAttempts = 0;
+
+    await user.save();
+
+    // Create audit log
+    const audit = new AuditLog({
+      action: 'unlock',
+      performedBy: req.userId,
+      targetUser: user._id,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent']
+    });
+    await audit.save();
+
+    return res.success({ user }, 'User unlocked successfully');
+  } catch (error) {
+    console.error('Unlock user error:', error);
+    res.status(500).json({ success: false, message: 'Error unlocking user.' });
+  }
+});
+
+// Get user by ID (read-only detailed view with Audit Timeline)
 router.get('/users/:userId', async (req, res) => {
   try {
     const { userId } = req.params;
@@ -343,8 +749,12 @@ router.get('/users/:userId', async (req, res) => {
 
     // Query User document with projection (no passwords, face descriptors, or reset tokens)
     const user = await User.findById(userId)
-      .select('email role isActive isWhitelisted isPending profile lastLogin createdAt faceRegistered faceRegistrationDate accountLockedUntil loginCount failedLoginAttempts')
+      .select('email role isActive isWhitelisted isPending profile lastLogin createdAt faceRegistered faceRegistrationDate accountLockedUntil loginCount failedLoginAttempts approvedBy approvedAt rejectedBy rejectedAt rejectionReason lockedBy lockedAt lockReason deactivatedBy deactivatedAt reactivatedBy reactivatedAt isRejected')
       .populate('profile.branch', 'name code')
+      .populate('approvedBy', 'profile.fullName email')
+      .populate('rejectedBy', 'profile.fullName email')
+      .populate('lockedBy', 'profile.fullName email')
+      .populate('deactivatedBy', 'profile.fullName email')
       .lean();
 
     if (!user) {
@@ -354,7 +764,13 @@ router.get('/users/:userId', async (req, res) => {
       });
     }
 
-    return res.success({ user }, 'User details fetched successfully');
+    // Retrieve timeline entries
+    const timeline = await AuditLog.find({ targetUser: userId })
+      .populate('performedBy', 'profile.fullName email')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    return res.success({ user, timeline }, 'User details fetched successfully');
 
   } catch (error) {
     console.error('Get user details error:', error);

@@ -30,7 +30,7 @@
     .btn-approve:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(16,185,129,0.4); }
     .btn-reject { background: transparent; color: #f87171; border: 1px solid rgba(239,68,68,0.35); padding: 10px 20px; border-radius: 10px; font-size: 14px; font-weight: 600; transition: all 0.2s; display: flex; align-items: center; gap: 6px; justify-content: center; }
     .btn-reject:hover { background: rgba(239,68,68,0.1); border-color: rgba(239,68,68,0.6); }
-    .info-row { display: flex; align-items: center; gap-gap: 8px; padding: 5px 0; border-bottom: 1px solid rgba(148,163,184,0.06); }
+    .info-row { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid rgba(148,163,184,0.06); }
   </style>
 </head>
 <body class="bg-slate-950" data-page="admin-pending-approvals">
@@ -44,7 +44,7 @@
   <aside class="fixed left-0 top-0 h-full w-64 bg-slate-900 border-r border-slate-800 flex flex-col z-40">
     <div class="p-5 border-b border-slate-800">
       <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl flex items-center justify-center text-lg" style="background:linear-gradient(135deg,#7c3aed,#4f46e5)">⚡</div>
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center text-lg bg-gradient-to-br from-violet-600 to-indigo-600">⚡</div>
         <span class="text-lg font-bold text-slate-100">AttendX</span>
       </div>
       <div class="mt-1 text-xs text-slate-500 pl-12">Admin Panel</div>
@@ -56,35 +56,23 @@
       <a href="users.html" class="sidebar-link">
         <span class="material-icons-round text-[18px]">people</span> All Users
       </a>
-      <a href="add-user.html" class="sidebar-link">
-        <span class="material-icons-round text-[18px]">person_add</span> Add User
-      </a>
       <a href="pending-approvals.html" class="sidebar-link active">
         <span class="material-icons-round text-[18px]">pending_actions</span>
         <span class="flex-1">Pending Approvals</span>
-        <span class="text-xs font-bold px-1.5 py-0.5 rounded-md bg-red-500/20 text-red-400 border border-red-500/30">3</span>
+        <span id="sidebar-pending-badge" class="text-xs font-bold px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-400 border border-amber-500/30 hidden">0</span>
       </a>
-      <a href="subjects.html" class="sidebar-link">
-        <span class="material-icons-round text-[18px]">menu_book</span> Subjects
-      </a>
-      <a href="branches.html" class="sidebar-link">
-        <span class="material-icons-round text-[18px]">account_tree</span> Branches
-      </a>
-      <a href="faculty-assignments.html" class="sidebar-link">
-        <span class="material-icons-round text-[18px]">assignment_ind</span> Faculty Assignments
-      </a>
-      <a href="attendance-reports.html" class="sidebar-link">
-        <span class="material-icons-round text-[18px]">bar_chart</span> Attendance Reports
+      <a href="profile.html" class="sidebar-link">
+        <span class="material-icons-round text-[18px]">account_circle</span> My Profile
       </a>
     </nav>
     <div class="p-4 border-t border-slate-800">
       <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl flex items-center justify-center text-sm font-bold text-white flex-shrink-0" style="background: linear-gradient(135deg,#7c3aed,#4f46e5)">RK</div>
+        <div id="admin-sidebar-avatar" class="w-9 h-9 rounded-xl flex items-center justify-center text-sm font-bold text-white flex-shrink-0 bg-gradient-to-br from-violet-600 to-indigo-600">AD</div>
         <div class="flex-1 min-w-0">
-          <p class="text-sm font-semibold text-slate-200 truncate">Rajesh Kumar</p>
-          <p class="text-xs text-slate-500 truncate">admin@techno.edu</p>
+          <p id="admin-sidebar-name" class="text-sm font-semibold text-slate-200 truncate">Administrator</p>
+          <p id="admin-sidebar-email" class="text-xs text-slate-500 truncate">admin@techno.edu</p>
         </div>
-        <button class="text-slate-500 hover:text-red-400 transition-colors">
+        <button id="admin-logout-btn" class="text-slate-500 hover:text-red-400 transition-colors">
           <span class="material-icons-round text-[18px]">logout</span>
         </button>
       </div>
@@ -101,184 +89,240 @@
         </div>
         <div class="flex items-center gap-3">
           <h1 class="text-2xl font-bold text-slate-100">Pending Approvals</h1>
-          <span id="pending-count-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-sm font-semibold" style="background: rgba(245,158,11,0.15); color: #fbbf24; border: 1px solid rgba(245,158,11,0.3);">
+          <span id="pending-count-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-sm font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20 hidden">
             <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-            <span id="pending-count-text">3 awaiting</span>
+            <span id="pending-count-text">0 awaiting</span>
           </span>
         </div>
         <p class="text-slate-400 text-sm mt-1">Review and approve users who have completed registration</p>
       </div>
-      <div class="flex items-center gap-2">
-        <button id="approve-all-btn" class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/10 transition-colors">
-          <span class="material-icons-round text-[16px]">done_all</span> Approve All
+    </div>
+
+    <!-- Filters & Search Bar -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 p-4 bg-slate-900/40 rounded-2xl border border-slate-800">
+      <!-- Search -->
+      <div class="relative flex-1 max-w-md">
+        <span class="material-icons-round absolute left-4 top-1/2 -translate-y-1/2 text-slate-500">search</span>
+        <input type="text" id="pending-search-input" class="w-full pl-11 pr-4 py-3 rounded-xl text-slate-200 bg-slate-950/60 border border-slate-800/80 focus:border-violet-500/50 focus:outline-none text-sm transition-colors" placeholder="Search pending by name, email, roll or employee ID...">
+      </div>
+    </div>
+
+    <!-- Grid Container with Overlays -->
+    <div class="relative min-h-[400px]">
+      <!-- Loading Overlay -->
+      <div id="pending-loading-overlay" class="absolute inset-0 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm z-10 transition-opacity duration-300">
+        <div class="flex flex-col items-center gap-3">
+          <div class="w-10 h-10 border-4 border-slate-800 border-t-violet-500 rounded-full animate-spin"></div>
+          <p class="text-sm font-medium text-slate-400">Loading registrations...</p>
+        </div>
+      </div>
+
+      <!-- Empty State -->
+      <div id="pending-empty-state" class="absolute inset-0 flex flex-col items-center justify-center p-8 text-center bg-slate-950/20 rounded-2xl border border-dashed border-slate-800 hidden">
+        <div class="w-16 h-16 rounded-2xl bg-slate-900/60 border border-slate-800 flex items-center justify-center text-slate-500 mb-4">
+          <span class="material-icons-round text-3xl">verified_user</span>
+        </div>
+        <h3 class="text-base font-bold text-slate-300">All caught up!</h3>
+        <p class="text-sm text-slate-500 mt-1 max-w-sm">There are no pending registrations waiting for review right now.</p>
+      </div>
+
+      <!-- Error State -->
+      <div id="pending-error-state" class="absolute inset-0 flex flex-col items-center justify-center p-8 text-center bg-slate-950/20 rounded-2xl border border-dashed border-slate-800 hidden">
+        <div class="w-16 h-16 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-400 mb-4">
+          <span class="material-icons-round text-3xl">cloud_off</span>
+        </div>
+        <h3 class="text-base font-bold text-slate-300">Failed to load</h3>
+        <p class="text-sm text-slate-500 mt-1 max-w-sm" id="pending-error-message">Could not fetch pending approvals from the server.</p>
+        <button id="pending-retry-btn" class="mt-4 px-5 py-2.5 rounded-xl text-sm font-semibold text-slate-900 bg-violet-400 hover:bg-violet-300 transition-colors flex items-center gap-2">
+          <span class="material-icons-round text-[16px]">refresh</span> Retry
+        </button>
+      </div>
+
+      <!-- Approval Cards Grid -->
+      <div id="pending-approvals-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 mb-8">
+        <!-- Cards injected dynamically -->
+      </div>
+    </div>
+
+    <!-- Pagination -->
+    <div class="flex items-center justify-between border-t border-slate-800/80 pt-5 mt-5">
+      <p class="text-xs text-slate-500" id="pending-pagination-info">Showing page 0 of 0</p>
+      <div class="flex items-center gap-2" id="pending-pagination-controls">
+        <button id="pending-prev-page-btn" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 border border-slate-800 hover:bg-slate-900 hover:text-slate-200 transition-colors disabled:opacity-50 disabled:hover:bg-transparent" disabled>
+          Previous
+        </button>
+        <button id="pending-next-page-btn" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 border border-slate-800 hover:bg-slate-900 hover:text-slate-200 transition-colors disabled:opacity-50 disabled:hover:bg-transparent" disabled>
+          Next
         </button>
       </div>
     </div>
-
-    <!-- Notification bar -->
-    <div class="flex items-center gap-3 px-5 py-3 rounded-xl mb-7" style="background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.2);">
-      <span class="material-icons-round text-amber-400 text-[18px]">info</span>
-      <p class="text-sm text-amber-200/80">These users have completed self-registration using their whitelisted emails and are awaiting admin approval.</p>
-    </div>
-
-    <!-- Approval Cards Grid -->
-    <div id="pending-approvals-grid" class="grid grid-cols-3 gap-5 mb-8">
-
-      <!-- Card 1: Vikram Das -->
-      <div class="approval-card p-5 fade-in">
-        <!-- Top badge + date -->
-        <div class="flex items-center justify-between mb-4">
-          <span class="badge-blue text-xs">Student</span>
-          <span class="text-xs text-slate-500 flex items-center gap-1">
-            <span class="material-icons-round text-[12px]">schedule</span>
-            3 Jun 2026
-          </span>
-        </div>
-
-        <!-- Avatar + Name -->
-        <div class="flex flex-col items-center text-center mb-5">
-          <div class="w-16 h-16 rounded-2xl flex items-center justify-center text-xl font-bold text-white mb-3 shadow-lg" style="background: linear-gradient(135deg,#3b82f6,#6366f1)">VD</div>
-          <h3 class="text-lg font-bold text-slate-100">Vikram Das</h3>
-          <p class="text-sm text-slate-400 mt-0.5">vikram.das@techno.edu</p>
-        </div>
-
-        <!-- Info rows -->
-        <div class="space-y-2 mb-4 p-3 rounded-xl" style="background: rgba(15,23,42,0.5)">
-          <div class="flex justify-between items-center text-xs">
-            <span class="text-slate-500 flex items-center gap-1"><span class="material-icons-round text-[12px]">badge</span> Roll No.</span>
-            <span class="text-slate-300 font-semibold">CS21003</span>
-          </div>
-          <div class="flex justify-between items-center text-xs border-t border-slate-800/50 pt-2">
-            <span class="text-slate-500 flex items-center gap-1"><span class="material-icons-round text-[12px]">account_tree</span> Branch</span>
-            <span class="text-slate-300 font-semibold">CSE</span>
-          </div>
-          <div class="flex justify-between items-center text-xs border-t border-slate-800/50 pt-2">
-            <span class="text-slate-500 flex items-center gap-1"><span class="material-icons-round text-[12px]">school</span> Semester</span>
-            <span class="text-slate-300 font-semibold">Semester 4</span>
-          </div>
-        </div>
-
-        <!-- Whitelist note -->
-        <div class="flex items-center gap-1.5 mb-4 px-2">
-          <span class="material-icons-round text-emerald-400 text-[14px]">verified</span>
-          <span class="text-xs text-emerald-400 font-medium">Registered via whitelist</span>
-        </div>
-
-        <!-- Actions -->
-        <div class="grid grid-cols-2 gap-2">
-          <button class="btn-approve">
-            <span class="material-icons-round text-[16px]">check_circle</span> Approve
-          </button>
-          <button class="btn-reject">
-            <span class="material-icons-round text-[16px]">cancel</span> Reject
-          </button>
-        </div>
-      </div>
-
-      <!-- Card 2: Rahul Gupta -->
-      <div class="approval-card p-5 fade-in" style="animation-delay: 0.1s">
-        <div class="flex items-center justify-between mb-4">
-          <span class="badge-violet text-xs">Faculty</span>
-          <span class="text-xs text-slate-500 flex items-center gap-1">
-            <span class="material-icons-round text-[12px]">schedule</span>
-            2 Jun 2026
-          </span>
-        </div>
-
-        <div class="flex flex-col items-center text-center mb-5">
-          <div class="w-16 h-16 rounded-2xl flex items-center justify-center text-xl font-bold text-white mb-3 shadow-lg" style="background: linear-gradient(135deg,#7c3aed,#a855f7)">RG</div>
-          <h3 class="text-lg font-bold text-slate-100">Rahul Gupta</h3>
-          <p class="text-sm text-slate-400 mt-0.5">rahul.gupta@techno.edu</p>
-        </div>
-
-        <div class="space-y-2 mb-4 p-3 rounded-xl" style="background: rgba(15,23,42,0.5)">
-          <div class="flex justify-between items-center text-xs">
-            <span class="text-slate-500 flex items-center gap-1"><span class="material-icons-round text-[12px]">badge</span> Emp. ID</span>
-            <span class="text-slate-300 font-semibold">FAC004</span>
-          </div>
-          <div class="flex justify-between items-center text-xs border-t border-slate-800/50 pt-2">
-            <span class="text-slate-500 flex items-center gap-1"><span class="material-icons-round text-[12px]">domain</span> Department</span>
-            <span class="text-slate-300 font-semibold">ECE</span>
-          </div>
-          <div class="flex justify-between items-center text-xs border-t border-slate-800/50 pt-2">
-            <span class="text-slate-500 flex items-center gap-1"><span class="material-icons-round text-[12px]">work</span> Designation</span>
-            <span class="text-slate-300 font-semibold">Asst. Professor</span>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-1.5 mb-4 px-2">
-          <span class="material-icons-round text-emerald-400 text-[14px]">verified</span>
-          <span class="text-xs text-emerald-400 font-medium">Registered via whitelist</span>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2">
-          <button class="btn-approve">
-            <span class="material-icons-round text-[16px]">check_circle</span> Approve
-          </button>
-          <button class="btn-reject">
-            <span class="material-icons-round text-[16px]">cancel</span> Reject
-          </button>
-        </div>
-      </div>
-
-      <!-- Card 3: Sneha Verma -->
-      <div class="approval-card p-5 fade-in" style="animation-delay: 0.2s">
-        <div class="flex items-center justify-between mb-4">
-          <span class="badge-blue text-xs">Student</span>
-          <span class="text-xs text-slate-500 flex items-center gap-1">
-            <span class="material-icons-round text-[12px]">schedule</span>
-            4 Jun 2026
-          </span>
-        </div>
-
-        <div class="flex flex-col items-center text-center mb-5">
-          <div class="w-16 h-16 rounded-2xl flex items-center justify-center text-xl font-bold text-white mb-3 shadow-lg" style="background: linear-gradient(135deg,#f59e0b,#ef4444)">SV</div>
-          <h3 class="text-lg font-bold text-slate-100">Sneha Verma</h3>
-          <p class="text-sm text-slate-400 mt-0.5">sneha.verma@techno.edu</p>
-        </div>
-
-        <div class="space-y-2 mb-4 p-3 rounded-xl" style="background: rgba(15,23,42,0.5)">
-          <div class="flex justify-between items-center text-xs">
-            <span class="text-slate-500 flex items-center gap-1"><span class="material-icons-round text-[12px]">badge</span> Roll No.</span>
-            <span class="text-slate-300 font-semibold">IT21008</span>
-          </div>
-          <div class="flex justify-between items-center text-xs border-t border-slate-800/50 pt-2">
-            <span class="text-slate-500 flex items-center gap-1"><span class="material-icons-round text-[12px]">account_tree</span> Branch</span>
-            <span class="text-slate-300 font-semibold">IT</span>
-          </div>
-          <div class="flex justify-between items-center text-xs border-t border-slate-800/50 pt-2">
-            <span class="text-slate-500 flex items-center gap-1"><span class="material-icons-round text-[12px]">school</span> Semester</span>
-            <span class="text-slate-300 font-semibold">Semester 2</span>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-1.5 mb-4 px-2">
-          <span class="material-icons-round text-emerald-400 text-[14px]">verified</span>
-          <span class="text-xs text-emerald-400 font-medium">Registered via whitelist</span>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2">
-          <button class="btn-approve">
-            <span class="material-icons-round text-[16px]">check_circle</span> Approve
-          </button>
-          <button class="btn-reject">
-            <span class="material-icons-round text-[16px]">cancel</span> Reject
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Bottom Note -->
-    <div class="flex items-center gap-3 px-5 py-4 rounded-xl" style="background: rgba(30,41,59,0.4); border: 1px solid rgba(148,163,184,0.08);">
-      <div class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style="background: rgba(16,185,129,0.1)">
-        <span class="material-icons-round text-emerald-400 text-[18px]">flash_on</span>
-      </div>
-      <div>
-        <p class="text-sm font-semibold text-slate-300">Instant Access on Approval</p>
-        <p class="text-xs text-slate-500 mt-0.5">Once approved, users can log in immediately with their registered credentials. Rejected users will be notified by email.</p>
-      </div>
-    </div>
   </main>
+
+  <!-- User Details Modal -->
+  <div id="user-details-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm hidden">
+    <div class="w-full max-w-xl bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-2xl backdrop-blur-md max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-800/80 mb-5">
+        <div class="flex items-center gap-3">
+          <div id="modal-avatar" class="w-12 h-12 rounded-xl flex items-center justify-center text-sm font-bold text-white bg-gradient-to-br from-violet-600 to-indigo-600">VD</div>
+          <div>
+            <h3 id="modal-user-name" class="text-lg font-bold text-slate-200">User Details</h3>
+            <p id="modal-user-role-badge" class="text-xs text-slate-500 mt-0.5">student</p>
+          </div>
+        </div>
+        <button id="close-modal-btn" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-300 hover:bg-slate-800 transition-colors">
+          <span class="material-icons-round">close</span>
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        <!-- Personal Info -->
+        <div>
+          <h4 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Personal Information</h4>
+          <div class="grid grid-cols-2 gap-3.5 bg-slate-950/40 p-3 rounded-xl border border-slate-800">
+            <div>
+              <p class="text-[10px] text-slate-500">Email Address</p>
+              <p id="modal-user-email" class="text-sm font-medium text-slate-200 mt-0.5 truncate">email@example.com</p>
+            </div>
+            <div>
+              <p class="text-[10px] text-slate-500">Phone Number</p>
+              <p id="modal-user-phone" class="text-sm font-medium text-slate-200 mt-0.5">—</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Role Specific Info -->
+        <div>
+          <h4 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Academic & Role Details</h4>
+          <div class="grid grid-cols-2 gap-3.5 bg-slate-950/40 p-3 rounded-xl border border-slate-800">
+            <div>
+              <p class="text-[10px] text-slate-500">ID / Roll / Employee ID</p>
+              <p id="modal-user-id" class="text-sm font-medium text-slate-200 mt-0.5">—</p>
+            </div>
+            <div>
+              <p class="text-[10px] text-slate-500">Department / Branch</p>
+              <p id="modal-user-branch" class="text-sm font-medium text-slate-200 mt-0.5">—</p>
+            </div>
+            <div id="modal-student-info" class="col-span-2 grid grid-cols-2 gap-3.5">
+              <div>
+                <p class="text-[10px] text-slate-500">Semester</p>
+                <p id="modal-user-semester" class="text-sm font-medium text-slate-200 mt-0.5">—</p>
+              </div>
+              <div>
+                <p class="text-[10px] text-slate-500">Academic Year</p>
+                <p id="modal-user-academic-year" class="text-sm font-medium text-slate-200 mt-0.5">—</p>
+              </div>
+            </div>
+            <div id="modal-faculty-info" class="col-span-2">
+              <div>
+                <p class="text-[10px] text-slate-500">Designation</p>
+                <p id="modal-user-designation" class="text-sm font-medium text-slate-200 mt-0.5">—</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Approval Details -->
+        <div>
+          <h4 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Registration Approval</h4>
+          <div class="grid grid-cols-2 gap-3.5 bg-slate-950/40 p-3 rounded-xl border border-slate-800">
+            <div>
+              <p class="text-[10px] text-slate-500">Processed By</p>
+              <p id="modal-approved-by" class="text-sm font-medium text-slate-200 mt-0.5">—</p>
+            </div>
+            <div>
+              <p class="text-[10px] text-slate-500">Processed Date</p>
+              <p id="modal-approved-date" class="text-sm font-medium text-slate-200 mt-0.5">—</p>
+            </div>
+            <div class="col-span-2 hidden" id="modal-rejection-reason-container">
+              <p class="text-[10px] text-red-400">Rejection Reason</p>
+              <p id="modal-rejection-reason" class="text-xs font-medium text-slate-300 mt-0.5 italic">—</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Biometrics & Security -->
+        <div>
+          <h4 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Biometrics & Activity</h4>
+          <div class="grid grid-cols-2 gap-3.5 bg-slate-950/40 p-3 rounded-xl border border-slate-800">
+            <div>
+              <p class="text-[10px] text-slate-500">Face Biometrics Status</p>
+              <p id="modal-user-face-status" class="text-sm font-medium text-slate-200 mt-0.5">Not Registered</p>
+            </div>
+            <div>
+              <p class="text-[10px] text-slate-500">Last Login Date</p>
+              <p id="modal-user-last-login" class="text-sm font-medium text-slate-200 mt-0.5">—</p>
+            </div>
+            <div>
+              <p class="text-[10px] text-slate-500">Total Logins</p>
+              <p id="modal-user-login-count" class="text-sm font-medium text-slate-200 mt-0.5">0</p>
+            </div>
+            <div>
+              <p class="text-[10px] text-slate-500">Account Lock Status</p>
+              <p id="modal-user-lock-status" class="text-sm font-medium text-slate-200 mt-0.5">Unlocked</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Timeline -->
+        <div>
+          <h4 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Account Timeline</h4>
+          <div id="modal-timeline-container" class="bg-slate-950/40 p-3 rounded-xl border border-slate-800 space-y-2 max-h-40 overflow-y-auto">
+            <div class="text-xs text-slate-500 text-center py-2">No timeline entries yet.</div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="pt-5 border-t border-slate-800/80 mt-5 flex justify-end">
+        <button id="close-modal-btn-bottom" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 bg-slate-800 hover:bg-slate-700 transition-colors">
+          Close Details
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rejection Reason Dialog Modal -->
+  <div id="pending-reject-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm hidden">
+    <div class="w-full max-w-md bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-2xl backdrop-blur-md">
+      <h3 class="text-lg font-semibold text-slate-200 mb-4 flex items-center gap-2">
+        <span class="material-icons-round text-red-500">cancel</span> Reject Registration
+      </h3>
+      <form id="pending-reject-form" class="space-y-4">
+        <input type="hidden" id="reject-user-id" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Reason for Rejection</label>
+          <textarea id="reject-reason" class="w-full px-4 py-3 rounded-xl text-slate-200 bg-slate-950/60 border border-slate-800 focus:border-red-500/50 focus:outline-none text-sm transition-colors h-24 resize-none" placeholder="Provide a reason for rejecting the registration..." required></textarea>
+        </div>
+        <div class="flex justify-end gap-3 pt-2">
+          <button type="button" id="close-reject-modal-btn" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-slate-400 hover:bg-slate-800 transition-colors">
+            Cancel
+          </button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-red-500 hover:bg-red-400 transition-colors">
+            Reject Registration
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Approve Confirmation Dialog Modal -->
+  <div id="pending-approve-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm hidden">
+    <div class="w-full max-w-sm bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-2xl backdrop-blur-md">
+      <h3 class="text-lg font-semibold text-slate-200 mb-2 flex items-center gap-2">
+        <span class="material-icons-round text-emerald-500">check_circle</span> Approve Registration
+      </h3>
+      <p class="text-sm text-slate-400 mb-6" id="approve-confirm-message">
+        Are you sure you want to approve this user's registration?
+      </p>
+      <div class="flex justify-end gap-3">
+        <button type="button" id="close-approve-modal-btn" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-slate-400 hover:bg-slate-800 transition-colors">
+          Cancel
+        </button>
+        <button type="button" id="confirm-approve-btn" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-slate-900 bg-emerald-500 hover:bg-emerald-400 transition-colors">
+          Approve
+        </button>
+      </div>
+    </div>
+  </div>
 
 </body>
 <script src="../assets/js/attendx-prototype.js"></script>

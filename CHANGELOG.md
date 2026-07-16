@@ -19,3 +19,11 @@
 - Built users table in frontend with loading spinner, empty state, error state, retry button, and sticky header.
 - Added glassmorphic User Details Modal.
 - 53 integration tests passing in total.
+
+## v2.0.0-alpha.4 — Admin Account Lifecycle Management (Sprint 2.3)
+- Created dedicated `AuditLog` database model to prevent User document bloat.
+- Implemented `GET /api/v1/admin/users/pending` query supporting pagination and search.
+- Added state transition PATCH endpoints: `/approve`, `/reject`, `/deactivate`, `/reactivate`, `/lock`, and `/unlock` with RBAC and self-action checks.
+- Synchronized sidebar and built dynamic pending approval card layouts with search, pagination, and status badge indicators.
+- Injected action dialog modals (Lock, Reject, Confirmation) and extended User Details modal with process metadata and chronological timeline logs.
+- 79 integration tests passing in total.

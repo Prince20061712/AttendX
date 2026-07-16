@@ -293,6 +293,23 @@ const userSchema = new mongoose.Schema({
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User'
     }
+  },
+
+  approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  approvedAt: Date,
+  rejectedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  rejectedAt: Date,
+  rejectionReason: String,
+  lockedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  lockedAt: Date,
+  lockReason: String,
+  deactivatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  deactivatedAt: Date,
+  reactivatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  reactivatedAt: Date,
+  isRejected: {
+    type: Boolean,
+    default: false
   }
 
 }, {

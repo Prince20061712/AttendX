@@ -179,6 +179,25 @@
     return 'badge-green';
   }
 
+  function getTimelineActionConfig(action) {
+    switch (action) {
+      case 'approve':
+        return { label: 'Approved Registration', icon: 'check_circle', color: 'text-emerald-400' };
+      case 'reject':
+        return { label: 'Rejected Registration', icon: 'cancel', color: 'text-red-400' };
+      case 'deactivate':
+        return { label: 'Deactivated Account', icon: 'block', color: 'text-red-400' };
+      case 'reactivate':
+        return { label: 'Reactivated Account', icon: 'settings_backup_restore', color: 'text-emerald-400' };
+      case 'lock':
+        return { label: 'Locked Account', icon: 'lock', color: 'text-amber-400' };
+      case 'unlock':
+        return { label: 'Unlocked Account', icon: 'lock_open', color: 'text-emerald-400' };
+      default:
+        return { label: action, icon: 'info', color: 'text-slate-400' };
+    }
+  }
+
   function setProgressBar(id, value) {
     const element = byId(id);
     if (element) element.style.width = `${Math.max(0, Math.min(100, value))}%`;
@@ -216,6 +235,11 @@
   }
 
   function renderUserTable(users) {
+    const now = new Date();
+    // Retrieve current logged in user to prevent self-action in UI
+    const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
+    const currentUserId = currentUser._id || currentUser.id;
+
     return users.map((user) => {
       const fullName = user.profile?.fullName || user.name || user.email;
       const roleClass = getRoleBadge(user.role);
@@ -223,25 +247,51 @@
       // Determine account status badge
       let statusText = 'Active';
       let statusClass = 'badge-green';
-      const now = new Date();
+      const isLocked = user.accountLockedUntil && new Date(user.accountLockedUntil) > now;
+      
       if (user.isPending) {
         statusText = 'Pending';
         statusClass = 'badge-amber';
       } else if (user.isActive === false) {
         statusText = 'Inactive';
         statusClass = 'badge-red';
-      } else if (user.accountLockedUntil && new Date(user.accountLockedUntil) > now) {
+      } else if (isLocked) {
         statusText = 'Locked';
         statusClass = 'badge-red';
       }
 
       // Approved status badge
-      const approvedText = user.isPending ? 'Pending' : 'Approved';
-      const approvedClass = user.isPending ? 'badge-amber' : 'badge-green';
+      const approvedText = user.isPending ? 'Pending' : (user.isRejected ? 'Rejected' : 'Approved');
+      const approvedClass = user.isPending ? 'badge-amber' : (user.isRejected ? 'badge-red' : 'badge-green');
 
       const branchCode = user.profile?.branch?.code || user.profile?.branch?.name || user.profile?.department || '—';
       const semesterVal = user.profile?.semester ? `Sem ${user.profile.semester}` : '—';
       const createdDateVal = formatDate(user.createdAt, { dateStyle: 'medium' });
+
+      const isSelf = currentUserId === (user._id || user.id);
+
+      let actionButtons = `
+        <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-blue-400 hover:bg-blue-500/10 transition-colors" title="View details" data-user-id="${escapeHtml(user._id || user.id || '')}" data-user-action="view"><span class="material-icons-round" style="font-size:16px">visibility</span></button>
+      `;
+
+      if (!isSelf && !user.isPending) {
+        if (user.isActive && !isLocked) {
+          actionButtons += `
+            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-amber-400 hover:bg-amber-500/10 transition-colors" title="Lock Account" data-user-id="${escapeHtml(user._id || user.id || '')}" data-user-action="lock"><span class="material-icons-round" style="font-size:16px">lock</span></button>
+            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-colors" title="Deactivate Account" data-user-id="${escapeHtml(user._id || user.id || '')}" data-user-action="deactivate"><span class="material-icons-round" style="font-size:16px">block</span></button>
+          `;
+        } else if (!user.isActive && !user.isRejected) {
+          actionButtons += `
+            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10 transition-colors" title="Reactivate Account" data-user-id="${escapeHtml(user._id || user.id || '')}" data-user-action="reactivate"><span class="material-icons-round" style="font-size:16px">settings_backup_restore</span></button>
+          `;
+        }
+
+        if (isLocked) {
+          actionButtons += `
+            <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10 transition-colors" title="Unlock Account" data-user-id="${escapeHtml(user._id || user.id || '')}" data-user-action="unlock"><span class="material-icons-round" style="font-size:16px">lock_open</span></button>
+          `;
+        }
+      }
 
       return `
         <tr class="table-row cursor-pointer" data-user-id="${escapeHtml(user._id || user.id || '')}">
@@ -263,7 +313,7 @@
           <td class="p-4 text-slate-400">${escapeHtml(createdDateVal)}</td>
           <td class="p-4">
             <div class="flex items-center gap-1">
-              <button class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-blue-400 hover:bg-blue-500/10 transition-colors" title="View details" data-user-id="${escapeHtml(user._id || user.id || '')}" data-user-action="view"><span class="material-icons-round" style="font-size:16px">visibility</span></button>
+              ${actionButtons}
             </div>
           </td>
         </tr>
@@ -774,23 +824,135 @@
       if (e.target === modal) closeModal();
     });
 
+    // Modals for Actions
+    const confirmModal = byId('user-confirm-modal');
+    const confirmTitle = byId('confirm-modal-title');
+    const confirmMessage = byId('confirm-modal-message');
+    const confirmActionBtn = byId('confirm-action-btn');
+    const closeConfirmBtn = byId('close-confirm-modal-btn');
+    let confirmCallback = null;
+
+    function openConfirmModal(title, msg, onConfirm) {
+      if (!confirmModal) return;
+      confirmTitle.textContent = title;
+      confirmMessage.textContent = msg;
+      confirmCallback = onConfirm;
+      confirmModal.classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      confirmModal?.classList.add('hidden');
+      confirmCallback = null;
+    }
+
+    closeConfirmBtn?.addEventListener('click', closeConfirmModal);
+    confirmActionBtn?.addEventListener('click', () => {
+      if (confirmCallback) confirmCallback();
+    });
+
+    const lockModal = byId('user-lock-modal');
+    const lockForm = byId('user-lock-form');
+    const lockUserIdInput = byId('lock-user-id');
+    const lockDurationInput = byId('lock-duration');
+    const lockReasonInput = byId('lock-reason');
+    const closeLockBtn = byId('close-lock-modal-btn');
+
+    function openLockModal(userId) {
+      if (!lockModal) return;
+      lockUserIdInput.value = userId;
+      lockDurationInput.value = '60';
+      lockReasonInput.value = '';
+      lockModal.classList.remove('hidden');
+    }
+
+    closeLockBtn?.addEventListener('click', () => lockModal?.classList.add('hidden'));
+
+    lockForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const userId = lockUserIdInput.value;
+      const minutes = parseInt(lockDurationInput.value, 10);
+      const reason = lockReasonInput.value;
+
+      try {
+        await apiFetch(`/admin/users/${userId}/lock`, {
+          method: 'PATCH',
+          body: { reason, minutes }
+        });
+        showToast('Account locked successfully');
+        lockModal?.classList.add('hidden');
+        refresh();
+      } catch (err) {
+        showToast(err.message || 'Failed to lock account', 'error');
+      }
+    });
+
     tableBody?.addEventListener('click', async (event) => {
       // Direct click on row or the visibility button
-      const button = event.target.closest('button[data-user-action="view"]');
+      const actionButton = event.target.closest('button[data-user-action]');
       const row = event.target.closest('tr.table-row');
       
       let userId = '';
-      if (button) {
-        userId = button.getAttribute('data-user-id');
+      let userAction = 'view';
+
+      if (actionButton) {
+        userId = actionButton.getAttribute('data-user-id');
+        userAction = actionButton.getAttribute('data-user-action');
       } else if (row) {
         userId = row.getAttribute('data-user-id');
       }
 
       if (!userId) return;
 
+      // Handle other lifecycle actions
+      if (userAction === 'lock') {
+        openLockModal(userId);
+        return;
+      }
+      if (userAction === 'deactivate') {
+        openConfirmModal('Deactivate Account', 'Are you sure you want to deactivate this account? The user will not be able to log in.', async () => {
+          try {
+            await apiFetch(`/admin/users/${userId}/deactivate`, { method: 'PATCH' });
+            showToast('Account deactivated successfully');
+            closeConfirmModal();
+            refresh();
+          } catch (err) {
+            showToast(err.message || 'Failed to deactivate account', 'error');
+          }
+        });
+        return;
+      }
+      if (userAction === 'reactivate') {
+        openConfirmModal('Reactivate Account', 'Are you sure you want to reactivate this account? The user will regain access immediately.', async () => {
+          try {
+            await apiFetch(`/admin/users/${userId}/reactivate`, { method: 'PATCH' });
+            showToast('Account reactivated successfully');
+            closeConfirmModal();
+            refresh();
+          } catch (err) {
+            showToast(err.message || 'Failed to reactivate account', 'error');
+          }
+        });
+        return;
+      }
+      if (userAction === 'unlock') {
+        openConfirmModal('Unlock Account', 'Are you sure you want to unlock this account immediately?', async () => {
+          try {
+            await apiFetch(`/admin/users/${userId}/unlock`, { method: 'PATCH' });
+            showToast('Account unlocked successfully');
+            closeConfirmModal();
+            refresh();
+          } catch (err) {
+            showToast(err.message || 'Failed to unlock account', 'error');
+          }
+        });
+        return;
+      }
+
+      // View action
       try {
         const response = await apiFetch(`/v1/admin/users/${userId}`);
         const user = response.data?.user;
+        const timeline = response.data?.timeline || [];
         if (!user) {
           showToast('User data could not be found', 'error');
           return;
@@ -798,23 +960,17 @@
 
         const fullName = user.profile?.fullName || user.name || user.email;
         setText('modal-user-name', fullName);
-        setText('modal-user-avatar', initials(fullName));
+        setText('modal-avatar', initials(fullName));
         setText('modal-user-email', user.email || '—');
         setText('modal-user-phone', user.profile?.phoneNumber || '—');
         setText('modal-user-id', user.profile?.rollNumber || user.profile?.employeeId || '—');
         setText('modal-user-branch', user.profile?.branch?.name || user.profile?.department || '—');
         
-        // Status Badges
-        const statusEl = byId('modal-user-status');
-        if (statusEl) {
-          statusEl.textContent = user.isPending ? 'Pending' : user.isActive === false ? 'Inactive' : 'Active';
-          statusEl.className = user.isPending ? 'badge-amber' : user.isActive === false ? 'badge-red' : 'badge-green';
-        }
-
-        const roleEl = byId('modal-user-role');
-        if (roleEl) {
-          roleEl.textContent = user.role.toUpperCase();
-          roleEl.className = getRoleBadge(user.role);
+        // Role Badge
+        const roleBadge = byId('modal-user-role-badge');
+        if (roleBadge) {
+          roleBadge.textContent = user.role.toUpperCase();
+          roleBadge.className = getRoleBadge(user.role);
         }
 
         // Academic details conditional display
@@ -835,6 +991,24 @@
           facultyInfo?.classList.add('hidden');
         }
 
+        // Approval Details
+        if (user.isPending) {
+          setText('modal-approved-by', '—');
+          setText('modal-approved-date', '—');
+          byId('modal-rejection-reason-container')?.classList.add('hidden');
+        } else if (user.isRejected) {
+          setText('modal-approved-by', '—');
+          setText('modal-approved-date', '—');
+          const rejectReason = user.rejectionReason || 'No reason specified';
+          setText('modal-rejection-reason', rejectReason);
+          byId('modal-rejection-reason-container')?.classList.remove('hidden');
+        } else {
+          const approverName = user.approvedBy?.profile?.fullName || user.approvedBy?.email || 'Administrator';
+          setText('modal-approved-by', approverName);
+          setText('modal-approved-date', user.approvedAt ? formatDate(user.approvedAt) : '—');
+          byId('modal-rejection-reason-container')?.classList.add('hidden');
+        }
+
         // Biometrics
         const biometricsEl = byId('modal-user-face-status');
         if (biometricsEl) {
@@ -853,6 +1027,32 @@
           const isLocked = user.accountLockedUntil && new Date(user.accountLockedUntil) > now;
           lockEl.textContent = isLocked ? 'Locked' : 'Unlocked';
           lockEl.className = isLocked ? 'text-red-400 font-semibold' : 'text-slate-400';
+        }
+
+        // Render Timeline
+        const timelineContainer = byId('modal-timeline-container');
+        if (timelineContainer) {
+          if (!timeline || timeline.length === 0) {
+            timelineContainer.innerHTML = '<div class="text-xs text-slate-500 text-center py-2">No timeline entries yet.</div>';
+          } else {
+            timelineContainer.innerHTML = timeline.map(entry => {
+              const config = getTimelineActionConfig(entry.action);
+              const adminName = entry.performedBy?.profile?.fullName || entry.performedBy?.email || 'System';
+              const dateStr = formatDate(entry.createdAt, { dateStyle: 'medium', timeStyle: 'short' });
+              return `
+                <div class="flex items-start gap-2.5 text-xs py-1 border-b border-slate-800/40 last:border-b-0">
+                  <span class="material-icons-round ${config.color} mt-0.5" style="font-size:16px">${config.icon}</span>
+                  <div class="flex-1">
+                    <div class="flex justify-between items-center">
+                      <span class="font-medium text-slate-300">${config.label}</span>
+                      <span class="text-[10px] text-slate-500">${dateStr}</span>
+                    </div>
+                    <p class="text-[10px] text-slate-400 mt-0.5">By: ${escapeHtml(adminName)}${entry.reason ? ` | Reason: ${escapeHtml(entry.reason)}` : ''}</p>
+                  </div>
+                </div>
+              `;
+            }).join('');
+          }
         }
 
         modal?.classList.remove('hidden');
@@ -1159,73 +1359,396 @@
   async function initPendingApprovalsPage() {
     const grid = byId('pending-approvals-grid');
     const countText = byId('pending-count-text');
-    const approveAllButton = byId('approve-all-btn');
+    const countBadge = byId('pending-count-badge');
+    const searchInput = byId('pending-search-input');
+    const loadingOverlay = byId('pending-loading-overlay');
+    const emptyState = byId('pending-empty-state');
+    const errorState = byId('pending-error-state');
+    const errorMessageEl = byId('pending-error-message');
+    const retryBtn = byId('pending-retry-btn');
+    const prevBtn = byId('pending-prev-page-btn');
+    const nextBtn = byId('pending-next-page-btn');
+    const paginationInfo = byId('pending-pagination-info');
+
+    // Sidebar selectors
+    const sidebarBadge = byId('sidebar-pending-badge');
+    const sidebarName = byId('admin-sidebar-name');
+    const sidebarEmail = byId('admin-sidebar-email');
+    const sidebarAvatar = byId('admin-sidebar-avatar');
+
+    // Load admin profile to update sidebar details
+    try {
+      const profileRes = await apiFetch('/admin/profile');
+      const adminUser = profileRes.data?.user || profileRes.data;
+      if (adminUser) {
+        const adminFullName = adminUser.profile?.fullName || adminUser.name || adminUser.email || 'Admin';
+        if (sidebarName) sidebarName.textContent = adminFullName;
+        if (sidebarEmail) sidebarEmail.textContent = adminUser.email || '';
+        if (sidebarAvatar) sidebarAvatar.textContent = initials(adminFullName);
+      }
+    } catch (e) {
+      console.error('Sidebar profile load error:', e);
+    }
+
+    const state = {
+      page: 1,
+      limit: 6,
+      search: ''
+    };
+
+    function renderPendingCards(users) {
+      if (!users || users.length === 0) return '';
+      return users.map((user) => {
+        const fullName = user.profile?.fullName || user.name || user.email;
+        const initialsVal = initials(fullName);
+        const roleBadge = getRoleBadge(user.role);
+        const formattedDate = formatDate(user.createdAt, { dateStyle: 'medium' });
+        
+        const isStudent = user.role === 'student';
+        const idLabel = isStudent ? 'Roll No.' : 'Emp. ID';
+        const idVal = isStudent ? (user.profile?.rollNumber || '—') : (user.profile?.employeeId || '—');
+        const deptLabel = isStudent ? 'Branch' : 'Department';
+        const deptVal = isStudent 
+          ? (user.profile?.branch?.code || user.profile?.branch?.name || '—') 
+          : (user.profile?.department || '—');
+
+        return `
+          <div class="approval-card p-5 fade-in">
+            <div class="flex items-center justify-between mb-4">
+              <span class="${roleBadge} text-xs">${user.role.toUpperCase()}</span>
+              <span class="text-xs text-slate-500 flex items-center gap-1">
+                <span class="material-icons-round text-[12px]">schedule</span>
+                ${formattedDate}
+              </span>
+            </div>
+
+            <div class="flex flex-col items-center text-center mb-5 cursor-pointer" data-view-user-id="${escapeHtml(user._id || user.id || '')}">
+              <div class="w-16 h-16 rounded-2xl flex items-center justify-center text-xl font-bold text-white mb-3 shadow-lg bg-gradient-to-br from-violet-600 to-indigo-600">${escapeHtml(initialsVal)}</div>
+              <h3 class="text-lg font-bold text-slate-100 hover:text-violet-400 transition-colors">${escapeHtml(fullName)}</h3>
+              <p class="text-sm text-slate-400 mt-0.5">${escapeHtml(user.email || '')}</p>
+            </div>
+
+            <div class="space-y-2 mb-4 p-3 rounded-xl bg-slate-950/50">
+              <div class="flex justify-between items-center text-xs">
+                <span class="text-slate-500 flex items-center gap-1">
+                  <span class="material-icons-round text-[12px]">badge</span> ${idLabel}
+                </span>
+                <span class="text-slate-300 font-semibold">${escapeHtml(idVal)}</span>
+              </div>
+              <div class="flex justify-between items-center text-xs border-t border-slate-800/50 pt-2">
+                <span class="text-slate-500 flex items-center gap-1">
+                  <span class="material-icons-round text-[12px]">account_tree</span> ${deptLabel}
+                </span>
+                <span class="text-slate-300 font-semibold">${escapeHtml(deptVal)}</span>
+              </div>
+              ${isStudent ? `
+              <div class="flex justify-between items-center text-xs border-t border-slate-800/50 pt-2">
+                <span class="text-slate-500 flex items-center gap-1">
+                  <span class="material-icons-round text-[12px]">school</span> Semester
+                </span>
+                <span class="text-slate-300 font-semibold">Semester ${user.profile?.semester || '—'}</span>
+              </div>
+              ` : ''}
+            </div>
+
+            <div class="flex items-center gap-1.5 mb-4 px-2">
+              <span class="material-icons-round text-emerald-400 text-[14px]">verified</span>
+              <span class="text-xs text-emerald-400 font-medium">Registered via whitelist</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button class="btn-approve flex items-center justify-center gap-1.5" data-approve-user-id="${escapeHtml(user._id || user.id || '')}">
+                <span class="material-icons-round text-[16px]">check_circle</span> Approve
+              </button>
+              <button class="btn-reject flex items-center justify-center gap-1.5" data-reject-user-id="${escapeHtml(user._id || user.id || '')}">
+                <span class="material-icons-round text-[16px]">cancel</span> Reject
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
 
     async function refresh() {
+      loadingOverlay?.classList.remove('hidden');
+      emptyState?.classList.add('hidden');
+      errorState?.classList.add('hidden');
+      if (grid) grid.innerHTML = '';
+
+      const query = new URLSearchParams();
+      query.set('page', String(state.page));
+      query.set('limit', String(state.limit));
+      if (state.search) query.set('search', state.search);
+
       try {
-        const response = await apiFetch('/admin/users/pending?limit=12');
-        const users = response.data?.users || [];
+        const response = await apiFetch(`/v1/admin/users/pending?${query.toString()}`);
+        const data = response.data || {};
+        const users = data.users || [];
+        const totalUsers = data.totalUsers || 0;
+        const totalPages = data.totalPages || 0;
+        const currentPage = data.currentPage || 1;
+
+        loadingOverlay?.classList.add('hidden');
+
+        if (users.length === 0) {
+          emptyState?.classList.remove('hidden');
+          if (countText) countText.textContent = '0 awaiting';
+          countBadge?.classList.add('hidden');
+          if (sidebarBadge) sidebarBadge.classList.add('hidden');
+          if (paginationInfo) paginationInfo.textContent = 'Showing page 0 of 0';
+          if (prevBtn) prevBtn.disabled = true;
+          if (nextBtn) nextBtn.disabled = true;
+          return;
+        }
+
         if (grid) grid.innerHTML = renderPendingCards(users);
-        if (countText) countText.textContent = `${users.length} awaiting`;
 
-        grid?.querySelectorAll('[data-approve-user]').forEach((button) => {
-          button.addEventListener('click', async () => {
-            const userId = button.getAttribute('data-approve-user');
-            if (!userId) return;
+        if (countText) countText.textContent = `${totalUsers} awaiting`;
+        countBadge?.classList.remove('hidden');
+        if (sidebarBadge) {
+          sidebarBadge.textContent = String(totalUsers);
+          sidebarBadge.classList.remove('hidden');
+        }
 
-            button.disabled = true;
-            try {
-              const approval = await apiFetch(`/admin/users/${userId}/approve`, { method: 'POST' });
-              showToast(approval.message || 'User approved');
-              await refresh();
-            } catch (error) {
-              showToast(error.message || 'Failed to approve user', 'error');
-              button.disabled = false;
-            }
-          });
-        });
+        // Pagination buttons status
+        if (paginationInfo) {
+          paginationInfo.textContent = `Showing page ${currentPage} of ${totalPages} (Total: ${totalUsers} pending)`;
+        }
+        if (prevBtn) prevBtn.disabled = currentPage === 1;
+        if (nextBtn) nextBtn.disabled = currentPage === totalPages;
 
-        grid?.querySelectorAll('[data-reject-user]').forEach((button) => {
-          button.addEventListener('click', async () => {
-            const userId = button.getAttribute('data-reject-user');
-            if (!userId) return;
-
-            button.disabled = true;
-            try {
-              await apiFetch('/admin/users/batch', {
-                method: 'PATCH',
-                body: { userIds: [userId], updateData: { isPending: false, isActive: false } }
-              });
-              showToast('User rejected');
-              await refresh();
-            } catch (error) {
-              showToast(error.message || 'Failed to reject user', 'error');
-              button.disabled = false;
-            }
-          });
-        });
       } catch (error) {
-        showToast(error.message || 'Failed to load pending approvals', 'error');
+        console.error(error);
+        loadingOverlay?.classList.add('hidden');
+        if (errorMessageEl) errorMessageEl.textContent = error.message || 'Could not fetch pending approvals from the server.';
+        errorState?.classList.remove('hidden');
       }
     }
 
-    approveAllButton?.addEventListener('click', async () => {
-      approveAllButton.disabled = true;
+    // Modal declarations & setup
+    const detailsModal = byId('user-details-modal');
+    const closeDetailsBtn = byId('close-modal-btn');
+    const closeDetailsBtnBottom = byId('close-modal-btn-bottom');
+
+    const closeDetails = () => detailsModal?.classList.add('hidden');
+    closeDetailsBtn?.addEventListener('click', closeDetails);
+    closeDetailsBtnBottom?.addEventListener('click', closeDetails);
+
+    const approveModal = byId('pending-approve-modal');
+    const closeApproveBtn = byId('close-approve-modal-btn');
+    const confirmApproveBtn = byId('confirm-approve-btn');
+    let targetedApproveUserId = '';
+
+    const closeApproveModal = () => approveModal?.classList.add('hidden');
+    closeApproveBtn?.addEventListener('click', closeApproveModal);
+
+    confirmApproveBtn?.addEventListener('click', async () => {
+      if (!targetedApproveUserId) return;
+      confirmApproveBtn.disabled = true;
       try {
-        const response = await apiFetch('/admin/users/pending?limit=100');
-        const users = response.data?.users || [];
-        for (const user of users) {
-          await apiFetch(`/admin/users/${user._id || user.id}/approve`, { method: 'POST' });
-        }
-        showToast('All pending users approved');
+        await apiFetch(`/admin/users/${targetedApproveUserId}/approve`, { method: 'PATCH' });
+        showToast('Registration approved successfully');
+        closeApproveModal();
         await refresh();
-      } catch (error) {
-        showToast(error.message || 'Failed to approve all users', 'error');
+      } catch (err) {
+        showToast(err.message || 'Failed to approve registration', 'error');
       } finally {
-        approveAllButton.disabled = false;
+        confirmApproveBtn.disabled = false;
       }
     });
 
+    const rejectModal = byId('pending-reject-modal');
+    const closeRejectBtn = byId('close-reject-modal-btn');
+    const rejectForm = byId('pending-reject-form');
+    const rejectUserIdInput = byId('reject-user-id');
+    const rejectReasonInput = byId('reject-reason');
+
+    const closeRejectModal = () => rejectModal?.classList.add('hidden');
+    closeRejectBtn?.addEventListener('click', closeRejectModal);
+
+    rejectForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const userId = rejectUserIdInput.value;
+      const reason = rejectReasonInput.value;
+
+      try {
+        await apiFetch(`/admin/users/${userId}/reject`, {
+          method: 'PATCH',
+          body: { reason }
+        });
+        showToast('Registration rejected successfully');
+        closeRejectModal();
+        await refresh();
+      } catch (err) {
+        showToast(err.message || 'Failed to reject registration', 'error');
+      }
+    });
+
+    // Grid Actions Event Delegation
+    grid?.addEventListener('click', async (event) => {
+      const viewCard = event.target.closest('[data-view-user-id]');
+      const approveBtn = event.target.closest('button[data-approve-user-id]');
+      const rejectBtn = event.target.closest('button[data-reject-user-id]');
+
+      if (approveBtn) {
+        targetedApproveUserId = approveBtn.getAttribute('data-approve-user-id');
+        approveModal?.classList.remove('hidden');
+        return;
+      }
+
+      if (rejectBtn) {
+        const userId = rejectBtn.getAttribute('data-reject-user-id');
+        rejectUserIdInput.value = userId;
+        rejectReasonInput.value = '';
+        rejectModal?.classList.remove('hidden');
+        return;
+      }
+
+      if (viewCard) {
+        const userId = viewCard.getAttribute('data-view-user-id');
+        try {
+          const response = await apiFetch(`/v1/admin/users/${userId}`);
+          const user = response.data?.user;
+          const timeline = response.data?.timeline || [];
+          if (!user) {
+            showToast('User data could not be found', 'error');
+            return;
+          }
+
+          const fullName = user.profile?.fullName || user.name || user.email;
+          setText('modal-user-name', fullName);
+          setText('modal-avatar', initials(fullName));
+          setText('modal-user-email', user.email || '—');
+          setText('modal-user-phone', user.profile?.phoneNumber || '—');
+          setText('modal-user-id', user.profile?.rollNumber || user.profile?.employeeId || '—');
+          setText('modal-user-branch', user.profile?.branch?.name || user.profile?.department || '—');
+          
+          // Role Badge
+          const roleBadge = byId('modal-user-role-badge');
+          if (roleBadge) {
+            roleBadge.textContent = user.role.toUpperCase();
+            roleBadge.className = getRoleBadge(user.role);
+          }
+
+          // Academic details conditional display
+          const studentInfo = byId('modal-student-info');
+          const facultyInfo = byId('modal-faculty-info');
+
+          if (user.role === 'student') {
+            studentInfo?.classList.remove('hidden');
+            facultyInfo?.classList.add('hidden');
+            setText('modal-user-semester', user.profile?.semester ? `Semester ${user.profile.semester}` : '—');
+            setText('modal-user-academic-year', user.profile?.academicYear ? `Year ${user.profile.academicYear}` : '—');
+          } else if (user.role === 'faculty') {
+            studentInfo?.classList.add('hidden');
+            facultyInfo?.classList.remove('hidden');
+            setText('modal-user-designation', user.profile?.designation || 'Faculty Member');
+          } else {
+            studentInfo?.classList.add('hidden');
+            facultyInfo?.classList.add('hidden');
+          }
+
+          // Approval Details
+          if (user.isPending) {
+            setText('modal-approved-by', '—');
+            setText('modal-approved-date', '—');
+            byId('modal-rejection-reason-container')?.classList.add('hidden');
+          } else if (user.isRejected) {
+            setText('modal-approved-by', '—');
+            setText('modal-approved-date', '—');
+            const rejectReason = user.rejectionReason || 'No reason specified';
+            setText('modal-rejection-reason', rejectReason);
+            byId('modal-rejection-reason-container')?.classList.remove('hidden');
+          } else {
+            const approverName = user.approvedBy?.profile?.fullName || user.approvedBy?.email || 'Administrator';
+            setText('modal-approved-by', approverName);
+            setText('modal-approved-date', user.approvedAt ? formatDate(user.approvedAt) : '—');
+            byId('modal-rejection-reason-container')?.classList.add('hidden');
+          }
+
+          // Biometrics
+          const biometricsEl = byId('modal-user-face-status');
+          if (biometricsEl) {
+            biometricsEl.textContent = user.faceRegistered 
+              ? `Registered (${formatDate(user.faceRegistrationDate || user.createdAt)})`
+              : 'Not Registered';
+            biometricsEl.className = user.faceRegistered ? 'text-emerald-400 font-semibold' : 'text-slate-400';
+          }
+
+          setText('modal-user-last-login', user.lastLogin ? formatDate(user.lastLogin, { dateStyle: 'medium', timeStyle: 'short' }) : 'Never');
+          setText('modal-user-login-count', String(user.loginCount || 0));
+
+          const lockEl = byId('modal-user-lock-status');
+          if (lockEl) {
+            const now = new Date();
+            const isLocked = user.accountLockedUntil && new Date(user.accountLockedUntil) > now;
+            lockEl.textContent = isLocked ? 'Locked' : 'Unlocked';
+            lockEl.className = isLocked ? 'text-red-400 font-semibold' : 'text-slate-400';
+          }
+
+          // Render Timeline
+          const timelineContainer = byId('modal-timeline-container');
+          if (timelineContainer) {
+            if (!timeline || timeline.length === 0) {
+              timelineContainer.innerHTML = '<div class="text-xs text-slate-500 text-center py-2">No timeline entries yet.</div>';
+            } else {
+              timelineContainer.innerHTML = timeline.map(entry => {
+                const config = getTimelineActionConfig(entry.action);
+                const adminName = entry.performedBy?.profile?.fullName || entry.performedBy?.email || 'System';
+                const dateStr = formatDate(entry.createdAt, { dateStyle: 'medium', timeStyle: 'short' });
+                return `
+                  <div class="flex items-start gap-2.5 text-xs py-1 border-b border-slate-800/40 last:border-b-0">
+                    <span class="material-icons-round ${config.color} mt-0.5" style="font-size:16px">${config.icon}</span>
+                    <div class="flex-1">
+                      <div class="flex justify-between items-center">
+                        <span class="font-medium text-slate-300">${config.label}</span>
+                        <span class="text-[10px] text-slate-500">${dateStr}</span>
+                      </div>
+                      <p class="text-[10px] text-slate-400 mt-0.5">By: ${escapeHtml(adminName)}${entry.reason ? ` | Reason: ${escapeHtml(entry.reason)}` : ''}</p>
+                    </div>
+                  </div>
+                `;
+              }).join('');
+            }
+          }
+
+          detailsModal?.classList.remove('hidden');
+
+        } catch (error) {
+          showToast(error.message || 'Failed to fetch user details', 'error');
+        }
+      }
+    });
+
+    // Pagination Click Controls
+    prevBtn?.addEventListener('click', () => {
+      if (state.page > 1) {
+        state.page--;
+        refresh();
+      }
+    });
+
+    nextBtn?.addEventListener('click', () => {
+      state.page++;
+      refresh();
+    });
+
+    // Live search debounced
+    const debouncedRefresh = debounce(() => {
+      state.page = 1;
+      refresh();
+    }, 300);
+
+    searchInput?.addEventListener('input', (e) => {
+      state.search = e.target.value;
+      debouncedRefresh();
+    });
+
+    retryBtn?.addEventListener('click', () => {
+      refresh();
+    });
+
+    // Initial Load
     await refresh();
   }
 
