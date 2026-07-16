@@ -71,6 +71,19 @@ app.use(hpp());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
+// Inject standardized success responder helper
+app.use((req, res, next) => {
+  res.success = (data, message = 'Success', statusCode = 200) => {
+    return res.status(statusCode).json({
+      success: true,
+      timestamp: new Date().toISOString(),
+      message,
+      data
+    });
+  };
+  next();
+});
+
 // ==================== LOGGING MIDDLEWARE ====================
 if (process.env.NODE_ENV === 'development') {
   const morgan = require('morgan');
@@ -104,10 +117,12 @@ const authLimiter = rateLimit({
   legacyHeaders: false
 });
 
-// Apply rate limiting
-app.use('/api/', limiter);
-app.use('/api/auth/login', authLimiter);
-app.use('/api/auth/register', authLimiter);
+// Apply rate limiting (skipped in test environment to prevent 429 errors)
+if (process.env.NODE_ENV !== 'test') {
+  app.use('/api/', limiter);
+  app.use('/api/auth/login', authLimiter);
+  app.use('/api/auth/register', authLimiter);
+}
 
 // ==================== COMPRESSION ====================
 const compression = require('compression');
@@ -228,6 +243,7 @@ try {
 // Admin routes
 try {
   app.use('/api/admin', require('./routes/admin'));
+  app.use('/api/v1/admin', require('./routes/admin'));
   console.log('✅ Admin routes loaded');
 } catch (error) {
   console.log('⚠️ Admin routes not found, skipping...');

@@ -726,22 +726,36 @@ exports.register = async (req, res) => {
       profile = {}
     } = req.body;
 
+    if (!email || !password || !role) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email, password, and role are required'
+      });
+    }
+
     console.log('📝 Registration attempt:', {
       email: email?.substring(0, 8) + '...',
       role,
       hasFaceData: !!faceData
     });
 
-    // Check whitelist
+    // Check whitelist (select password because it is hidden in schema)
     const whitelistedUser = await User.findOne({
       email: email.toLowerCase(),
       isWhitelisted: true
-    });
+    }).select('+password');
 
     if (!whitelistedUser) {
       return res.status(403).json({
         success: false,
         message: 'Registration not allowed. Please contact administrator to whitelist your email.'
+      });
+    }
+
+    if (whitelistedUser.role !== role) {
+      return res.status(400).json({
+        success: false,
+        message: 'Role mismatch. The whitelisted role for this email does not match the registration role.'
       });
     }
 
@@ -760,17 +774,23 @@ exports.register = async (req, res) => {
     whitelistedUser.isActive = true;
     whitelistedUser.isPending = false;
 
-    // Update Profile
-    whitelistedUser.profile = {
-      ...whitelistedUser.profile,
-      fullName: name || whitelistedUser.profile.fullName
-    };
+    // Update Profile safely (avoid Mongoose spread bug)
+    whitelistedUser.profile = whitelistedUser.profile || {};
+    if (name) whitelistedUser.profile.fullName = name;
+    if (profile.fullName) whitelistedUser.profile.fullName = profile.fullName;
 
-    if (role === 'student' && profile.rollNumber) {
-      whitelistedUser.profile.rollNumber = profile.rollNumber;
+    // Student profile updates
+    if (role === 'student') {
+      if (profile.rollNumber) whitelistedUser.profile.rollNumber = profile.rollNumber;
+      if (profile.branch) whitelistedUser.profile.branch = profile.branch;
+      if (profile.semester) whitelistedUser.profile.semester = parseInt(profile.semester);
     }
-    if (role === 'student' && profile.branch) {
-      whitelistedUser.profile.branch = profile.branch;
+
+    // Faculty profile updates
+    if (role === 'faculty') {
+      if (profile.employeeId) whitelistedUser.profile.employeeId = profile.employeeId;
+      if (profile.department) whitelistedUser.profile.department = profile.department;
+      if (profile.designation) whitelistedUser.profile.designation = profile.designation;
     }
 
     // Save Face Data if provided

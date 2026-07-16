@@ -77,7 +77,7 @@ describe('Whitelist -> Register -> Login integration', () => {
           department: 'Computer Science'
         }
       })
-      .expect(200);
+      .expect(201);
 
     expect(registerRes.body.success).toBe(true);
 

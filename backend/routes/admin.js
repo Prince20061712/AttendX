@@ -83,6 +83,84 @@ router.get('/dashboard', async (req, res) => {
   }
 });
 
+// ==================== ADMIN PROFILE ====================
+router.get('/profile', async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'Admin user not found'
+      });
+    }
+
+    res.json({
+      success: true,
+      data: {
+        personal: {
+          name: user.profile?.fullName || user.name || 'System Administrator',
+          email: user.email,
+          employeeId: user.profile?.employeeId || 'SYS-ADMIN-001',
+          phoneNumber: user.profile?.phoneNumber || '',
+          department: user.profile?.department || 'Administration',
+          designation: user.profile?.designation || 'System Administrator'
+        },
+        metadata: {
+          joiningDate: user.createdAt
+        }
+      }
+    });
+  } catch (error) {
+    console.error('Get admin profile error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching profile'
+    });
+  }
+});
+
+router.put('/profile', async (req, res) => {
+  try {
+    const { name, phoneNumber, department, designation } = req.body;
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'Admin user not found'
+      });
+    }
+
+    if (!user.profile) user.profile = {};
+    if (name !== undefined) user.profile.fullName = name;
+    if (phoneNumber !== undefined) user.profile.phoneNumber = phoneNumber;
+    if (department !== undefined) user.profile.department = department;
+    if (designation !== undefined) user.profile.designation = designation;
+
+    await user.save();
+
+    res.json({
+      success: true,
+      message: 'Profile updated successfully',
+      data: {
+        personal: {
+          name: user.profile.fullName,
+          email: user.email,
+          employeeId: user.profile.employeeId,
+          phoneNumber: user.profile.phoneNumber || '',
+          department: user.profile.department,
+          designation: user.profile.designation
+        }
+      }
+    });
+  } catch (error) {
+    console.error('Update admin profile error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error updating profile'
+    });
+  }
+});
+
 // ==================== USER MANAGEMENT ====================
 
 // Create new user (enhanced with role-based password handling)
@@ -99,20 +177,109 @@ router.get('/users', async (req, res) => {
       status,
       search,
       department,
-      sortBy = 'createdAt',
+      semester,
+      approved,
+      branch,
+      sort,
+      sortBy,
       order = 'desc'
     } = req.query;
 
+    // Validate page
+    const parsedPage = parseInt(page, 10);
+    if (isNaN(parsedPage) || parsedPage <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid page parameter. Must be a positive integer.'
+      });
+    }
+
+    // Validate limit
+    const parsedLimit = parseInt(limit, 10);
+    if (isNaN(parsedLimit) || parsedLimit <= 0 || parsedLimit > 100) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid limit parameter. Must be a positive integer not exceeding 100.'
+      });
+    }
+
+    // Validate sort field
+    const sortField = sort || sortBy || 'createdAt';
+    const allowedSortFields = ['name', 'email', 'createdAt', 'role', 'branch', 'semester'];
+    if (!allowedSortFields.includes(sortField)) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid sort field. Allowed values: ${allowedSortFields.join(', ')}`
+      });
+    }
+
+    // Validate order
+    const sortOrder = order.toLowerCase();
+    if (sortOrder !== 'asc' && sortOrder !== 'desc') {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid order parameter. Must be "asc" or "desc".'
+      });
+    }
+
     const query = { isWhitelisted: true };
 
-    // Build query filters
+    // Filters
     if (role) query.role = role;
-    if (status === 'active') query.isActive = true;
-    if (status === 'inactive') query.isActive = false;
-    if (status === 'pending') query.isPending = true;
     if (department) query['profile.department'] = { $regex: department, $options: 'i' };
+    
+    if (semester) {
+      const parsedSem = parseInt(semester, 10);
+      if (!isNaN(parsedSem)) {
+        query['profile.semester'] = parsedSem;
+      }
+    }
 
-    // Search across multiple fields
+    if (approved !== undefined) {
+      const isApproved = approved === 'true';
+      query.isPending = !isApproved;
+    }
+
+    if (status) {
+      const now = new Date();
+      if (status === 'active') {
+        query.isActive = true;
+        query.isPending = false;
+        query.$or = [
+          { accountLockedUntil: { $exists: false } },
+          { accountLockedUntil: { $lte: now } }
+        ];
+      } else if (status === 'inactive') {
+        query.isActive = false;
+      } else if (status === 'pending') {
+        query.isPending = true;
+      } else if (status === 'locked') {
+        query.accountLockedUntil = { $gt: now };
+      }
+    }
+
+    if (branch) {
+      if (mongoose.Types.ObjectId.isValid(branch)) {
+        query['profile.branch'] = new mongoose.Types.ObjectId(branch);
+      } else {
+        const BranchModel = mongoose.model('Branch');
+        const branchDoc = await BranchModel.findOne({
+          $or: [
+            { code: { $regex: new RegExp('^' + branch + '$', 'i') } },
+            { name: { $regex: new RegExp('^' + branch + '$', 'i') } }
+          ]
+        }).select('_id').lean();
+        
+        if (branchDoc) {
+          query['profile.branch'] = branchDoc._id;
+        } else {
+          // If branch does not exist, force query to return no results
+          query['profile.branch'] = new mongoose.Types.ObjectId();
+        }
+      }
+    }
+
+    // Search across name, email, roll number, and employee ID
     if (search) {
       query.$or = [
         { email: { $regex: search, $options: 'i' } },
@@ -122,30 +289,37 @@ router.get('/users', async (req, res) => {
       ];
     }
 
-    const sort = {};
-    sort[sortBy] = order === 'asc' ? 1 : -1;
+    // Mapped sorting paths
+    const sortParams = {};
+    if (sortField === 'name') {
+      sortParams['profile.fullName'] = sortOrder === 'asc' ? 1 : -1;
+    } else if (sortField === 'branch') {
+      sortParams['profile.branch'] = sortOrder === 'asc' ? 1 : -1;
+    } else if (sortField === 'semester') {
+      sortParams['profile.semester'] = sortOrder === 'asc' ? 1 : -1;
+    } else {
+      sortParams[sortField] = sortOrder === 'asc' ? 1 : -1;
+    }
 
+    // Query Database with projection, batch-populating references, and lean mode
     const users = await User.find(query)
-      .select('-password -faceDescriptor -temporaryPassword')
+      .select('email role isActive isWhitelisted isPending profile lastLogin createdAt faceRegistered accountLockedUntil')
       .populate('profile.branch', 'name code')
-      .sort(sort)
-      .limit(parseInt(limit))
-      .skip((page - 1) * limit);
+      .sort(sortParams)
+      .limit(parsedLimit)
+      .skip((parsedPage - 1) * parsedLimit)
+      .lean();
 
     const total = await User.countDocuments(query);
 
-    res.json({
-      success: true,
-      data: {
-        users,
-        pagination: {
-          page: parseInt(page),
-          limit: parseInt(limit),
-          total,
-          pages: Math.ceil(total / limit)
-        }
-      }
-    });
+    return res.success({
+      totalUsers: total,
+      totalPages: Math.ceil(total / parsedLimit),
+      currentPage: parsedPage,
+      pageSize: parsedLimit,
+      users
+    }, 'Users fetched successfully');
+
   } catch (error) {
     console.error('Get users error:', error);
     res.status(500).json({
@@ -155,15 +329,23 @@ router.get('/users', async (req, res) => {
   }
 });
 
-// Get user by ID
+// Get user by ID (read-only detailed view)
 router.get('/users/:userId', async (req, res) => {
   try {
     const { userId } = req.params;
 
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid user ID format. Must be a valid 24-character hex string.'
+      });
+    }
+
+    // Query User document with projection (no passwords, face descriptors, or reset tokens)
     const user = await User.findById(userId)
-      .select('-password -faceDescriptor -temporaryPassword')
+      .select('email role isActive isWhitelisted isPending profile lastLogin createdAt faceRegistered faceRegistrationDate accountLockedUntil loginCount failedLoginAttempts')
       .populate('profile.branch', 'name code')
-      .populate('assignedSubjects', 'name code');
+      .lean();
 
     if (!user) {
       return res.status(404).json({
@@ -172,15 +354,13 @@ router.get('/users/:userId', async (req, res) => {
       });
     }
 
-    res.json({
-      success: true,
-      data: { user }
-    });
+    return res.success({ user }, 'User details fetched successfully');
+
   } catch (error) {
-    console.error('Get user error:', error);
+    console.error('Get user details error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error fetching user'
+      message: 'Error fetching user details'
     });
   }
 });

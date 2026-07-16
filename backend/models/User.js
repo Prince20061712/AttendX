@@ -204,6 +204,19 @@ const userSchema = new mongoose.Schema({
     type: Number,
     default: 0
   },
+  faceData: {
+    isRegistered: {
+      type: Boolean,
+      default: false
+    },
+    registeredAt: Date,
+    faceId: String,
+    descriptor: {
+      type: [Number],
+      select: false
+    },
+    lastUpdated: Date
+  },
 
   isActive: {
     type: Boolean,
@@ -357,10 +370,33 @@ userSchema.virtual('requiresFaceRegistration').get(function () {
   return this.role === 'student' && !this.faceRegistered;
 });
 
-// Pre-save middleware with enhanced password logic
 userSchema.pre('save', async function (next) {
   try {
     console.log(`🔄 Pre-save for ${this.email} (role: ${this.role}, pending: ${this.isPending})`);
+
+    // Synchronize face recognition fields
+    if (this.faceData) {
+      if (this.faceData.isRegistered) {
+        this.faceRegistered = true;
+        if (this.faceData.registeredAt) {
+          this.faceRegistrationDate = this.faceData.registeredAt;
+        }
+      }
+      if (this.faceData.descriptor && this.faceData.descriptor.length > 0) {
+        this.faceDescriptor = this.faceData.descriptor;
+      }
+    }
+
+    if (this.faceRegistered) {
+      this.faceData = this.faceData || {};
+      this.faceData.isRegistered = true;
+      if (this.faceRegistrationDate) {
+        this.faceData.registeredAt = this.faceRegistrationDate;
+      }
+      if (this.faceDescriptor && this.faceDescriptor.length > 0) {
+        this.faceData.descriptor = this.faceDescriptor;
+      }
+    }
 
     // Enhanced Password Handling Logic
     if (this.isModified('password')) {

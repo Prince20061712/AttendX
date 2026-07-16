@@ -435,6 +435,13 @@
       setText('dashboard-last-updated', formatRelative(response.data?.serverTime));
       setText('admin-pending-badge', stats.pendingApprovals ?? 0);
 
+      // Populate sidebar admin details if they exist in DOM
+      setText('admin-sidebar-name', user.name || 'System Administrator');
+      const sideAvatar = byId('admin-avatar');
+      if (sideAvatar) {
+        sideAvatar.textContent = initials(user.name || 'System Administrator');
+      }
+
       const totalUsers = Math.max(stats.totalUsers || 0, 1);
       setProgressBar('dashboard-face-progress', Math.round((stats.faceRegisteredUsers || 0) / totalUsers * 100));
 
@@ -475,6 +482,97 @@
     } catch (error) {
       showToast(error.message || 'Failed to load dashboard data', 'error');
     }
+  }
+
+  async function initAdminProfilePage() {
+    if (!getToken()) {
+      redirectToLogin();
+      return;
+    }
+
+    async function loadProfile() {
+      try {
+        const response = await apiFetch('/admin/profile');
+        const personal = response.data?.personal || {};
+        const metadata = response.data?.metadata || {};
+
+        // Populate sidebar admin details
+        setText('admin-sidebar-name', personal.name || 'System Administrator');
+        const sideAvatar = byId('admin-avatar');
+        if (sideAvatar) {
+          sideAvatar.textContent = initials(personal.name || 'System Administrator');
+        }
+
+        // Populate profile card
+        setText('profile-card-name', personal.name || 'System Administrator');
+        setText('profile-card-designation', personal.designation || 'System Administrator');
+        setText('profile-card-emp-id', personal.employeeId || 'SYS-ADMIN-001');
+        setText('profile-card-initials', initials(personal.name || 'System Administrator'));
+
+        // Populate basic info
+        setText('info-email', personal.email || '');
+        setText('info-department', personal.department || 'Administration');
+        setText('info-joined', formatDate(metadata.joiningDate, { dateStyle: 'long' }));
+
+        // Populate form inputs
+        const nameInput = byId('input-name');
+        const phoneInput = byId('input-phone');
+        const deptInput = byId('input-department');
+        const desigInput = byId('input-designation');
+        const empInput = byId('input-emp-id');
+        const emailInput = byId('input-email');
+
+        if (nameInput) nameInput.value = personal.name || '';
+        if (phoneInput) phoneInput.value = personal.phoneNumber || '';
+        if (deptInput) deptInput.value = personal.department || '';
+        if (desigInput) desigInput.value = personal.designation || '';
+        if (empInput) empInput.value = personal.employeeId || '';
+        if (emailInput) emailInput.value = personal.email || '';
+      } catch (error) {
+        showToast(error.message || 'Failed to load profile details', 'error');
+      }
+    }
+
+    const form = byId('admin-profile-form');
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      const saveBtn = byId('btn-save-profile');
+      if (saveBtn) saveBtn.disabled = true;
+
+      const name = byId('input-name')?.value.trim();
+      const phoneNumber = byId('input-phone')?.value.trim();
+      const department = byId('input-department')?.value.trim();
+      const designation = byId('input-designation')?.value.trim();
+
+      try {
+        const response = await apiFetch('/admin/profile', {
+          method: 'PUT',
+          body: { name, phoneNumber, department, designation }
+        });
+
+        // Update local storage user profile name if exists
+        try {
+          const raw = localStorage.getItem('smart_attendance_user') || localStorage.getItem('user');
+          if (raw) {
+            const storedUser = JSON.parse(raw);
+            storedUser.name = name;
+            if (!storedUser.profile) storedUser.profile = {};
+            storedUser.profile.fullName = name;
+            localStorage.setItem('smart_attendance_user', JSON.stringify(storedUser));
+          }
+        } catch (_) {}
+
+        showToast(response.message || 'Profile updated successfully');
+        await loadProfile();
+      } catch (error) {
+        showToast(error.message || 'Failed to update profile', 'error');
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
+      }
+    });
+
+    await loadProfile();
   }
 
   async function loadUsersPage() {
@@ -1091,6 +1189,8 @@
       initLoginPage();
     } else if (page === 'admin-dashboard') {
       await initAdminDashboardPage();
+    } else if (page === 'admin-profile') {
+      await initAdminProfilePage();
     } else if (page === 'admin-users') {
       await loadUsersPage();
     } else if (page === 'admin-add-user') {
