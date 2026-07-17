@@ -4,6 +4,8 @@ const User = require('../models/User');
 const Subject = require('../models/Subject');
 const FacultySubject = require('../models/FacultySubject');
 const AuditLog = require('../models/AuditLog');
+const Department = require('../models/Department');
+const Branch = require('../models/Branch');
 const adminController = require('../controllers/adminController');
 const mongoose = require('mongoose');
 const { authenticate, requireAdmin } = require('../middleware/auth');
@@ -1356,10 +1358,1512 @@ router.get('/system/stats', async (req, res) => {
 
 // ==================== BRANCH & SUBJECT MANAGEMENT ====================
 // Use controller methods for these routes
-router.get('/branches', adminController.getBranches);
-router.post('/branches', adminController.addBranch);
-router.get('/subjects', adminController.getSubjects);
-router.post('/subjects', adminController.addSubject);
+// ==================== ACADEMIC MANAGEMENT ====================
+
+// GET /academic-years
+router.get('/academic-years', async (req, res) => {
+  try {
+    const currentYear = new Date().getFullYear();
+    const currentMonth = new Date().getMonth();
+    const startYear = currentMonth >= 5 ? currentYear : currentYear - 1;
+    const currentAcademicYear = `${startYear}-${startYear + 1}`;
+    
+    const availableAcademicYears = [];
+    for (let y = currentYear - 2; y <= currentYear + 2; y++) {
+      availableAcademicYears.push(`${y}-${y + 1}`);
+    }
+    
+    return res.json({
+      success: true,
+      data: {
+        currentAcademicYear,
+        availableAcademicYears
+      }
+    });
+  } catch (error) {
+    console.error('Academic years error:', error);
+    return res.status(500).json({ success: false, message: 'Error fetching academic years.' });
+  }
+});
+
+// GET /departments
+router.get('/departments', async (req, res) => {
+  try {
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const skip = (page - 1) * limit;
+    
+    const query = {};
+    
+    if (req.query.search) {
+      const searchRegex = new RegExp(req.query.search.trim(), 'i');
+      query.$or = [
+        { name: searchRegex },
+        { code: searchRegex }
+      ];
+    }
+    
+    if (req.query.isActive !== undefined) {
+      query.isActive = req.query.isActive === 'true';
+    }
+    
+    const totalDepartments = await Department.countDocuments(query);
+    const totalPages = Math.ceil(totalDepartments / limit);
+    
+    const departments = await Department.find(query)
+      .sort({ name: 1 })
+      .skip(skip)
+      .limit(limit)
+      .lean();
+      
+    return res.json({
+      success: true,
+      data: {
+        departments,
+        totalDepartments,
+        totalPages,
+        currentPage: page,
+        pageSize: limit
+      }
+    });
+  } catch (error) {
+    console.error('Get departments error:', error);
+    return res.status(500).json({ success: false, message: 'Error fetching departments.' });
+  }
+});
+
+// GET /departments/:id
+router.get('/departments/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid department ID format.' });
+    }
+    const department = await Department.findById(id).lean();
+    if (!department) {
+      return res.status(404).json({ success: false, message: 'Department not found.' });
+    }
+    return res.json({ success: true, data: { department } });
+  } catch (error) {
+    console.error('Get department error:', error);
+    return res.status(500).json({ success: false, message: 'Error fetching department.' });
+  }
+});
+
+// POST /departments
+router.post('/departments', async (req, res) => {
+  try {
+    const { name, code, description } = req.body;
+    
+    if (!name || name.trim() === '') {
+      return res.status(400).json({ success: false, message: 'Department name is required.' });
+    }
+    if (!code || code.trim() === '') {
+      return res.status(400).json({ success: false, message: 'Department code is required.' });
+    }
+    
+    const trimmedName = name.trim();
+    const uppercaseCode = code.trim().toUpperCase();
+    
+    const duplicate = await Department.findOne({
+      isActive: true,
+      $or: [
+        { name: { $regex: new RegExp(`^${trimmedName}$`, 'i') } },
+        { code: uppercaseCode }
+      ]
+    });
+    
+    if (duplicate) {
+      return res.status(400).json({ success: false, message: 'An active department with this name or code already exists.' });
+    }
+    
+    const department = new Department({
+      name: trimmedName,
+      code: uppercaseCode,
+      description: description?.trim(),
+      createdBy: req.userId
+    });
+    
+    await department.save();
+    return res.status(201).json({ success: true, message: 'Department created successfully.', data: { department } });
+  } catch (error) {
+    console.error('Create department error:', error);
+    return res.status(500).json({ success: false, message: 'Error creating department.' });
+  }
+});
+
+// PUT /departments/:id
+router.put('/departments/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name, code, description, isActive } = req.body;
+    
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid department ID format.' });
+    }
+    if (!name || name.trim() === '') {
+      return res.status(400).json({ success: false, message: 'Department name is required.' });
+    }
+    if (!code || code.trim() === '') {
+      return res.status(400).json({ success: false, message: 'Department code is required.' });
+    }
+    
+    const trimmedName = name.trim();
+    const uppercaseCode = code.trim().toUpperCase();
+    
+    const department = await Department.findById(id);
+    if (!department) {
+      return res.status(404).json({ success: false, message: 'Department not found.' });
+    }
+    
+    const duplicate = await Department.findOne({
+      _id: { $ne: id },
+      isActive: true,
+      $or: [
+        { name: { $regex: new RegExp(`^${trimmedName}$`, 'i') } },
+        { code: uppercaseCode }
+      ]
+    });
+    
+    if (duplicate) {
+      return res.status(400).json({ success: false, message: 'An active department with this name or code already exists.' });
+    }
+    
+    department.name = trimmedName;
+    department.code = uppercaseCode;
+    department.description = description?.trim();
+    if (isActive !== undefined) {
+      if (isActive === false && department.isActive === true) {
+        const activeBranches = await Branch.countDocuments({ department: id, isActive: true });
+        if (activeBranches > 0) {
+          return res.status(400).json({ success: false, message: 'Cannot deactivate department. Active branches are assigned to it.' });
+        }
+      }
+      department.isActive = isActive;
+    }
+    
+    await department.save();
+    return res.json({ success: true, message: 'Department updated successfully.', data: { department } });
+  } catch (error) {
+    console.error('Update department error:', error);
+    return res.status(500).json({ success: false, message: 'Error updating department.' });
+  }
+});
+
+// PATCH /departments/:id/deactivate
+router.patch('/departments/:id/deactivate', async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid department ID format.' });
+    }
+    
+    const department = await Department.findById(id);
+    if (!department) {
+      return res.status(404).json({ success: false, message: 'Department not found.' });
+    }
+    
+    if (!department.isActive) {
+      return res.status(400).json({ success: false, message: 'Department is already deactivated.' });
+    }
+    
+    const activeBranches = await Branch.countDocuments({ department: id, isActive: true });
+    if (activeBranches > 0) {
+      return res.status(400).json({ success: false, message: 'Cannot deactivate department. Active branches are assigned to it.' });
+    }
+    
+    department.isActive = false;
+    await department.save();
+    return res.json({ success: true, message: 'Department deactivated successfully.', data: { department } });
+  } catch (error) {
+    console.error('Deactivate department error:', error);
+    return res.status(500).json({ success: false, message: 'Error deactivating department.' });
+  }
+});
+
+// PATCH /departments/:id/reactivate
+router.patch('/departments/:id/reactivate', async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid department ID format.' });
+    }
+    
+    const department = await Department.findById(id);
+    if (!department) {
+      return res.status(404).json({ success: false, message: 'Department not found.' });
+    }
+    
+    if (department.isActive) {
+      return res.status(400).json({ success: false, message: 'Department is already active.' });
+    }
+    
+    department.isActive = true;
+    await department.save();
+    return res.json({ success: true, message: 'Department reactivated successfully.', data: { department } });
+  } catch (error) {
+    console.error('Reactivate department error:', error);
+    return res.status(500).json({ success: false, message: 'Error reactivating department.' });
+  }
+});
+
+// GET /branches
+router.get('/branches', async (req, res) => {
+  try {
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const skip = (page - 1) * limit;
+    
+    const query = {};
+    
+    if (req.query.search) {
+      const searchRegex = new RegExp(req.query.search.trim(), 'i');
+      query.$or = [
+        { name: searchRegex },
+        { code: searchRegex }
+      ];
+    }
+    
+    if (req.query.department) {
+      if (mongoose.Types.ObjectId.isValid(req.query.department)) {
+        query.department = req.query.department;
+      }
+    }
+    
+    if (req.query.isActive !== undefined) {
+      query.isActive = req.query.isActive === 'true';
+    }
+    
+    const totalBranches = await Branch.countDocuments(query);
+    const totalPages = Math.ceil(totalBranches / limit);
+    
+    const branches = await Branch.find(query)
+      .populate('department', 'name code')
+      .sort({ name: 1 })
+      .skip(skip)
+      .limit(limit)
+      .lean();
+      
+    return res.json({
+      success: true,
+      data: {
+        branches,
+        totalBranches,
+        totalPages,
+        currentPage: page,
+        pageSize: limit
+      }
+    });
+  } catch (error) {
+    console.error('Get branches error:', error);
+    return res.status(500).json({ success: false, message: 'Error fetching branches.' });
+  }
+});
+
+// GET /branches/:id
+router.get('/branches/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid branch ID format.' });
+    }
+    const branch = await Branch.findById(id).populate('department', 'name code').lean();
+    if (!branch) {
+      return res.status(404).json({ success: false, message: 'Branch not found.' });
+    }
+    return res.json({ success: true, data: { branch } });
+  } catch (error) {
+    console.error('Get branch error:', error);
+    return res.status(500).json({ success: false, message: 'Error fetching branch.' });
+  }
+});
+
+// POST /branches
+router.post('/branches', async (req, res) => {
+  try {
+    const { name, code, description, department, duration } = req.body;
+    
+    if (!name || name.trim() === '') {
+      return res.status(400).json({ success: false, message: 'Branch name is required.' });
+    }
+    if (!code || code.trim() === '') {
+      return res.status(400).json({ success: false, message: 'Branch code is required.' });
+    }
+    if (!department) {
+      return res.status(400).json({ success: false, message: 'Department is required.' });
+    }
+    if (!mongoose.Types.ObjectId.isValid(department)) {
+      return res.status(400).json({ success: false, message: 'Invalid department ID format.' });
+    }
+    
+    const deptDoc = await Department.findById(department);
+    if (!deptDoc) {
+      return res.status(400).json({ success: false, message: 'Department not found.' });
+    }
+    if (!deptDoc.isActive) {
+      return res.status(400).json({ success: false, message: 'Department is deactivated and cannot be assigned.' });
+    }
+    
+    const trimmedName = name.trim();
+    const uppercaseCode = code.trim().toUpperCase();
+    
+    const duplicate = await Branch.findOne({
+      isActive: true,
+      $or: [
+        { name: { $regex: new RegExp(`^${trimmedName}$`, 'i') } },
+        { code: uppercaseCode }
+      ]
+    });
+    
+    if (duplicate) {
+      return res.status(400).json({ success: false, message: 'An active branch with this name or code already exists.' });
+    }
+    
+    const branch = new Branch({
+      name: trimmedName,
+      code: uppercaseCode,
+      description: description?.trim(),
+      department,
+      duration: duration ? parseInt(duration) : 4,
+      createdBy: req.userId
+    });
+    
+    await branch.save();
+    await branch.populate('department', 'name code');
+    return res.status(201).json({ success: true, message: 'Branch created successfully.', data: { branch } });
+  } catch (error) {
+    console.error('Create branch error:', error);
+    return res.status(500).json({ success: false, message: 'Error creating branch.' });
+  }
+});
+
+// PUT /branches/:id
+router.put('/branches/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name, code, description, department, duration, isActive } = req.body;
+    
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid branch ID format.' });
+    }
+    if (!name || name.trim() === '') {
+      return res.status(400).json({ success: false, message: 'Branch name is required.' });
+    }
+    if (!code || code.trim() === '') {
+      return res.status(400).json({ success: false, message: 'Branch code is required.' });
+    }
+    if (!department) {
+      return res.status(400).json({ success: false, message: 'Department is required.' });
+    }
+    if (!mongoose.Types.ObjectId.isValid(department)) {
+      return res.status(400).json({ success: false, message: 'Invalid department ID format.' });
+    }
+    
+    const deptDoc = await Department.findById(department);
+    if (!deptDoc) {
+      return res.status(400).json({ success: false, message: 'Department not found.' });
+    }
+    if (!deptDoc.isActive) {
+      return res.status(400).json({ success: false, message: 'Department is deactivated.' });
+    }
+    
+    const trimmedName = name.trim();
+    const uppercaseCode = code.trim().toUpperCase();
+    
+    const branch = await Branch.findById(id);
+    if (!branch) {
+      return res.status(404).json({ success: false, message: 'Branch not found.' });
+    }
+    
+    const duplicate = await Branch.findOne({
+      _id: { $ne: id },
+      isActive: true,
+      $or: [
+        { name: { $regex: new RegExp(`^${trimmedName}$`, 'i') } },
+        { code: uppercaseCode }
+      ]
+    });
+    
+    if (duplicate) {
+      return res.status(400).json({ success: false, message: 'An active branch with this name or code already exists.' });
+    }
+    
+    branch.name = trimmedName;
+    branch.code = uppercaseCode;
+    branch.description = description?.trim();
+    branch.department = department;
+    if (duration) branch.duration = parseInt(duration);
+    
+    if (isActive !== undefined) {
+      if (isActive === false && branch.isActive === true) {
+        const activeSubjects = await Subject.countDocuments({ branch: id, isActive: true });
+        if (activeSubjects > 0) {
+          return res.status(400).json({ success: false, message: 'Cannot deactivate branch. Active subjects are assigned to it.' });
+        }
+      }
+      branch.isActive = isActive;
+    }
+    
+    await branch.save();
+    await branch.populate('department', 'name code');
+    return res.json({ success: true, message: 'Branch updated successfully.', data: { branch } });
+  } catch (error) {
+    console.error('Update branch error:', error);
+    return res.status(500).json({ success: false, message: 'Error updating branch.' });
+  }
+});
+
+// PATCH /branches/:id/deactivate
+router.patch('/branches/:id/deactivate', async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid branch ID format.' });
+    }
+    
+    const branch = await Branch.findById(id);
+    if (!branch) {
+      return res.status(404).json({ success: false, message: 'Branch not found.' });
+    }
+    
+    if (!branch.isActive) {
+      return res.status(400).json({ success: false, message: 'Branch is already deactivated.' });
+    }
+    
+    const activeSubjects = await Subject.countDocuments({ branch: id, isActive: true });
+    if (activeSubjects > 0) {
+      return res.status(400).json({ success: false, message: 'Cannot deactivate branch. Active subjects are assigned to it.' });
+    }
+    
+    branch.isActive = false;
+    await branch.save();
+    return res.json({ success: true, message: 'Branch deactivated successfully.', data: { branch } });
+  } catch (error) {
+    console.error('Deactivate branch error:', error);
+    return res.status(500).json({ success: false, message: 'Error deactivating branch.' });
+  }
+});
+
+// PATCH /branches/:id/reactivate
+router.patch('/branches/:id/reactivate', async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid branch ID format.' });
+    }
+    
+    const branch = await Branch.findById(id);
+    if (!branch) {
+      return res.status(404).json({ success: false, message: 'Branch not found.' });
+    }
+    
+    if (branch.isActive) {
+      return res.status(400).json({ success: false, message: 'Branch is already active.' });
+    }
+    
+    const deptDoc = await Department.findById(branch.department);
+    if (!deptDoc || !deptDoc.isActive) {
+      return res.status(400).json({ success: false, message: 'Cannot reactivate branch. The assigned department is deactivated.' });
+    }
+    
+    branch.isActive = true;
+    await branch.save();
+    return res.json({ success: true, message: 'Branch reactivated successfully.', data: { branch } });
+  } catch (error) {
+    console.error('Reactivate branch error:', error);
+    return res.status(500).json({ success: false, message: 'Error reactivating branch.' });
+  }
+});
+
+// GET /subjects
+router.get('/subjects', async (req, res) => {
+  try {
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const skip = (page - 1) * limit;
+    
+    const query = {};
+    
+    if (req.query.search) {
+      const searchRegex = new RegExp(req.query.search.trim(), 'i');
+      query.$or = [
+        { name: searchRegex },
+        { code: searchRegex }
+      ];
+    }
+    
+    if (req.query.branch) {
+      if (mongoose.Types.ObjectId.isValid(req.query.branch)) {
+        query.branch = req.query.branch;
+      }
+    }
+    
+    if (req.query.semester) {
+      query.semester = parseInt(req.query.semester);
+    }
+    
+    if (req.query.type) {
+      query.type = req.query.type;
+    }
+    
+    if (req.query.academicYear) {
+      query.academicYear = req.query.academicYear;
+    }
+    
+    if (req.query.isActive !== undefined) {
+      query.isActive = req.query.isActive === 'true';
+    }
+    
+    const totalSubjects = await Subject.countDocuments(query);
+    const totalPages = Math.ceil(totalSubjects / limit);
+    
+    const subjects = await Subject.find(query)
+      .populate('branch', 'name code')
+      .sort({ name: 1 })
+      .skip(skip)
+      .limit(limit)
+      .lean();
+      
+    return res.json({
+      success: true,
+      data: {
+        subjects,
+        totalSubjects,
+        totalPages,
+        currentPage: page,
+        pageSize: limit
+      }
+    });
+  } catch (error) {
+    console.error('Get subjects error:', error);
+    return res.status(500).json({ success: false, message: 'Error fetching subjects.' });
+  }
+});
+
+// GET /subjects/:id
+router.get('/subjects/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid subject ID format.' });
+    }
+    const subject = await Subject.findById(id).populate('branch', 'name code').lean();
+    if (!subject) {
+      return res.status(404).json({ success: false, message: 'Subject not found.' });
+    }
+    return res.json({ success: true, data: { subject } });
+  } catch (error) {
+    console.error('Get subject error:', error);
+    return res.status(500).json({ success: false, message: 'Error fetching subject.' });
+  }
+});
+
+// POST /subjects
+router.post('/subjects', async (req, res) => {
+  try {
+    const { name, code, description, branch, year, semester, credits, type, academicYear } = req.body;
+    
+    if (!name || name.trim() === '') {
+      return res.status(400).json({ success: false, message: 'Subject name is required.' });
+    }
+    if (!code || code.trim() === '') {
+      return res.status(400).json({ success: false, message: 'Subject code is required.' });
+    }
+    if (!branch) {
+      return res.status(400).json({ success: false, message: 'Branch is required.' });
+    }
+    if (!mongoose.Types.ObjectId.isValid(branch)) {
+      return res.status(400).json({ success: false, message: 'Invalid branch ID format.' });
+    }
+    if (!year) {
+      return res.status(400).json({ success: false, message: 'Academic year index (1-4) is required.' });
+    }
+    if (!semester) {
+      return res.status(400).json({ success: false, message: 'Semester is required.' });
+    }
+    if (!credits) {
+      return res.status(400).json({ success: false, message: 'Credits are required.' });
+    }
+    if (!academicYear) {
+      return res.status(400).json({ success: false, message: 'Academic session year is required.' });
+    }
+    
+    const semesterNum = parseInt(semester);
+    if (isNaN(semesterNum) || semesterNum < 1 || semesterNum > 8) {
+      return res.status(400).json({ success: false, message: 'Semester must be between 1 and 8.' });
+    }
+    
+    const creditsNum = parseInt(credits);
+    if (isNaN(creditsNum) || creditsNum < 1 || creditsNum > 10) {
+      return res.status(400).json({ success: false, message: 'Credits must be between 1 and 10.' });
+    }
+    
+    const academicYearRegex = /^\d{4}-\d{4}$/;
+    if (!academicYearRegex.test(academicYear)) {
+      return res.status(400).json({ success: false, message: 'Academic year format must be YYYY-YYYY.' });
+    }
+    const [start, end] = academicYear.split('-').map(Number);
+    if (end !== start + 1) {
+      return res.status(400).json({ success: false, message: 'Invalid academic year session range.' });
+    }
+    
+    const branchDoc = await Branch.findById(branch);
+    if (!branchDoc) {
+      return res.status(400).json({ success: false, message: 'Branch not found.' });
+    }
+    if (!branchDoc.isActive) {
+      return res.status(400).json({ success: false, message: 'Branch is deactivated.' });
+    }
+    
+    const trimmedName = name.trim();
+    const uppercaseCode = code.trim().toUpperCase();
+    
+    const duplicate = await Subject.findOne({
+      isActive: true,
+      $or: [
+        { name: { $regex: new RegExp(`^${trimmedName}$`, 'i') } },
+        { code: uppercaseCode }
+      ]
+    });
+    
+    if (duplicate) {
+      return res.status(400).json({ success: false, message: 'An active subject with this name or code already exists.' });
+    }
+    
+    const subject = new Subject({
+      name: trimmedName,
+      code: uppercaseCode,
+      description: description?.trim(),
+      branch,
+      year: parseInt(year),
+      semester: semesterNum,
+      credits: creditsNum,
+      type: type || 'core',
+      academicYear,
+      createdBy: req.userId
+    });
+    
+    await subject.save();
+    await subject.populate('branch', 'name code');
+    return res.status(201).json({ success: true, message: 'Subject created successfully.', data: { subject } });
+  } catch (error) {
+    console.error('Create subject error:', error);
+    return res.status(500).json({ success: false, message: 'Error creating subject.' });
+  }
+});
+
+// PUT /subjects/:id
+router.put('/subjects/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name, code, description, branch, year, semester, credits, type, academicYear, isActive } = req.body;
+    
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid subject ID format.' });
+    }
+    if (!name || name.trim() === '') {
+      return res.status(400).json({ success: false, message: 'Subject name is required.' });
+    }
+    if (!code || code.trim() === '') {
+      return res.status(400).json({ success: false, message: 'Subject code is required.' });
+    }
+    if (!branch) {
+      return res.status(400).json({ success: false, message: 'Branch is required.' });
+    }
+    if (!mongoose.Types.ObjectId.isValid(branch)) {
+      return res.status(400).json({ success: false, message: 'Invalid branch ID format.' });
+    }
+    if (!year) {
+      return res.status(400).json({ success: false, message: 'Academic year index is required.' });
+    }
+    if (!semester) {
+      return res.status(400).json({ success: false, message: 'Semester is required.' });
+    }
+    if (!credits) {
+      return res.status(400).json({ success: false, message: 'Credits are required.' });
+    }
+    if (!academicYear) {
+      return res.status(400).json({ success: false, message: 'Academic session year is required.' });
+    }
+    
+    const semesterNum = parseInt(semester);
+    if (isNaN(semesterNum) || semesterNum < 1 || semesterNum > 8) {
+      return res.status(400).json({ success: false, message: 'Semester must be between 1 and 8.' });
+    }
+    
+    const creditsNum = parseInt(credits);
+    if (isNaN(creditsNum) || creditsNum < 1 || creditsNum > 10) {
+      return res.status(400).json({ success: false, message: 'Credits must be between 1 and 10.' });
+    }
+    
+    const academicYearRegex = /^\d{4}-\d{4}$/;
+    if (!academicYearRegex.test(academicYear)) {
+      return res.status(400).json({ success: false, message: 'Academic year format must be YYYY-YYYY.' });
+    }
+    const [start, end] = academicYear.split('-').map(Number);
+    if (end !== start + 1) {
+      return res.status(400).json({ success: false, message: 'Invalid academic year session range.' });
+    }
+    
+    const branchDoc = await Branch.findById(branch);
+    if (!branchDoc) {
+      return res.status(400).json({ success: false, message: 'Branch not found.' });
+    }
+    if (!branchDoc.isActive) {
+      return res.status(400).json({ success: false, message: 'Branch is deactivated.' });
+    }
+    
+    const trimmedName = name.trim();
+    const uppercaseCode = code.trim().toUpperCase();
+    
+    const subject = await Subject.findById(id);
+    if (!subject) {
+      return res.status(404).json({ success: false, message: 'Subject not found.' });
+    }
+    
+    const duplicate = await Subject.findOne({
+      _id: { $ne: id },
+      isActive: true,
+      $or: [
+        { name: { $regex: new RegExp(`^${trimmedName}$`, 'i') } },
+        { code: uppercaseCode }
+      ]
+    });
+    
+    if (duplicate) {
+      return res.status(400).json({ success: false, message: 'An active subject with this name or code already exists.' });
+    }
+    
+    subject.name = trimmedName;
+    subject.code = uppercaseCode;
+    subject.description = description?.trim();
+    subject.branch = branch;
+    subject.year = parseInt(year);
+    subject.semester = semesterNum;
+    subject.credits = creditsNum;
+    subject.type = type || 'core';
+    subject.academicYear = academicYear;
+    if (isActive !== undefined) {
+      subject.isActive = isActive;
+    }
+    
+    await subject.save();
+    await subject.populate('branch', 'name code');
+    return res.json({ success: true, message: 'Subject updated successfully.', data: { subject } });
+  } catch (error) {
+    console.error('Update subject error:', error);
+    return res.status(500).json({ success: false, message: 'Error updating subject.' });
+  }
+});
+
+// PATCH /subjects/:id/deactivate
+router.patch('/subjects/:id/deactivate', async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid subject ID format.' });
+    }
+    
+    const subject = await Subject.findById(id);
+    if (!subject) {
+      return res.status(404).json({ success: false, message: 'Subject not found.' });
+    }
+    
+    if (!subject.isActive) {
+      return res.status(400).json({ success: false, message: 'Subject is already deactivated.' });
+    }
+    
+    subject.isActive = false;
+    await subject.save();
+    return res.json({ success: true, message: 'Subject deactivated successfully.', data: { subject } });
+  } catch (error) {
+    console.error('Deactivate subject error:', error);
+    return res.status(500).json({ success: false, message: 'Error deactivating subject.' });
+  }
+});
+
+// PATCH /subjects/:id/reactivate
+router.patch('/subjects/:id/reactivate', async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid subject ID format.' });
+    }
+    
+    const subject = await Subject.findById(id);
+    if (!subject) {
+      return res.status(404).json({ success: false, message: 'Subject not found.' });
+    }
+    
+    if (subject.isActive) {
+      return res.status(400).json({ success: false, message: 'Subject is already active.' });
+    }
+    
+    const branchDoc = await Branch.findById(subject.branch);
+    if (!branchDoc || !branchDoc.isActive) {
+      return res.status(400).json({ success: false, message: 'Cannot reactivate subject. The assigned branch is deactivated.' });
+    }
+    
+    subject.isActive = true;
+    await subject.save();
+    return res.json({ success: true, message: 'Subject reactivated successfully.', data: { subject } });
+  } catch (error) {
+    console.error('Reactivate subject error:', error);
+    return res.status(500).json({ success: false, message: 'Error reactivating subject.' });
+  }
+});
+
+// ==================== ACADEMIC ASSIGNMENT ENGINE ====================
+const TeachingAssignment = require('../models/TeachingAssignment');
+
+// GET /assignments
+router.get('/assignments', async (req, res) => {
+  try {
+    const {
+      page = 1,
+      limit = 10,
+      search,
+      faculty,
+      department,
+      branch,
+      semester,
+      academicYear,
+      subject,
+      status,
+      sortBy = 'createdAt',
+      sortOrder = 'desc'
+    } = req.query;
+
+    const query = {};
+
+    // Filters
+    if (faculty) query.faculty = faculty;
+    if (department) query.department = department;
+    if (branch) query.branch = branch;
+    if (semester) query.semester = parseInt(semester);
+    if (academicYear) query.academicYear = academicYear;
+    if (subject) query.subject = subject;
+    if (status !== undefined && status !== '') {
+      query.isActive = status === 'active' || status === 'true';
+    }
+
+    // Server-side text search (for faculty names/emails or subject names/codes)
+    if (search && search.trim() !== '') {
+      const searchRegex = new RegExp(search.trim(), 'i');
+      
+      // Find matching user IDs (faculty)
+      const matchingUsers = await User.find({
+        role: 'faculty',
+        $or: [
+          { email: searchRegex },
+          { name: searchRegex },
+          { 'profile.fullName': searchRegex }
+        ]
+      }).select('_id').lean();
+      const userIds = matchingUsers.map(u => u._id);
+
+      // Find matching subject IDs
+      const matchingSubjects = await Subject.find({
+        $or: [
+          { name: searchRegex },
+          { code: searchRegex }
+        ]
+      }).select('_id').lean();
+      const subjectIds = matchingSubjects.map(s => s._id);
+
+      query.$or = [
+        { faculty: { $in: userIds } },
+        { subject: { $in: subjectIds } }
+      ];
+    }
+
+    // Determine sorting options
+    let sortOptions = {};
+    if (sortBy === 'semester') {
+      sortOptions.semester = sortOrder === 'asc' ? 1 : -1;
+    } else if (sortBy === 'academicYear') {
+      sortOptions.academicYear = sortOrder === 'asc' ? 1 : -1;
+    } else {
+      sortOptions.createdAt = sortOrder === 'asc' ? 1 : -1;
+    }
+
+    const pageNum = parseInt(page);
+    const limitNum = parseInt(limit);
+    const skipNum = (pageNum - 1) * limitNum;
+
+    // Fetch assignments
+    let assignments = await TeachingAssignment.find(query)
+      .populate('faculty', 'email name profile.fullName profile.employeeId profile.department')
+      .populate('department', 'name code isActive')
+      .populate('branch', 'name code isActive')
+      .populate('subject', 'name code credits year semester isActive')
+      .sort(sortOptions)
+      .limit(limitNum)
+      .skip(skipNum)
+      .lean();
+
+    // Custom sorting for populated fields in memory if requested
+    if (sortBy === 'faculty') {
+      assignments.sort((a, b) => {
+        const nameA = (a.faculty?.profile?.fullName || a.faculty?.name || '').toLowerCase();
+        const nameB = (b.faculty?.profile?.fullName || b.faculty?.name || '').toLowerCase();
+        return sortOrder === 'asc' ? nameA.localeCompare(nameB) : nameB.localeCompare(nameA);
+      });
+    } else if (sortBy === 'subject') {
+      assignments.sort((a, b) => {
+        const subA = (a.subject?.name || '').toLowerCase();
+        const subB = (b.subject?.name || '').toLowerCase();
+        return sortOrder === 'asc' ? subA.localeCompare(subB) : subB.localeCompare(subA);
+      });
+    } else if (sortBy === 'branch') {
+      assignments.sort((a, b) => {
+        const brA = (a.branch?.name || '').toLowerCase();
+        const brB = (b.branch?.name || '').toLowerCase();
+        return sortOrder === 'asc' ? brA.localeCompare(brB) : brB.localeCompare(brA);
+      });
+    } else if (sortBy === 'department') {
+      assignments.sort((a, b) => {
+        const deptA = (a.department?.name || '').toLowerCase();
+        const deptB = (b.department?.name || '').toLowerCase();
+        return sortOrder === 'asc' ? deptA.localeCompare(deptB) : deptB.localeCompare(deptA);
+      });
+    }
+
+    const total = await TeachingAssignment.countDocuments(query);
+
+    return res.json({
+      success: true,
+      data: {
+        assignments,
+        pagination: {
+          page: pageNum,
+          limit: limitNum,
+          total,
+          pages: Math.ceil(total / limitNum)
+        }
+      }
+    });
+  } catch (error) {
+    console.error('List assignments error:', error);
+    return res.status(500).json({ success: false, message: 'Error fetching assignments.' });
+  }
+});
+
+// GET /assignments/:id
+router.get('/assignments/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid assignment ID format.' });
+    }
+
+    const assignment = await TeachingAssignment.findById(id)
+      .populate('faculty', 'email name profile.fullName profile.employeeId profile.department')
+      .populate('department', 'name code isActive')
+      .populate('branch', 'name code isActive')
+      .populate('subject', 'name code credits year semester isActive')
+      .lean();
+
+    if (!assignment) {
+      return res.status(404).json({ success: false, message: 'Assignment not found.' });
+    }
+
+    return res.json({ success: true, data: { assignment } });
+  } catch (error) {
+    console.error('Get assignment error:', error);
+    return res.status(500).json({ success: false, message: 'Error fetching assignment.' });
+  }
+});
+
+// POST /assignments
+router.post('/assignments', async (req, res) => {
+  try {
+    const {
+      faculty,
+      department,
+      branch,
+      year,
+      semester,
+      academicYear,
+      subject,
+      division,
+      batch,
+      room,
+      allowOutsideDepartment
+    } = req.body;
+
+    // Required fields check
+    if (!faculty || !department || !branch || !year || !semester || !academicYear || !subject) {
+      return res.status(400).json({ success: false, message: 'All fields (faculty, department, branch, year, semester, academicYear, subject) are required.' });
+    }
+
+    // Invalid ID format check
+    if (!mongoose.Types.ObjectId.isValid(faculty) ||
+        !mongoose.Types.ObjectId.isValid(department) ||
+        !mongoose.Types.ObjectId.isValid(branch) ||
+        !mongoose.Types.ObjectId.isValid(subject)) {
+      return res.status(400).json({ success: false, message: 'Invalid ID formats for referenced entities.' });
+    }
+
+    // Validate faculty exists and is active
+    const facultyDoc = await User.findById(faculty);
+    if (!facultyDoc) {
+      return res.status(400).json({ success: false, message: 'Faculty user not found.' });
+    }
+    if (facultyDoc.role !== 'faculty') {
+      return res.status(400).json({ success: false, message: 'Assigned user must have the faculty role.' });
+    }
+    if (!facultyDoc.isActive) {
+      return res.status(400).json({ success: false, message: 'Faculty user is inactive.' });
+    }
+    if (facultyDoc.isPending) {
+      return res.status(400).json({ success: false, message: 'Faculty user is pending approval.' });
+    }
+
+    // Validate department exists and is active
+    const deptDoc = await Department.findById(department);
+    if (!deptDoc) {
+      return res.status(400).json({ success: false, message: 'Department not found.' });
+    }
+    if (!deptDoc.isActive) {
+      return res.status(400).json({ success: false, message: 'Department is inactive.' });
+    }
+
+    // Validate branch exists, is active and belongs to department
+    const branchDoc = await Branch.findById(branch);
+    if (!branchDoc) {
+      return res.status(400).json({ success: false, message: 'Branch not found.' });
+    }
+    if (!branchDoc.isActive) {
+      return res.status(400).json({ success: false, message: 'Branch is inactive.' });
+    }
+    if (branchDoc.department.toString() !== department.toString()) {
+      return res.status(400).json({ success: false, message: 'Branch does not belong to the selected department.' });
+    }
+
+    // Validate subject exists, is active, belongs to branch, matches semester, and matches academicYear
+    const subjectDoc = await Subject.findById(subject);
+    if (!subjectDoc) {
+      return res.status(400).json({ success: false, message: 'Subject not found.' });
+    }
+    if (!subjectDoc.isActive) {
+      return res.status(400).json({ success: false, message: 'Subject is inactive.' });
+    }
+    if (subjectDoc.branch.toString() !== branch.toString()) {
+      return res.status(400).json({ success: false, message: 'Subject does not belong to the selected branch.' });
+    }
+    if (subjectDoc.semester !== parseInt(semester)) {
+      return res.status(400).json({ success: false, message: 'Semester mismatch with subject details.' });
+    }
+    if (subjectDoc.academicYear !== academicYear) {
+      return res.status(400).json({ success: false, message: 'Academic year mismatch with subject details.' });
+    }
+
+    // Validate academicYear session year format & range limits
+    const academicYearRegex = /^\d{4}-\d{4}$/;
+    if (!academicYearRegex.test(academicYear)) {
+      return res.status(400).json({ success: false, message: 'Academic year format must be YYYY-YYYY.' });
+    }
+    const [startY, endY] = academicYear.split('-').map(Number);
+    if (endY !== startY + 1) {
+      return res.status(400).json({ success: false, message: 'Invalid academic year session range.' });
+    }
+
+    const currentYear = new Date().getFullYear();
+    const minYear = currentYear - 2;
+    const maxYear = currentYear + 2;
+    if (startY < minYear || startY > maxYear) {
+      return res.status(400).json({ success: false, message: 'Academic year is outside the active institutional ranges.' });
+    }
+
+    // Faculty outside department boundary check
+    if (facultyDoc.profile && facultyDoc.profile.department) {
+      const facultyDeptStr = facultyDoc.profile.department.trim();
+      const deptMatches = 
+        deptDoc.name.toLowerCase() === facultyDeptStr.toLowerCase() ||
+        deptDoc.code.toLowerCase() === facultyDeptStr.toLowerCase();
+
+      if (!deptMatches && !allowOutsideDepartment) {
+        return res.status(400).json({
+          success: false,
+          message: 'Faculty belongs to a different department. Confirm explicit permission by checking "Allow Outside Department".'
+        });
+      }
+    }
+
+    // Check duplicate active assignment
+    const queryDuplicate = {
+      faculty,
+      subject,
+      branch,
+      academicYear,
+      semester,
+      division: division || null,
+      batch: batch || null,
+      isActive: true
+    };
+    
+    const duplicate = await TeachingAssignment.findOne(queryDuplicate);
+    if (duplicate) {
+      return res.status(400).json({ success: false, message: 'An active assignment with these parameters already exists.' });
+    }
+
+    // Create assignment
+    const assignment = new TeachingAssignment({
+      faculty,
+      department,
+      branch,
+      year: parseInt(year),
+      semester: parseInt(semester),
+      academicYear,
+      subject,
+      division: division || null,
+      batch: batch || null,
+      room: room || null,
+      createdBy: req.userId
+    });
+
+    await assignment.save();
+
+    // Populate response details
+    await assignment.populate('faculty', 'email name profile.fullName profile.employeeId profile.department');
+    await assignment.populate('department', 'name code isActive');
+    await assignment.populate('branch', 'name code isActive');
+    await assignment.populate('subject', 'name code credits year semester isActive');
+
+    // Create audit log
+    const audit = new AuditLog({
+      action: 'create',
+      performedBy: req.userId,
+      targetUser: faculty,
+      reason: 'Created academic teaching assignment',
+      metadata: {
+        assignmentId: assignment._id,
+        subjectCode: subjectDoc.code,
+        actionType: 'TeachingAssignment'
+      },
+      ipAddress: req.ip,
+      userAgent: req.get('User-Agent')
+    });
+    await audit.save();
+
+    return res.status(201).json({
+      success: true,
+      message: 'Subject assigned successfully.',
+      data: { assignment }
+    });
+  } catch (error) {
+    console.error('Create assignment error:', error);
+    return res.status(500).json({ success: false, message: 'Error creating assignment.' });
+  }
+});
+
+// PUT /assignments/:id
+router.put('/assignments/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const {
+      faculty,
+      department,
+      branch,
+      year,
+      semester,
+      academicYear,
+      subject,
+      division,
+      batch,
+      room,
+      allowOutsideDepartment
+    } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid assignment ID format.' });
+    }
+
+    const assignment = await TeachingAssignment.findById(id);
+    if (!assignment) {
+      return res.status(404).json({ success: false, message: 'Assignment not found.' });
+    }
+
+    // Required fields check
+    if (!faculty || !department || !branch || !year || !semester || !academicYear || !subject) {
+      return res.status(400).json({ success: false, message: 'All fields (faculty, department, branch, year, semester, academicYear, subject) are required.' });
+    }
+
+    // Invalid ID formats check
+    if (!mongoose.Types.ObjectId.isValid(faculty) ||
+        !mongoose.Types.ObjectId.isValid(department) ||
+        !mongoose.Types.ObjectId.isValid(branch) ||
+        !mongoose.Types.ObjectId.isValid(subject)) {
+      return res.status(400).json({ success: false, message: 'Invalid ID formats for referenced entities.' });
+    }
+
+    // Validate faculty exists and is active
+    const facultyDoc = await User.findById(faculty);
+    if (!facultyDoc) {
+      return res.status(400).json({ success: false, message: 'Faculty user not found.' });
+    }
+    if (facultyDoc.role !== 'faculty') {
+      return res.status(400).json({ success: false, message: 'Assigned user must have the faculty role.' });
+    }
+    if (!facultyDoc.isActive) {
+      return res.status(400).json({ success: false, message: 'Faculty user is inactive.' });
+    }
+    if (facultyDoc.isPending) {
+      return res.status(400).json({ success: false, message: 'Faculty user is pending approval.' });
+    }
+
+    // Validate department exists and is active
+    const deptDoc = await Department.findById(department);
+    if (!deptDoc) {
+      return res.status(400).json({ success: false, message: 'Department not found.' });
+    }
+    if (!deptDoc.isActive) {
+      return res.status(400).json({ success: false, message: 'Department is inactive.' });
+    }
+
+    // Validate branch exists, is active and belongs to department
+    const branchDoc = await Branch.findById(branch);
+    if (!branchDoc) {
+      return res.status(400).json({ success: false, message: 'Branch not found.' });
+    }
+    if (!branchDoc.isActive) {
+      return res.status(400).json({ success: false, message: 'Branch is inactive.' });
+    }
+    if (branchDoc.department.toString() !== department.toString()) {
+      return res.status(400).json({ success: false, message: 'Branch does not belong to the selected department.' });
+    }
+
+    // Validate subject exists, is active, belongs to branch, matches semester, and matches academicYear
+    const subjectDoc = await Subject.findById(subject);
+    if (!subjectDoc) {
+      return res.status(400).json({ success: false, message: 'Subject not found.' });
+    }
+    if (!subjectDoc.isActive) {
+      return res.status(400).json({ success: false, message: 'Subject is inactive.' });
+    }
+    if (subjectDoc.branch.toString() !== branch.toString()) {
+      return res.status(400).json({ success: false, message: 'Subject does not belong to the selected branch.' });
+    }
+    if (subjectDoc.semester !== parseInt(semester)) {
+      return res.status(400).json({ success: false, message: 'Semester mismatch with subject details.' });
+    }
+    if (subjectDoc.academicYear !== academicYear) {
+      return res.status(400).json({ success: false, message: 'Academic year mismatch with subject details.' });
+    }
+
+    // Validate academicYear session year format & range limits
+    const academicYearRegex = /^\d{4}-\d{4}$/;
+    if (!academicYearRegex.test(academicYear)) {
+      return res.status(400).json({ success: false, message: 'Academic year format must be YYYY-YYYY.' });
+    }
+    const [startY, endY] = academicYear.split('-').map(Number);
+    if (endY !== startY + 1) {
+      return res.status(400).json({ success: false, message: 'Invalid academic year session range.' });
+    }
+
+    const currentYear = new Date().getFullYear();
+    const minYear = currentYear - 2;
+    const maxYear = currentYear + 2;
+    if (startY < minYear || startY > maxYear) {
+      return res.status(400).json({ success: false, message: 'Academic year is outside the active institutional ranges.' });
+    }
+
+    // Faculty outside department boundary check
+    if (facultyDoc.profile && facultyDoc.profile.department) {
+      const facultyDeptStr = facultyDoc.profile.department.trim();
+      const deptMatches = 
+        deptDoc.name.toLowerCase() === facultyDeptStr.toLowerCase() ||
+        deptDoc.code.toLowerCase() === facultyDeptStr.toLowerCase();
+
+      if (!deptMatches && !allowOutsideDepartment) {
+        return res.status(400).json({
+          success: false,
+          message: 'Faculty belongs to a different department. Confirm explicit permission by checking "Allow Outside Department".'
+        });
+      }
+    }
+
+    // Check duplicate active assignment (excluding current ID)
+    const queryDuplicate = {
+      _id: { $ne: id },
+      faculty,
+      subject,
+      branch,
+      academicYear,
+      semester,
+      division: division || null,
+      batch: batch || null,
+      isActive: true
+    };
+    
+    const duplicate = await TeachingAssignment.findOne(queryDuplicate);
+    if (duplicate) {
+      return res.status(400).json({ success: false, message: 'An active assignment with these parameters already exists.' });
+    }
+
+    // Update fields
+    assignment.faculty = faculty;
+    assignment.department = department;
+    assignment.branch = branch;
+    assignment.year = parseInt(year);
+    assignment.semester = parseInt(semester);
+    assignment.academicYear = academicYear;
+    assignment.subject = subject;
+    assignment.division = division || null;
+    assignment.batch = batch || null;
+    assignment.room = room || null;
+    assignment.updatedBy = req.userId;
+
+    await assignment.save();
+
+    // Populate response details
+    await assignment.populate('faculty', 'email name profile.fullName profile.employeeId profile.department');
+    await assignment.populate('department', 'name code isActive');
+    await assignment.populate('branch', 'name code isActive');
+    await assignment.populate('subject', 'name code credits year semester isActive');
+
+    // Create audit log
+    const audit = new AuditLog({
+      action: 'update',
+      performedBy: req.userId,
+      targetUser: faculty,
+      reason: 'Updated academic teaching assignment details',
+      metadata: {
+        assignmentId: assignment._id,
+        subjectCode: subjectDoc.code,
+        actionType: 'TeachingAssignment'
+      },
+      ipAddress: req.ip,
+      userAgent: req.get('User-Agent')
+    });
+    await audit.save();
+
+    return res.json({
+      success: true,
+      message: 'Assignment updated successfully.',
+      data: { assignment }
+    });
+  } catch (error) {
+    console.error('Update assignment error:', error);
+    return res.status(500).json({ success: false, message: 'Error updating assignment.' });
+  }
+});
+
+// PATCH /assignments/:id/deactivate
+router.patch('/assignments/:id/deactivate', async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid assignment ID format.' });
+    }
+
+    const assignment = await TeachingAssignment.findById(id);
+    if (!assignment) {
+      return res.status(404).json({ success: false, message: 'Assignment not found.' });
+    }
+
+    if (!assignment.isActive) {
+      return res.status(400).json({ success: false, message: 'Assignment is already deactivated.' });
+    }
+
+    assignment.isActive = false;
+    assignment.updatedBy = req.userId;
+    await assignment.save();
+
+    // Create audit log
+    const audit = new AuditLog({
+      action: 'deactivate',
+      performedBy: req.userId,
+      targetUser: assignment.faculty,
+      reason: 'Deactivated academic teaching assignment',
+      metadata: {
+        assignmentId: assignment._id,
+        actionType: 'TeachingAssignment'
+      },
+      ipAddress: req.ip,
+      userAgent: req.get('User-Agent')
+    });
+    await audit.save();
+
+    return res.json({
+      success: true,
+      message: 'Assignment deactivated successfully.',
+      data: { assignment }
+    });
+  } catch (error) {
+    console.error('Deactivate assignment error:', error);
+    return res.status(500).json({ success: false, message: 'Error deactivating assignment.' });
+  }
+});
+
+// PATCH /assignments/:id/reactivate
+router.patch('/assignments/:id/reactivate', async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid assignment ID format.' });
+    }
+
+    const assignment = await TeachingAssignment.findById(id);
+    if (!assignment) {
+      return res.status(404).json({ success: false, message: 'Assignment not found.' });
+    }
+
+    if (assignment.isActive) {
+      return res.status(400).json({ success: false, message: 'Assignment is already active.' });
+    }
+
+    // Cascade Reactivation checks: referenced entities must be active
+    const facultyUser = await User.findById(assignment.faculty);
+    if (!facultyUser || !facultyUser.isActive || facultyUser.isPending) {
+      return res.status(400).json({ success: false, message: 'Cannot reactivate assignment: Assigned faculty is currently inactive or pending.' });
+    }
+
+    const deptDoc = await Department.findById(assignment.department);
+    if (!deptDoc || !deptDoc.isActive) {
+      return res.status(400).json({ success: false, message: 'Cannot reactivate assignment: Associated department is currently inactive.' });
+    }
+
+    const branchDoc = await Branch.findById(assignment.branch);
+    if (!branchDoc || !branchDoc.isActive) {
+      return res.status(400).json({ success: false, message: 'Cannot reactivate assignment: Associated branch is currently inactive.' });
+    }
+
+    const subjectDoc = await Subject.findById(assignment.subject);
+    if (!subjectDoc || !subjectDoc.isActive) {
+      return res.status(400).json({ success: false, message: 'Cannot reactivate assignment: Associated subject is currently inactive.' });
+    }
+
+    assignment.isActive = true;
+    assignment.updatedBy = req.userId;
+    await assignment.save();
+
+    // Create audit log
+    const audit = new AuditLog({
+      action: 'reactivate',
+      performedBy: req.userId,
+      targetUser: assignment.faculty,
+      reason: 'Reactivated academic teaching assignment',
+      metadata: {
+        assignmentId: assignment._id,
+        actionType: 'TeachingAssignment'
+      },
+      ipAddress: req.ip,
+      userAgent: req.get('User-Agent')
+    });
+    await audit.save();
+
+    return res.json({
+      success: true,
+      message: 'Assignment reactivated successfully.',
+      data: { assignment }
+    });
+  } catch (error) {
+    console.error('Reactivate assignment error:', error);
+    return res.status(500).json({ success: false, message: 'Error reactivating assignment.' });
+  }
+});
 
 // ==================== SEARCH & BATCH OPERATIONS ====================
 router.get('/users/search', adminController.searchUsers);

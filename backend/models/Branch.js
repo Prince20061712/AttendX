@@ -24,6 +24,11 @@ const branchSchema = new mongoose.Schema({
     min: 2,
     max: 5
   },
+  department: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Department',
+    required: [true, 'Department is required for branch creation']
+  },
   isActive: {
     type: Boolean,
     default: true
@@ -42,6 +47,7 @@ const branchSchema = new mongoose.Schema({
 branchSchema.index({ name: 1 });
 branchSchema.index({ code: 1 });
 branchSchema.index({ isActive: 1 });
+branchSchema.index({ department: 1 });
 
 // Static methods
 branchSchema.statics.getActiveBranches = function() {

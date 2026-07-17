@@ -7,6 +7,7 @@ const jwt = require('jsonwebtoken');
 const { app } = require('../../server');
 const User = require('../../models/User');
 const Branch = require('../../models/Branch');
+const Department = require('../../models/Department');
 const { getMongoUri } = require('../../utils/mongoUri');
 
 // Mock email service to prevent transport connection failure during tests
@@ -29,14 +30,19 @@ describe('AttendX Admin User Management Integration Suite', () => {
     const uri = getMongoUri('mongodb://127.0.0.1:27017/smart-attendance-test-usermanagement');
     await mongoose.connect(uri, { useNewUrlParser: true, useUnifiedTopology: true });
 
-    // Clean up collection users & branches
+    // Clean up collection users, branches & departments
     await User.deleteMany({});
     await Branch.deleteMany({});
+    await Department.deleteMany({});
+
+    // Seed dummy department
+    const dummyDept = new Department({ name: 'Dummy Department', code: 'DUMMY' });
+    await dummyDept.save();
 
     // Seed test branches
-    testBranch1 = new Branch({ name: 'Computer Science Engineering', code: 'CSE' });
+    testBranch1 = new Branch({ name: 'Computer Science Engineering', code: 'CSE', department: dummyDept._id });
     await testBranch1.save();
-    testBranch2 = new Branch({ name: 'Information Technology', code: 'IT' });
+    testBranch2 = new Branch({ name: 'Information Technology', code: 'IT', department: dummyDept._id });
     await testBranch2.save();
 
     // Helper to save user with bcrypted password
@@ -125,6 +131,7 @@ describe('AttendX Admin User Management Integration Suite', () => {
   afterAll(async () => {
     await User.deleteMany({});
     await Branch.deleteMany({});
+    await Department.deleteMany({});
     await mongoose.connection.close();
   });
 

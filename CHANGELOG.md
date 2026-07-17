@@ -27,3 +27,22 @@
 - Synchronized sidebar and built dynamic pending approval card layouts with search, pagination, and status badge indicators.
 - Injected action dialog modals (Lock, Reject, Confirmation) and extended User Details modal with process metadata and chronological timeline logs.
 - 79 integration tests passing in total.
+
+## v2.0.0-alpha.5 — Academic Management (Sprint 2.4)
+- Modified `Branch` schema to add a required relational reference to a parent `Department` document.
+- Implemented `GET /api/v1/admin/academic-years` metadata endpoint returning configuration settings and session details.
+- Implemented full CRUD REST endpoints for Departments, Branches, and Subjects, matching schema validations and dependency check constraints.
+- Integrated safety checks blocking deactivation of Departments with active Branches, and Branches with active Subjects.
+- Added UI pages for Departments, Branches, and Subjects, supporting search, filters, pagination, and status management.
+- Extended the admin whitelisting and auto-creation of branches to auto-create and associate their parent departments.
+- Created three robust integration test suites (`departmentManagement.test.js`, `branchManagement.test.js`, `subjectManagement.test.js`), bringing total passing tests to 111.
+
+## v2.0.0-alpha.6 — Academic Assignment Engine (Sprint 2.5)
+- Evolved core mapping concept from Faculty Assignment to the generalized **Academic Assignment Engine**.
+- Implemented the normalized `TeachingAssignment` schema mapping faculty teaching roles with department, branch, subject, academic session, year, semester, and placeholder fields (`division`, `batch`, `room`).
+- Maintained legacy compatibility by updating `FacultySubject.js` to dynamically proxy database queries to the new `teachingassignments` collections.
+- Built CRUD endpoints under `/api/v1/admin/assignments` validating that all referenced entities exist and are active.
+- Added strict business constraints: preventing duplicate active assignments, enforcing department boundaries unless overridden via `allowOutsideDepartment: true`, and blocking reactivation if dependencies are inactive.
+- Integrated `AuditLog` writes for create, update, deactivation, and reactivation events.
+- Transformed the static `faculty-assignments.html` into a fully dynamic glassmorphic Assignment Engine dashboard in the frontend.
+- Created integration test suite `backend/tests/integration/assignmentManagement.test.js`, achieving 100% test passing success across all 123 system-wide tests.

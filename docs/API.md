@@ -121,6 +121,89 @@ startDate (optional)
 
 endDate (optional)
 
+### Academic Assignment Engine Endpoints (Sprint 2.5)
+
+#### GET /v1/admin/assignments
+List all teaching assignments with sorting, pagination, and filter parameters.
+
+**Query Parameters:**
+- `page`: Page number (default: 1)
+- `limit`: Records per page (default: 10)
+- `search`: Match faculty name/email or subject name/code
+- `faculty`: Filter by Faculty User ID
+- `department`: Filter by Department ID
+- `branch`: Filter by Branch ID
+- `semester`: Filter by Semester index (1-8)
+- `academicYear`: Filter by Academic Session
+- `status`: `active` or `inactive`
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "assignments": [
+      {
+        "id": "603d2e1c9b2f0a1b2c3d4e5f",
+        "faculty": {
+          "id": "5f7b1b9b9c9d0e1f2g3h4i5j",
+          "name": "Dr. Jane Smith",
+          "email": "professor@college.edu"
+        },
+        "department": { "id": "603d1e1c9b2f0a1b2c3d4e5a", "name": "CS Department" },
+        "branch": { "id": "603d1e1c9b2f0a1b2c3d4e5b", "code": "CE" },
+        "subject": { "id": "603d1e1c9b2f0a1b2c3d4e5c", "name": "Compiler Design", "code": "CECD402" },
+        "year": 3,
+        "semester": 6,
+        "academicYear": "2025-2026",
+        "room": "LHC-201",
+        "division": "A",
+        "batch": "B1",
+        "isActive": true
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "limit": 10,
+      "total": 1,
+      "pages": 1
+    }
+  }
+}
+```
+
+#### POST /v1/admin/assignments
+Create a new academic teaching assignment mapping.
+
+**Request Body:**
+```json
+{
+  "faculty": "5f7b1b9b9c9d0e1f2g3h4i5j",
+  "department": "603d1e1c9b2f0a1b2c3d4e5a",
+  "branch": "603d1e1c9b2f0a1b2c3d4e5b",
+  "subject": "603d1e1c9b2f0a1b2c3d4e5c",
+  "year": 3,
+  "semester": 6,
+  "academicYear": "2025-2026",
+  "room": "LHC-201",
+  "division": "A",
+  "batch": "B1",
+  "allowOutsideDepartment": false
+}
+```
+
+#### GET /v1/admin/assignments/:id
+Get detailed teaching assignment mapping configuration by ID.
+
+#### PUT /v1/admin/assignments/:id
+Update teaching assignment properties.
+
+#### PATCH /v1/admin/assignments/:id/deactivate
+Soft-deactivate a teaching assignment.
+
+#### PATCH /v1/admin/assignments/:id/reactivate
+Reactivate a teaching assignment after validating dependencies.
+
 Faculty Endpoints
 GET /faculty/dashboard
 Get faculty dashboard statistics

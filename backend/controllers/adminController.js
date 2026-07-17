@@ -1,6 +1,7 @@
 const User = require('../models/User');
 const Subject = require('../models/Subject');
 const Branch = require('../models/Branch');
+const Department = require('../models/Department');
 const Attendance = require('../models/Attendance');
 const mongoose = require('mongoose');
 
@@ -306,9 +307,16 @@ exports.addSubject = async (req, res) => {
       if (branchDoc) branchId = branchDoc._id;
       else {
         // Auto-create branch
+        let deptDoc = await Department.findOne({ name: { $regex: new RegExp(`^${branch.trim()}$`, 'i') } });
+        if (!deptDoc) {
+          const deptCode = branch.trim().substring(0, 3).toUpperCase();
+          deptDoc = new Department({ name: branch.trim(), code: deptCode, description: branch.trim() });
+          await deptDoc.save();
+        }
         const newBranch = new Branch({
           name: branch.trim(),
           code: branch.trim().slice(0, 4).toUpperCase(),
+          department: deptDoc._id,
           createdBy: req.user._id
         });
         await newBranch.save();
@@ -444,10 +452,16 @@ exports.addUser = async (req, res) => {
 
       // Map Department to Branch
       if (department) {
+        let deptDoc = await Department.findOne({ name: { $regex: new RegExp(`^${department}$`, 'i') } });
+        if (!deptDoc) {
+          const deptCode = department.substring(0, 3).toUpperCase();
+          deptDoc = new Department({ name: department, code: deptCode, description: department });
+          await deptDoc.save();
+        }
         let branchDoc = await Branch.findOne({ name: { $regex: new RegExp(`^${department}$`, 'i') } });
         if (!branchDoc) {
           const code = department.substring(0, 4).toUpperCase();
-          branchDoc = new Branch({ name: department, code, description: department });
+          branchDoc = new Branch({ name: department, code, description: department, department: deptDoc._id });
           await branchDoc.save();
         }
         profileData.branch = branchDoc._id;

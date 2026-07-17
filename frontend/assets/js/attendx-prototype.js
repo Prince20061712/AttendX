@@ -1262,98 +1262,378 @@
   }
 
   async function initSubjectsPage() {
-    const tableBody = byId('subjects-table-body');
+    const tableBody = byId('subject-table-body');
+    const searchInput = byId('subject-search-input');
     const branchFilter = byId('subject-branch-filter');
-    const searchInput = byId('subject-search');
-    const nameInput = byId('subject-name');
-    const codeInput = byId('subject-code');
-    const branchInput = byId('subject-branch');
-    const yearGroup = byId('subject-year-group');
-    const semesterGroup = byId('subject-semester-group');
-    const creditsInput = byId('subject-credits');
-    const descriptionInput = byId('subject-description');
-    const submitButton = byId('subject-submit');
-    const countLabel = byId('subjects-count');
+    const semFilter = byId('subject-sem-filter');
+    const ayFilter = byId('subject-ay-filter');
+    const statusFilter = byId('subject-status-filter');
+    
+    const loadingOverlay = byId('subject-loading-overlay');
+    const emptyState = byId('subject-empty-state');
+    const errorState = byId('subject-error-state');
+    const errorMessageEl = byId('subject-error-message');
+    const retryBtn = byId('subject-retry-btn');
+    
+    const prevBtn = byId('subject-prev-page-btn');
+    const nextBtn = byId('subject-next-page-btn');
+    const paginationInfo = byId('subject-pagination-info');
 
-    async function loadBranches() {
-      try {
-        const response = await apiFetch('/admin/branches');
-        const branches = response.data || [];
-        const branchOptions = ['<option value="">All Branches</option>'].concat(branches.map((branch) => {
-          return `<option value="${escapeHtml(branch.name)}">${escapeHtml(branch.code || branch.name)}</option>`;
-        })).join('');
-        if (branchFilter) branchFilter.innerHTML = branchOptions;
-        if (branchInput) {
-          branchInput.innerHTML = ['<option value="">Select Branch</option>'].concat(branches.map((branch) => {
-            return `<option value="${escapeHtml(branch.name)}">${escapeHtml(branch.code || branch.name)}</option>`;
-          })).join('');
-        }
-      } catch (_error) {
-        if (branchInput && !branchInput.children.length) {
-          branchInput.innerHTML = '<option value="">Select Branch</option><option value="Computer Science">Computer Science</option><option value="Information Technology">Information Technology</option>';
-        }
+    // Sidebar selectors
+    const sidebarBadge = byId('sidebar-pending-badge');
+    const sidebarName = byId('admin-sidebar-name');
+    const sidebarEmail = byId('admin-sidebar-email');
+    const sidebarAvatar = byId('admin-sidebar-avatar');
+
+    // Load admin profile to update sidebar details
+    try {
+      const profileRes = await apiFetch('/admin/profile');
+      const adminUser = profileRes.data?.user || profileRes.data;
+      if (adminUser) {
+        const adminFullName = adminUser.profile?.fullName || adminUser.name || adminUser.email || 'Admin';
+        if (sidebarName) sidebarName.textContent = adminFullName;
+        if (sidebarEmail) sidebarEmail.textContent = adminUser.email || '';
+        if (sidebarAvatar) sidebarAvatar.textContent = initials(adminFullName);
       }
+    } catch (e) {
+      console.error(e);
     }
 
-    async function loadSubjects() {
-      const query = new URLSearchParams();
-      if (branchFilter?.value) query.set('branch', branchFilter.value);
-      if (searchInput?.value) query.set('search', searchInput.value);
+    // Load pending registrations count for sidebar badge
+    try {
+      const pendingRes = await apiFetch('/v1/admin/users/pending?limit=1');
+      const totalPending = pendingRes.data?.totalUsers || 0;
+      if (sidebarBadge) {
+        if (totalPending > 0) {
+          sidebarBadge.textContent = String(totalPending);
+          sidebarBadge.classList.remove('hidden');
+        } else {
+          sidebarBadge.classList.add('hidden');
+        }
+      }
+    } catch (e) {
+      console.error(e);
+    }
 
+    const state = {
+      page: 1,
+      limit: 10,
+      search: '',
+      branch: '',
+      semester: '',
+      academicYear: '',
+      isActive: statusFilter ? statusFilter.value : 'true'
+    };
+
+    // Load Branches & Academic Years into dropdown lists
+    async function loadDropdowns() {
       try {
-        const response = await apiFetch(`/admin/subjects${query.toString() ? `?${query.toString()}` : ''}`);
-        const subjects = response.data || [];
-        if (tableBody) tableBody.innerHTML = renderSubjectRows(subjects);
-        if (countLabel) countLabel.textContent = `Showing ${subjects.length} subject${subjects.length === 1 ? '' : 's'}`;
+        const [branchesRes, ayRes] = await Promise.all([
+          apiFetch('/v1/admin/branches?limit=100&isActive=true'),
+          apiFetch('/v1/admin/academic-years')
+        ]);
+        const branches = branchesRes.data?.branches || [];
+        const academicYearsData = ayRes.data || {};
+        const availableYears = academicYearsData.availableAcademicYears || [];
+
+        // Branch filter and dropdown options
+        const branchOpts = ['<option value="">All Branches</option>'].concat(branches.map(b => 
+          `<option value="${escapeHtml(b._id || b.id)}">${escapeHtml(b.code || b.name)}</option>`
+        )).join('');
+        if (branchFilter) branchFilter.innerHTML = branchOpts;
+
+        const addBranchSelect = byId('add-subject-branch');
+        const editBranchSelect = byId('edit-subject-branch');
+        const selectBranchOpts = ['<option value="">Select Branch</option>'].concat(branches.map(b =>
+          `<option value="${escapeHtml(b._id || b.id)}">${escapeHtml(b.name)} (${escapeHtml(b.code)})</option>`
+        )).join('');
+        if (addBranchSelect) addBranchSelect.innerHTML = selectBranchOpts;
+        if (editBranchSelect) editBranchSelect.innerHTML = selectBranchOpts;
+
+        // Academic Year filter & dropdown options
+        const ayOpts = ['<option value="">All Academic Years</option>'].concat(availableYears.map(y =>
+          `<option value="${escapeHtml(y)}">${escapeHtml(y)}</option>`
+        )).join('');
+        if (ayFilter) ayFilter.innerHTML = ayOpts;
+
+        const addAySelect = byId('add-subject-ay');
+        const editAySelect = byId('edit-subject-ay');
+        const selectAyOpts = ['<option value="">Select Academic Year</option>'].concat(availableYears.map(y =>
+          `<option value="${escapeHtml(y)}" ${y === academicYearsData.currentAcademicYear ? 'selected' : ''}>${escapeHtml(y)}</option>`
+        )).join('');
+        if (addAySelect) addAySelect.innerHTML = selectAyOpts;
+        if (editAySelect) editAySelect.innerHTML = selectAyOpts;
+
       } catch (error) {
-        showToast(error.message || 'Failed to load subjects', 'error');
+        console.error('Failed to load dropdowns:', error);
       }
     }
 
-    const debouncedLoadSubjects = debounce(loadSubjects, 200);
-    searchInput?.addEventListener('input', debouncedLoadSubjects);
-    branchFilter?.addEventListener('change', loadSubjects);
+    async function refresh() {
+      loadingOverlay?.classList.remove('hidden');
+      emptyState?.classList.add('hidden');
+      errorState?.classList.add('hidden');
+      if (tableBody) tableBody.innerHTML = '';
 
-    [yearGroup, semesterGroup].forEach((group) => {
-      group?.querySelectorAll('.pill-btn').forEach((button) => {
-        button.addEventListener('click', () => setActivePill(group.id, button));
-      });
+      const query = new URLSearchParams();
+      query.set('page', String(state.page));
+      query.set('limit', String(state.limit));
+      if (state.search) query.set('search', state.search);
+      if (state.branch) query.set('branch', state.branch);
+      if (state.semester) query.set('semester', state.semester);
+      if (state.academicYear) query.set('academicYear', state.academicYear);
+      if (state.isActive) query.set('isActive', state.isActive);
+
+      try {
+        const response = await apiFetch(`/v1/admin/subjects?${query.toString()}`);
+        const data = response.data || {};
+        const subjects = data.subjects || [];
+        const total = data.totalSubjects || 0;
+        const totalPages = data.totalPages || 0;
+        const currentPage = data.currentPage || 1;
+
+        loadingOverlay?.classList.add('hidden');
+
+        if (subjects.length === 0) {
+          emptyState?.classList.remove('hidden');
+          if (paginationInfo) paginationInfo.textContent = 'Showing page 0 of 0';
+          if (prevBtn) prevBtn.disabled = true;
+          if (nextBtn) nextBtn.disabled = true;
+          return;
+        }
+
+        if (tableBody) {
+          tableBody.innerHTML = subjects.map(sub => {
+            const statusClass = sub.isActive ? 'badge-green' : 'badge-red';
+            const statusText = sub.isActive ? 'Active' : 'Inactive';
+            const branchName = sub.branch?.code || sub.branch?.name || '—';
+            
+            return `
+              <tr class="table-row border-t border-slate-800/50 transition-colors">
+                <td class="px-5 py-4"><span class="font-mono text-xs font-bold text-violet-400 bg-violet-400/10 px-2 py-1 rounded-md">${escapeHtml(sub.code)}</span></td>
+                <td class="px-5 py-4 text-slate-200 font-medium">${escapeHtml(sub.name)}</td>
+                <td class="px-5 py-4"><span class="text-xs font-semibold text-blue-400 bg-blue-400/10 px-2 py-1 rounded-md">${escapeHtml(branchName)}</span></td>
+                <td class="px-5 py-4 text-center text-slate-400 text-xs">${escapeHtml(String(sub.year))}</td>
+                <td class="px-5 py-4 text-center text-slate-400 text-xs">${escapeHtml(String(sub.semester))}</td>
+                <td class="px-5 py-4 text-center text-slate-300 text-xs font-semibold">${escapeHtml(String(sub.credits))}</td>
+                <td class="px-5 py-4 text-center text-slate-400 text-xs capitalize">${escapeHtml(sub.type || 'core')}</td>
+                <td class="px-5 py-4 text-center"><span class="${statusClass}">${statusText}</span></td>
+                <td class="px-5 py-4 text-center">
+                  <div class="flex items-center justify-center gap-1.5">
+                    <button class="p-1.5 rounded-lg text-slate-500 hover:text-blue-400 hover:bg-blue-400/10 transition-colors" data-edit-id="${escapeHtml(sub._id || sub.id)}">
+                      <span class="material-icons-round text-[16px]">edit</span>
+                    </button>
+                    ${sub.isActive ? `
+                      <button class="p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-400/10 transition-colors" data-deactivate-id="${escapeHtml(sub._id || sub.id)}">
+                        <span class="material-icons-round text-[16px]">block</span>
+                      </button>
+                    ` : `
+                      <button class="p-1.5 rounded-lg text-slate-500 hover:text-emerald-400 hover:bg-emerald-400/10 transition-colors" data-reactivate-id="${escapeHtml(sub._id || sub.id)}">
+                        <span class="material-icons-round text-[16px]">settings_backup_restore</span>
+                      </button>
+                    `}
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+
+        if (paginationInfo) {
+          paginationInfo.textContent = `Showing page ${currentPage} of ${totalPages} (Total: ${total} subjects)`;
+        }
+        if (prevBtn) prevBtn.disabled = currentPage === 1;
+        if (nextBtn) nextBtn.disabled = currentPage === totalPages;
+
+      } catch (error) {
+        console.error(error);
+        loadingOverlay?.classList.add('hidden');
+        if (errorMessageEl) errorMessageEl.textContent = error.message || 'Error loading subjects.';
+        errorState?.classList.remove('hidden');
+      }
+    }
+
+    // Modal Triggers
+    const addModal = byId('add-subject-modal');
+    const editModal = byId('edit-subject-modal');
+    const confirmModal = byId('subject-confirm-modal');
+    
+    const addTrigger = byId('add-subject-trigger');
+    const addForm = byId('add-subject-form');
+    const editForm = byId('edit-subject-form');
+    
+    // Close modal triggers
+    byId('close-add-modal-btn')?.addEventListener('click', () => addModal?.classList.add('hidden'));
+    byId('close-edit-modal-btn')?.addEventListener('click', () => editModal?.classList.add('hidden'));
+    byId('close-confirm-modal-btn')?.addEventListener('click', () => confirmModal?.classList.add('hidden'));
+
+    addTrigger?.addEventListener('click', () => {
+      addForm?.reset();
+      addModal?.classList.remove('hidden');
     });
 
-    submitButton?.addEventListener('click', async () => {
+    addForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
       const payload = {
-        name: nameInput?.value.trim(),
-        code: codeInput?.value.trim().toUpperCase(),
-        branch: branchInput?.value || branchFilter?.value || '',
-        year: parseInt(getActivePillValue('subject-year-group') || '0', 10),
-        semester: parseInt(getActivePillValue('subject-semester-group') || '0', 10),
-        credits: parseInt(creditsInput?.value || '0', 10),
-        description: descriptionInput?.value.trim() || ''
+        name: byId('add-subject-name').value.trim(),
+        code: byId('add-subject-code').value.trim(),
+        branch: byId('add-subject-branch').value,
+        year: parseInt(byId('add-subject-year').value),
+        semester: parseInt(byId('add-subject-sem').value),
+        credits: parseInt(byId('add-subject-credits').value),
+        type: byId('add-subject-type').value,
+        academicYear: byId('add-subject-ay').value,
+        description: byId('add-subject-desc').value.trim()
       };
 
-      if (!payload.name || !payload.code || !payload.branch || !payload.year || !payload.semester) {
-        showToast('Subject name, code, branch, year, and semester are required.', 'error');
-        return;
-      }
-
-      submitButton.disabled = true;
-
       try {
-        const response = await apiFetch('/admin/subjects', {
-          method: 'POST',
-          body: payload
-        });
-        showToast(response.message || 'Subject saved successfully');
-        await loadSubjects();
-      } catch (error) {
-        showToast(error.message || 'Failed to save subject', 'error');
-      } finally {
-        submitButton.disabled = false;
+        await apiFetch('/v1/admin/subjects', { method: 'POST', body: payload });
+        showToast('Subject created successfully');
+        addModal?.classList.add('hidden');
+        await refresh();
+      } catch (err) {
+        showToast(err.message || 'Failed to create subject', 'error');
       }
     });
 
-    await loadBranches();
-    await loadSubjects();
+    editForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = byId('edit-subject-id').value;
+      const payload = {
+        name: byId('edit-subject-name').value.trim(),
+        code: byId('edit-subject-code').value.trim(),
+        branch: byId('edit-subject-branch').value,
+        year: parseInt(byId('edit-subject-year').value),
+        semester: parseInt(byId('edit-subject-sem').value),
+        credits: parseInt(byId('edit-subject-credits').value),
+        type: byId('edit-subject-type').value,
+        academicYear: byId('edit-subject-ay').value,
+        description: byId('edit-subject-desc').value.trim()
+      };
+
+      try {
+        await apiFetch(`/v1/admin/subjects/${id}`, { method: 'PUT', body: payload });
+        showToast('Subject updated successfully');
+        editModal?.classList.add('hidden');
+        await refresh();
+      } catch (err) {
+        showToast(err.message || 'Failed to update subject', 'error');
+      }
+    });
+
+    // Table Actions
+    tableBody?.addEventListener('click', async (e) => {
+      const editBtn = e.target.closest('button[data-edit-id]');
+      const deactivateBtn = e.target.closest('button[data-deactivate-id]');
+      const reactivateBtn = e.target.closest('button[data-reactivate-id]');
+
+      if (editBtn) {
+        const id = editBtn.getAttribute('data-edit-id');
+        try {
+          const res = await apiFetch(`/v1/admin/subjects/${id}`);
+          const sub = res.data?.subject || res.data;
+          if (sub) {
+            byId('edit-subject-id').value = id;
+            byId('edit-subject-name').value = sub.name;
+            byId('edit-subject-code').value = sub.code;
+            byId('edit-subject-branch').value = sub.branch?._id || sub.branch || '';
+            byId('edit-subject-year').value = String(sub.year);
+            byId('edit-subject-sem').value = String(sub.semester);
+            byId('edit-subject-credits').value = String(sub.credits);
+            byId('edit-subject-type').value = sub.type || 'core';
+            byId('edit-subject-ay').value = sub.academicYear || '';
+            byId('edit-subject-desc').value = sub.description || '';
+            editModal?.classList.remove('hidden');
+          }
+        } catch (err) {
+          showToast(err.message || 'Failed to fetch subject details', 'error');
+        }
+      }
+
+      if (deactivateBtn) {
+        const id = deactivateBtn.getAttribute('data-deactivate-id');
+        const confirmBtn = byId('confirm-action-btn');
+        const confirmMsg = byId('subject-confirm-message');
+        if (confirmMsg) confirmMsg.textContent = 'Are you sure you want to deactivate this subject?';
+        
+        confirmModal?.classList.remove('hidden');
+        
+        const handler = async () => {
+          try {
+            await apiFetch(`/v1/admin/subjects/${id}/deactivate`, { method: 'PATCH' });
+            showToast('Subject deactivated successfully');
+            confirmModal?.classList.add('hidden');
+            await refresh();
+          } catch (err) {
+            showToast(err.message || 'Failed to deactivate subject', 'error');
+          } finally {
+            confirmBtn.removeEventListener('click', handler);
+          }
+        };
+        confirmBtn.onclick = handler;
+      }
+
+      if (reactivateBtn) {
+        const id = reactivateBtn.getAttribute('data-reactivate-id');
+        try {
+          await apiFetch(`/v1/admin/subjects/${id}/reactivate`, { method: 'PATCH' });
+          showToast('Subject reactivated successfully');
+          await refresh();
+        } catch (err) {
+          showToast(err.message || 'Failed to reactivate subject', 'error');
+        }
+      }
+    });
+
+    // Filtering & pagination changes
+    branchFilter?.addEventListener('change', (e) => {
+      state.branch = e.target.value;
+      state.page = 1;
+      refresh();
+    });
+    semFilter?.addEventListener('change', (e) => {
+      state.semester = e.target.value;
+      state.page = 1;
+      refresh();
+    });
+    ayFilter?.addEventListener('change', (e) => {
+      state.academicYear = e.target.value;
+      state.page = 1;
+      refresh();
+    });
+    statusFilter?.addEventListener('change', (e) => {
+      state.isActive = e.target.value;
+      state.page = 1;
+      refresh();
+    });
+
+    // Pagination controls
+    prevBtn?.addEventListener('click', () => {
+      if (state.page > 1) {
+        state.page--;
+        refresh();
+      }
+    });
+    nextBtn?.addEventListener('click', () => {
+      state.page++;
+      refresh();
+    });
+
+    // Search bar input
+    const debouncedRefresh = debounce(() => {
+      state.page = 1;
+      refresh();
+    }, 300);
+
+    searchInput?.addEventListener('input', (e) => {
+      state.search = e.target.value;
+      debouncedRefresh();
+    });
+
+    retryBtn?.addEventListener('click', refresh);
+
+    await loadDropdowns();
+    await refresh();
   }
 
   async function initPendingApprovalsPage() {
@@ -1751,58 +2031,415 @@
     // Initial Load
     await refresh();
   }
+  async function initDepartmentsPage() {
+    const tableBody = byId('dept-table-body');
+    const searchInput = byId('dept-search-input');
+    const statusFilter = byId('dept-status-filter');
+    
+    const loadingOverlay = byId('dept-loading-overlay');
+    const emptyState = byId('dept-empty-state');
+    const errorState = byId('dept-error-state');
+    const errorMessageEl = byId('dept-error-message');
+    const retryBtn = byId('dept-retry-btn');
+    
+    const prevBtn = byId('dept-prev-page-btn');
+    const nextBtn = byId('dept-next-page-btn');
+    const paginationInfo = byId('dept-pagination-info');
 
-  async function initBranchesPage() {
-    const summaryCards = Array.from(document.querySelectorAll('.grid.grid-cols-3.gap-4.mb-6 > div'));
-    const branchCardGrid = document.querySelector('.grid.grid-cols-3.gap-4:not(.mb-6)');
-    const addBranchCard = document.querySelector('main .w-72 .card');
+    // Sidebar selectors
+    const sidebarBadge = byId('sidebar-pending-badge');
+    const sidebarName = byId('admin-sidebar-name');
+    const sidebarEmail = byId('admin-sidebar-email');
+    const sidebarAvatar = byId('admin-sidebar-avatar');
 
-    const branchNameInput = addBranchCard?.querySelector('input[type="text"]');
-    const branchCodeInput = addBranchCard?.querySelectorAll('input[type="text"]')?.[1];
-    const durationSelect = addBranchCard?.querySelector('select');
-    const descriptionInput = addBranchCard?.querySelector('textarea');
-    const statusToggle = document.getElementById('toggle-status');
-    const statusLabel = document.getElementById('status-label');
-    const toggleKnob = document.getElementById('toggle-knob');
-    const submitButton = addBranchCard?.querySelector('button.btn-primary');
+    // Load admin profile to update sidebar details
+    try {
+      const profileRes = await apiFetch('/admin/profile');
+      const adminUser = profileRes.data?.user || profileRes.data;
+      if (adminUser) {
+        const adminFullName = adminUser.profile?.fullName || adminUser.name || adminUser.email || 'Admin';
+        if (sidebarName) sidebarName.textContent = adminFullName;
+        if (sidebarEmail) sidebarEmail.textContent = adminUser.email || '';
+        if (sidebarAvatar) sidebarAvatar.textContent = initials(adminFullName);
+      }
+    } catch (e) {
+      console.error(e);
+    }
 
-    let branchActive = true;
+    // Load pending registrations count for sidebar badge
+    try {
+      const pendingRes = await apiFetch('/v1/admin/users/pending?limit=1');
+      const totalPending = pendingRes.data?.totalUsers || 0;
+      if (sidebarBadge) {
+        if (totalPending > 0) {
+          sidebarBadge.textContent = String(totalPending);
+          sidebarBadge.classList.remove('hidden');
+        } else {
+          sidebarBadge.classList.add('hidden');
+        }
+      }
+    } catch (e) {
+      console.error(e);
+    }
 
-    function setBranchToggle(active) {
-      branchActive = active;
-      if (statusToggle) statusToggle.style.background = active ? '#7c3aed' : '#475569';
-      if (toggleKnob) toggleKnob.style.transform = active ? 'translateX(20px)' : 'translateX(0)';
-      if (statusLabel) {
-        statusLabel.textContent = active ? 'Active' : 'Inactive';
-        statusLabel.className = active ? 'text-xs text-emerald-400 font-medium' : 'text-xs text-red-400 font-medium';
+    const state = {
+      page: 1,
+      limit: 10,
+      search: '',
+      isActive: statusFilter ? statusFilter.value : 'true'
+    };
+
+    async function refresh() {
+      loadingOverlay?.classList.remove('hidden');
+      emptyState?.classList.add('hidden');
+      errorState?.classList.add('hidden');
+      if (tableBody) tableBody.innerHTML = '';
+
+      const query = new URLSearchParams();
+      query.set('page', String(state.page));
+      query.set('limit', String(state.limit));
+      if (state.search) query.set('search', state.search);
+      if (state.isActive) query.set('isActive', state.isActive);
+
+      try {
+        const response = await apiFetch(`/v1/admin/departments?${query.toString()}`);
+        const data = response.data || {};
+        const departments = data.departments || [];
+        const total = data.totalDepartments || 0;
+        const totalPages = data.totalPages || 0;
+        const currentPage = data.currentPage || 1;
+
+        loadingOverlay?.classList.add('hidden');
+
+        if (departments.length === 0) {
+          emptyState?.classList.remove('hidden');
+          if (paginationInfo) paginationInfo.textContent = 'Showing page 0 of 0';
+          if (prevBtn) prevBtn.disabled = true;
+          if (nextBtn) nextBtn.disabled = true;
+          return;
+        }
+
+        if (tableBody) {
+          tableBody.innerHTML = departments.map(d => {
+            const statusClass = d.isActive ? 'badge-green' : 'badge-red';
+            const statusText = d.isActive ? 'Active' : 'Inactive';
+            return `
+              <tr class="table-row border-t border-slate-800/50 transition-colors">
+                <td class="px-5 py-4"><span class="font-mono text-xs font-bold text-violet-400 bg-violet-400/10 px-2 py-1 rounded-md">${escapeHtml(d.code)}</span></td>
+                <td class="px-5 py-4 text-slate-200 font-medium">${escapeHtml(d.name)}</td>
+                <td class="px-5 py-4 text-slate-400 text-xs">${escapeHtml(d.description || '—')}</td>
+                <td class="px-5 py-4 text-center"><span class="${statusClass}">${statusText}</span></td>
+                <td class="px-5 py-4 text-center">
+                  <div class="flex items-center justify-center gap-1.5">
+                    <button class="p-1.5 rounded-lg text-slate-500 hover:text-blue-400 hover:bg-blue-400/10 transition-colors" data-edit-id="${escapeHtml(d._id || d.id)}">
+                      <span class="material-icons-round text-[16px]">edit</span>
+                    </button>
+                    ${d.isActive ? `
+                      <button class="p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-400/10 transition-colors" data-deactivate-id="${escapeHtml(d._id || d.id)}">
+                        <span class="material-icons-round text-[16px]">block</span>
+                      </button>
+                    ` : `
+                      <button class="p-1.5 rounded-lg text-slate-500 hover:text-emerald-400 hover:bg-emerald-400/10 transition-colors" data-reactivate-id="${escapeHtml(d._id || d.id)}">
+                        <span class="material-icons-round text-[16px]">settings_backup_restore</span>
+                      </button>
+                    `}
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+
+        if (paginationInfo) {
+          paginationInfo.textContent = `Showing page ${currentPage} of ${totalPages} (Total: ${total} departments)`;
+        }
+        if (prevBtn) prevBtn.disabled = currentPage === 1;
+        if (nextBtn) nextBtn.disabled = currentPage === totalPages;
+
+      } catch (error) {
+        console.error(error);
+        loadingOverlay?.classList.add('hidden');
+        if (errorMessageEl) errorMessageEl.textContent = error.message || 'Error loading departments.';
+        errorState?.classList.remove('hidden');
       }
     }
 
-    async function loadBranches() {
+    // Modal Triggers
+    const addModal = byId('add-dept-modal');
+    const editModal = byId('edit-dept-modal');
+    const confirmModal = byId('dept-confirm-modal');
+    
+    const addTrigger = byId('add-dept-trigger');
+    const addForm = byId('add-dept-form');
+    const editForm = byId('edit-dept-form');
+    
+    byId('close-add-modal-btn')?.addEventListener('click', () => addModal?.classList.add('hidden'));
+    byId('close-edit-modal-btn')?.addEventListener('click', () => editModal?.classList.add('hidden'));
+    byId('close-confirm-modal-btn')?.addEventListener('click', () => confirmModal?.classList.add('hidden'));
+
+    addTrigger?.addEventListener('click', () => {
+      addForm?.reset();
+      addModal?.classList.remove('hidden');
+    });
+
+    addForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = byId('add-dept-name').value.trim();
+      const code = byId('add-dept-code').value.trim();
+      const description = byId('add-dept-desc').value.trim();
+
       try {
-        const response = await apiFetch('/admin/branches');
-        const branches = response.data || [];
-        const activeCount = branches.filter((branch) => branch.isActive !== false).length;
+        await apiFetch('/v1/admin/departments', {
+          method: 'POST',
+          body: { name, code, description }
+        });
+        showToast('Department created successfully');
+        addModal?.classList.add('hidden');
+        await refresh();
+      } catch (err) {
+        showToast(err.message || 'Failed to create department', 'error');
+      }
+    });
 
-        if (summaryCards?.[0]) summaryCards[0].querySelector('p.text-xl')?.replaceChildren(document.createTextNode(String(branches.length)));
-        if (summaryCards?.[1]) summaryCards[1].querySelector('p.text-xl')?.replaceChildren(document.createTextNode(String(activeCount)));
+    editForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = byId('edit-dept-id').value;
+      const name = byId('edit-dept-name').value.trim();
+      const code = byId('edit-dept-code').value.trim();
+      const description = byId('edit-dept-desc').value.trim();
 
-        if (branchCardGrid) {
-          const colors = [
-            'linear-gradient(90deg,#3b82f6,#6366f1)',
-            'linear-gradient(90deg,#14b8a6,#06b6d4)',
-            'linear-gradient(90deg,#f59e0b,#fbbf24)',
-            'linear-gradient(90deg,#f97316,#fb923c)',
-            'linear-gradient(90deg,#22c55e,#16a34a)',
-            'linear-gradient(90deg,#ef4444,#dc2626)'
-          ];
+      try {
+        await apiFetch(`/v1/admin/departments/${id}`, {
+          method: 'PUT',
+          body: { name, code, description }
+        });
+        showToast('Department updated successfully');
+        editModal?.classList.add('hidden');
+        await refresh();
+      } catch (err) {
+        showToast(err.message || 'Failed to update department', 'error');
+      }
+    });
 
-          branchCardGrid.innerHTML = branches.map((branch, index) => {
-            const isActive = branch.isActive !== false;
-            const statusClass = isActive ? 'badge-green' : 'badge-red';
-            const statusText = isActive ? 'Active' : 'Inactive';
-            const description = branch.description || '';
+    tableBody?.addEventListener('click', async (e) => {
+      const editBtn = e.target.closest('button[data-edit-id]');
+      const deactivateBtn = e.target.closest('button[data-deactivate-id]');
+      const reactivateBtn = e.target.closest('button[data-reactivate-id]');
+
+      if (editBtn) {
+        const id = editBtn.getAttribute('data-edit-id');
+        try {
+          const res = await apiFetch(`/v1/admin/departments/${id}`);
+          const dept = res.data?.department || res.data;
+          if (dept) {
+            byId('edit-dept-id').value = id;
+            byId('edit-dept-name').value = dept.name;
+            byId('edit-dept-code').value = dept.code;
+            byId('edit-dept-desc').value = dept.description || '';
+            editModal?.classList.remove('hidden');
+          }
+        } catch (err) {
+          showToast(err.message || 'Failed to fetch department details', 'error');
+        }
+      }
+
+      if (deactivateBtn) {
+        const id = deactivateBtn.getAttribute('data-deactivate-id');
+        const confirmBtn = byId('confirm-action-btn');
+        confirmModal?.classList.remove('hidden');
+        
+        const handler = async () => {
+          try {
+            await apiFetch(`/v1/admin/departments/${id}/deactivate`, { method: 'PATCH' });
+            showToast('Department deactivated successfully');
+            confirmModal?.classList.add('hidden');
+            await refresh();
+          } catch (err) {
+            showToast(err.message || 'Failed to deactivate department', 'error');
+          } finally {
+            confirmBtn.removeEventListener('click', handler);
+          }
+        };
+        confirmBtn.onclick = handler;
+      }
+
+      if (reactivateBtn) {
+        const id = reactivateBtn.getAttribute('data-reactivate-id');
+        try {
+          await apiFetch(`/v1/admin/departments/${id}/reactivate`, { method: 'PATCH' });
+          showToast('Department reactivated successfully');
+          await refresh();
+        } catch (err) {
+          showToast(err.message || 'Failed to reactivate department', 'error');
+        }
+      }
+    });
+
+    statusFilter?.addEventListener('change', (e) => {
+      state.isActive = e.target.value;
+      state.page = 1;
+      refresh();
+    });
+
+    prevBtn?.addEventListener('click', () => {
+      if (state.page > 1) {
+        state.page--;
+        refresh();
+      }
+    });
+
+    nextBtn?.addEventListener('click', () => {
+      state.page++;
+      refresh();
+    });
+
+    const debouncedRefresh = debounce(() => {
+      state.page = 1;
+      refresh();
+    }, 300);
+
+    searchInput?.addEventListener('input', (e) => {
+      state.search = e.target.value;
+      debouncedRefresh();
+    });
+
+    retryBtn?.addEventListener('click', refresh);
+
+    await refresh();
+  }
+
+  async function initBranchesPage() {
+    const grid = byId('branch-grid');
+    const searchInput = byId('branch-search-input');
+    const deptFilter = byId('branch-dept-filter');
+    const statusFilter = byId('branch-status-filter');
+    
+    const loadingOverlay = byId('branch-loading-overlay');
+    const emptyState = byId('branch-empty-state');
+    const errorState = byId('branch-error-state');
+    const errorMessageEl = byId('branch-error-message');
+    const retryBtn = byId('branch-retry-btn');
+    
+    const prevBtn = byId('branch-prev-page-btn');
+    const nextBtn = byId('branch-next-page-btn');
+    const paginationInfo = byId('branch-pagination-info');
+
+    // Sidebar selectors
+    const sidebarBadge = byId('sidebar-pending-badge');
+    const sidebarName = byId('admin-sidebar-name');
+    const sidebarEmail = byId('admin-sidebar-email');
+    const sidebarAvatar = byId('admin-sidebar-avatar');
+
+    // Load admin profile to update sidebar details
+    try {
+      const profileRes = await apiFetch('/admin/profile');
+      const adminUser = profileRes.data?.user || profileRes.data;
+      if (adminUser) {
+        const adminFullName = adminUser.profile?.fullName || adminUser.name || adminUser.email || 'Admin';
+        if (sidebarName) sidebarName.textContent = adminFullName;
+        if (sidebarEmail) sidebarEmail.textContent = adminUser.email || '';
+        if (sidebarAvatar) sidebarAvatar.textContent = initials(adminFullName);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+
+    // Load pending registrations count for sidebar badge
+    try {
+      const pendingRes = await apiFetch('/v1/admin/users/pending?limit=1');
+      const totalPending = pendingRes.data?.totalUsers || 0;
+      if (sidebarBadge) {
+        if (totalPending > 0) {
+          sidebarBadge.textContent = String(totalPending);
+          sidebarBadge.classList.remove('hidden');
+        } else {
+          sidebarBadge.classList.add('hidden');
+        }
+      }
+    } catch (e) {
+      console.error(e);
+    }
+
+    const state = {
+      page: 1,
+      limit: 6,
+      search: '',
+      department: '',
+      isActive: statusFilter ? statusFilter.value : 'true'
+    };
+
+    // Load active departments list to populate filtering and creation select options
+    async function loadDepartments() {
+      try {
+        const res = await apiFetch('/v1/admin/departments?limit=100&isActive=true');
+        const depts = res.data?.departments || [];
+        
+        // Populate Filter list
+        const filterOpts = ['<option value="">All Departments</option>'].concat(depts.map(d =>
+          `<option value="${escapeHtml(d._id || d.id)}">${escapeHtml(d.name)}</option>`
+        )).join('');
+        if (deptFilter) deptFilter.innerHTML = filterOpts;
+
+        // Populate Add and Edit selects
+        const addSelect = byId('add-branch-dept');
+        const editSelect = byId('edit-branch-dept');
+        const selectOpts = ['<option value="">Select Department</option>'].concat(depts.map(d =>
+          `<option value="${escapeHtml(d._id || d.id)}">${escapeHtml(d.name)}</option>`
+        )).join('');
+        if (addSelect) addSelect.innerHTML = selectOpts;
+        if (editSelect) editSelect.innerHTML = selectOpts;
+
+      } catch (error) {
+        console.error('Failed to load departments options:', error);
+      }
+    }
+
+    async function refresh() {
+      loadingOverlay?.classList.remove('hidden');
+      emptyState?.classList.add('hidden');
+      errorState?.classList.add('hidden');
+      if (grid) grid.innerHTML = '';
+
+      const query = new URLSearchParams();
+      query.set('page', String(state.page));
+      query.set('limit', String(state.limit));
+      if (state.search) query.set('search', state.search);
+      if (state.department) query.set('department', state.department);
+      if (state.isActive) query.set('isActive', state.isActive);
+
+      try {
+        const response = await apiFetch(`/v1/admin/branches?${query.toString()}`);
+        const data = response.data || {};
+        const branches = data.branches || [];
+        const total = data.totalBranches || 0;
+        const totalPages = data.totalPages || 0;
+        const currentPage = data.currentPage || 1;
+
+        loadingOverlay?.classList.add('hidden');
+
+        if (branches.length === 0) {
+          emptyState?.classList.remove('hidden');
+          if (paginationInfo) paginationInfo.textContent = 'Showing page 0 of 0';
+          if (prevBtn) prevBtn.disabled = true;
+          if (nextBtn) nextBtn.disabled = true;
+          return;
+        }
+
+        const colors = [
+          'linear-gradient(90deg,#3b82f6,#6366f1)',
+          'linear-gradient(90deg,#14b8a6,#06b6d4)',
+          'linear-gradient(90deg,#f59e0b,#fbbf24)',
+          'linear-gradient(90deg,#f97316,#fb923c)',
+          'linear-gradient(90deg,#22c55e,#16a34a)',
+          'linear-gradient(90deg,#ef4444,#dc2626)'
+        ];
+
+        if (grid) {
+          grid.innerHTML = branches.map((branch, index) => {
             const accent = colors[index % colors.length];
+            const statusClass = branch.isActive ? 'badge-green' : 'badge-red';
+            const statusText = branch.isActive ? 'Active' : 'Inactive';
+            const deptName = branch.department?.name || '—';
 
             return `
               <div class="branch-card fade-in">
@@ -1810,25 +2447,36 @@
                 <div class="p-5">
                   <div class="flex items-start justify-between mb-3">
                     <div>
-                      <h3 class="text-lg font-bold text-slate-100">${escapeHtml(branch.code || branch.name || '')}</h3>
-                      <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(branch.name || '')}</p>
+                      <h3 class="text-lg font-bold text-slate-100">${escapeHtml(branch.code)}</h3>
+                      <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(branch.name)}</p>
                     </div>
-                    <button class="p-1.5 rounded-lg text-slate-500 hover:text-blue-400 hover:bg-blue-400/10 transition-colors" type="button" data-branch-edit="${escapeHtml(branch.id || branch._id || '')}">
-                      <span class="material-icons-round text-[18px]">edit</span>
-                    </button>
+                    <div class="flex gap-1">
+                      <button class="p-1.5 rounded-lg text-slate-500 hover:text-blue-400 hover:bg-blue-400/10 transition-colors" data-edit-id="${escapeHtml(branch._id || branch.id)}">
+                        <span class="material-icons-round text-[18px]">edit</span>
+                      </button>
+                      ${branch.isActive ? `
+                        <button class="p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-400/10 transition-colors" data-deactivate-id="${escapeHtml(branch._id || branch.id)}">
+                          <span class="material-icons-round text-[18px]">block</span>
+                        </button>
+                      ` : `
+                        <button class="p-1.5 rounded-lg text-slate-500 hover:text-emerald-400 hover:bg-emerald-400/10 transition-colors" data-reactivate-id="${escapeHtml(branch._id || branch.id)}">
+                          <span class="material-icons-round text-[18px]">settings_backup_restore</span>
+                        </button>
+                      `}
+                    </div>
                   </div>
                   <div class="space-y-2.5 mb-4">
                     <div class="flex justify-between items-center text-xs">
+                      <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px] text-blue-400">lan</span> Department</span>
+                      <span class="text-slate-200 font-semibold truncate max-w-[10rem]">${escapeHtml(deptName)}</span>
+                    </div>
+                    <div class="flex justify-between items-center text-xs">
+                      <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px] text-blue-400">schedule</span> Duration</span>
+                      <span class="text-slate-200 font-semibold">${escapeHtml(String(branch.duration || '4'))} Years</span>
+                    </div>
+                    <div class="flex justify-between items-center text-xs">
                       <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px] text-blue-400">info</span> Description</span>
-                      <span class="text-slate-200 font-semibold text-right max-w-[9rem] truncate">${escapeHtml(description || '—')}</span>
-                    </div>
-                    <div class="flex justify-between items-center text-xs">
-                      <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px] text-blue-400">event</span> Duration</span>
-                      <span class="text-slate-200 font-semibold">${escapeHtml(String(branch.duration || '4'))} years</span>
-                    </div>
-                    <div class="flex justify-between items-center text-xs">
-                      <span class="text-slate-500 flex items-center gap-1.5"><span class="material-icons-round text-[14px] text-blue-400">layers</span> Code</span>
-                      <span class="text-slate-200 font-semibold">${escapeHtml(branch.code || '—')}</span>
+                      <span class="text-slate-200 font-semibold truncate max-w-[10rem]">${escapeHtml(branch.description || '—')}</span>
                     </div>
                   </div>
                   <span class="${statusClass}">${statusText}</span>
@@ -1837,50 +2485,174 @@
             `;
           }).join('');
         }
+
+        if (paginationInfo) {
+          paginationInfo.textContent = `Showing page ${currentPage} of ${totalPages} (Total: ${total} branches)`;
+        }
+        if (prevBtn) prevBtn.disabled = currentPage === 1;
+        if (nextBtn) nextBtn.disabled = currentPage === totalPages;
+
       } catch (error) {
-        showToast(error.message || 'Failed to load branches', 'error');
+        console.error(error);
+        loadingOverlay?.classList.add('hidden');
+        if (errorMessageEl) errorMessageEl.textContent = error.message || 'Error loading branches.';
+        errorState?.classList.remove('hidden');
       }
     }
 
-    statusToggle?.addEventListener('click', () => setBranchToggle(!branchActive));
-    setBranchToggle(true);
+    // Modals & Action Forms
+    const addModal = byId('add-branch-modal');
+    const editModal = byId('edit-branch-modal');
+    const confirmModal = byId('branch-confirm-modal');
+    
+    const addTrigger = byId('add-branch-trigger');
+    const addForm = byId('add-branch-form');
+    const editForm = byId('edit-branch-form');
 
-    submitButton?.addEventListener('click', async (event) => {
-      event.preventDefault();
+    byId('close-add-modal-btn')?.addEventListener('click', () => addModal?.classList.add('hidden'));
+    byId('close-edit-modal-btn')?.addEventListener('click', () => editModal?.classList.add('hidden'));
+    byId('close-confirm-modal-btn')?.addEventListener('click', () => confirmModal?.classList.add('hidden'));
 
-      const name = branchNameInput?.value.trim();
-      const code = branchCodeInput?.value.trim();
-      const description = descriptionInput?.value.trim() || '';
+    addTrigger?.addEventListener('click', () => {
+      addForm?.reset();
+      addModal?.classList.remove('hidden');
+    });
 
-      if (!name) {
-        showToast('Branch name is required.', 'error');
-        return;
-      }
-
-      submitButton.disabled = true;
+    addForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        name: byId('add-branch-name').value.trim(),
+        code: byId('add-branch-code').value.trim(),
+        department: byId('add-branch-dept').value,
+        duration: parseInt(byId('add-branch-duration').value || '4'),
+        description: byId('add-branch-desc').value.trim()
+      };
 
       try {
-        const response = await apiFetch('/admin/branches', {
-          method: 'POST',
-          body: { name, code, description, duration: parseInt(durationSelect?.value || '4', 10), isActive: branchActive }
-        });
-
-        showToast(response.message || 'Branch added successfully');
-        branchNameInput.value = '';
-        if (branchCodeInput) branchCodeInput.value = '';
-        if (descriptionInput) descriptionInput.value = '';
-        setBranchToggle(true);
-        await loadBranches();
-      } catch (error) {
-        showToast(error.message || 'Failed to add branch', 'error');
-      } finally {
-        submitButton.disabled = false;
+        await apiFetch('/v1/admin/branches', { method: 'POST', body: payload });
+        showToast('Branch created successfully');
+        addModal?.classList.add('hidden');
+        await refresh();
+      } catch (err) {
+        showToast(err.message || 'Failed to create branch', 'error');
       }
     });
 
-    await loadBranches();
-  }
+    editForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = byId('edit-branch-id').value;
+      const payload = {
+        name: byId('edit-branch-name').value.trim(),
+        code: byId('edit-branch-code').value.trim(),
+        department: byId('edit-branch-dept').value,
+        duration: parseInt(byId('edit-branch-duration').value),
+        description: byId('edit-branch-desc').value.trim()
+      };
 
+      try {
+        await apiFetch(`/v1/admin/branches/${id}`, { method: 'PUT', body: payload });
+        showToast('Branch updated successfully');
+        editModal?.classList.add('hidden');
+        await refresh();
+      } catch (err) {
+        showToast(err.message || 'Failed to update branch', 'error');
+      }
+    });
+
+    // Grid Actions
+    grid?.addEventListener('click', async (e) => {
+      const editBtn = e.target.closest('button[data-edit-id]');
+      const deactivateBtn = e.target.closest('button[data-deactivate-id]');
+      const reactivateBtn = e.target.closest('button[data-reactivate-id]');
+
+      if (editBtn) {
+        const id = editBtn.getAttribute('data-edit-id');
+        try {
+          const res = await apiFetch(`/v1/admin/branches/${id}`);
+          const b = res.data?.branch || res.data;
+          if (b) {
+            byId('edit-branch-id').value = id;
+            byId('edit-branch-name').value = b.name;
+            byId('edit-branch-code').value = b.code;
+            byId('edit-branch-dept').value = b.department?._id || b.department || '';
+            byId('edit-branch-duration').value = String(b.duration || 4);
+            byId('edit-branch-desc').value = b.description || '';
+            editModal?.classList.remove('hidden');
+          }
+        } catch (err) {
+          showToast(err.message || 'Failed to fetch branch details', 'error');
+        }
+      }
+
+      if (deactivateBtn) {
+        const id = deactivateBtn.getAttribute('data-deactivate-id');
+        const confirmBtn = byId('confirm-action-btn');
+        confirmModal?.classList.remove('hidden');
+        
+        const handler = async () => {
+          try {
+            await apiFetch(`/v1/admin/branches/${id}/deactivate`, { method: 'PATCH' });
+            showToast('Branch deactivated successfully');
+            confirmModal?.classList.add('hidden');
+            await refresh();
+          } catch (err) {
+            showToast(err.message || 'Failed to deactivate branch', 'error');
+          } finally {
+            confirmBtn.removeEventListener('click', handler);
+          }
+        };
+        confirmBtn.onclick = handler;
+      }
+
+      if (reactivateBtn) {
+        const id = reactivateBtn.getAttribute('data-reactivate-id');
+        try {
+          await apiFetch(`/v1/admin/branches/${id}/reactivate`, { method: 'PATCH' });
+          showToast('Branch reactivated successfully');
+          await refresh();
+        } catch (err) {
+          showToast(err.message || 'Failed to reactivate branch', 'error');
+        }
+      }
+    });
+
+    deptFilter?.addEventListener('change', (e) => {
+      state.department = e.target.value;
+      state.page = 1;
+      refresh();
+    });
+    statusFilter?.addEventListener('change', (e) => {
+      state.isActive = e.target.value;
+      state.page = 1;
+      refresh();
+    });
+
+    prevBtn?.addEventListener('click', () => {
+      if (state.page > 1) {
+        state.page--;
+        refresh();
+      }
+    });
+    nextBtn?.addEventListener('click', () => {
+      state.page++;
+      refresh();
+    });
+
+    const debouncedRefresh = debounce(() => {
+      state.page = 1;
+      refresh();
+    }, 300);
+
+    searchInput?.addEventListener('input', (e) => {
+      state.search = e.target.value;
+      debouncedRefresh();
+    });
+
+    retryBtn?.addEventListener('click', refresh);
+
+    await loadDepartments();
+    await refresh();
+  }
   async function initAttendanceReportsPage() {
     const searchButton = document.querySelector('#panel-search button.btn-primary') || document.querySelector('#panel-search button');
     const searchInput = document.querySelector('#panel-search input[type="email"]');
@@ -1959,6 +2731,609 @@
     });
   }
 
+  async function initAssignmentsPage() {
+    let assignments = [];
+    let currentPage = 1;
+    let limit = 10;
+    
+    // Dropdown list caches
+    let facultiesList = [];
+    let departmentsList = [];
+    let branchesList = [];
+    let subjectsList = [];
+    let academicYearsList = [];
+
+    // Helper functions
+    function getHeaders() {
+      const token = localStorage.getItem('smart_attendance_token') || localStorage.getItem('token');
+      return {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      };
+    }
+
+    async function loadDropdownsData() {
+      try {
+        // Fetch academic years
+        const ayRes = await fetch(`${API_BASE_URL}/v1/admin/academic-years`, { headers: getHeaders() });
+        const ayData = await ayRes.json();
+        if (ayData.success) {
+          academicYearsList = ayData.data.availableAcademicYears || [];
+          
+          // Populate search/filter AY dropdown
+          const filterAySelect = byId('assignment-ay-filter');
+          if (filterAySelect) {
+            filterAySelect.innerHTML = '<option value="">All Sessions</option>';
+            academicYearsList.forEach(ay => {
+              filterAySelect.innerHTML += `<option value="${escapeHtml(ay)}">${escapeHtml(ay)}</option>`;
+            });
+          }
+
+          // Populate modal AY dropdowns
+          ['add-assignment-ay', 'edit-assignment-ay'].forEach(id => {
+            const el = byId(id);
+            if (el) {
+              el.innerHTML = '<option value="">Select Session</option>';
+              academicYearsList.forEach(ay => {
+                el.innerHTML += `<option value="${escapeHtml(ay)}">${escapeHtml(ay)}</option>`;
+              });
+            }
+          });
+        }
+
+        // Fetch departments
+        const deptRes = await fetch(`${API_BASE_URL}/v1/admin/departments?limit=1000&isActive=true`, { headers: getHeaders() });
+        const deptData = await deptRes.json();
+        if (deptData.success) {
+          departmentsList = deptData.data.departments || [];
+          
+          // Populate search filter
+          const filterDeptSelect = byId('assignment-dept-filter');
+          if (filterDeptSelect) {
+            filterDeptSelect.innerHTML = '<option value="">All Depts</option>';
+            departmentsList.forEach(d => {
+              filterDeptSelect.innerHTML += `<option value="${d.id}">${escapeHtml(d.name)}</option>`;
+            });
+          }
+
+          // Populate add/edit dropdowns
+          ['add-assignment-dept', 'edit-assignment-dept'].forEach(id => {
+            const el = byId(id);
+            if (el) {
+              el.innerHTML = '<option value="">Select Department</option>';
+              departmentsList.forEach(d => {
+                el.innerHTML += `<option value="${d.id}">${escapeHtml(d.name)}</option>`;
+              });
+            }
+          });
+        }
+
+        // Fetch faculties
+        const facRes = await fetch(`${API_BASE_URL}/admin/users?role=faculty&limit=1000`, { headers: getHeaders() });
+        const facData = await facRes.json();
+        if (facData.success) {
+          facultiesList = facData.data.users || [];
+          // Populate filter dropdown
+          const filterFacSelect = byId('assignment-faculty-filter');
+          if (filterFacSelect) {
+            filterFacSelect.innerHTML = '<option value="">All Faculty</option>';
+            facultiesList.forEach(u => {
+              const fullName = u.profile?.fullName || u.name || 'Faculty Member';
+              filterFacSelect.innerHTML += `<option value="${u.id}">${escapeHtml(fullName)} (${escapeHtml(u.email)})</option>`;
+            });
+          }
+
+          // Populate modal dropdowns
+          ['add-assignment-faculty', 'edit-assignment-faculty'].forEach(id => {
+            const el = byId(id);
+            if (el) {
+              el.innerHTML = '<option value="">Choose faculty...</option>';
+              facultiesList.forEach(u => {
+                const fullName = u.profile?.fullName || u.name || 'Faculty Member';
+                el.innerHTML += `<option value="${u.id}">${escapeHtml(fullName)} (${escapeHtml(u.email)})</option>`;
+              });
+            }
+          });
+        }
+
+        // Fetch branches cache
+        const brRes = await fetch(`${API_BASE_URL}/v1/admin/branches?limit=1000&isActive=true`, { headers: getHeaders() });
+        const brData = await brRes.json();
+        if (brData.success) {
+          branchesList = brData.data.branches || [];
+          // Populate filter dropdown
+          const filterBrSelect = byId('assignment-branch-filter');
+          if (filterBrSelect) {
+            filterBrSelect.innerHTML = '<option value="">All Branches</option>';
+            branchesList.forEach(b => {
+              filterBrSelect.innerHTML += `<option value="${b.id}">${escapeHtml(b.code)}</option>`;
+            });
+          }
+        }
+
+        // Fetch subjects cache
+        const subRes = await fetch(`${API_BASE_URL}/v1/admin/subjects?limit=1000&isActive=true`, { headers: getHeaders() });
+        const subData = await subRes.json();
+        if (subData.success) {
+          subjectsList = subData.data.subjects || [];
+        }
+      } catch (err) {
+        console.error('Error loading dropdown choices:', err);
+      }
+    }
+
+    // Modal select dependency updates
+    function handleDeptChange(deptSelectId, branchSelectId, subjectSelectId) {
+      const deptVal = byId(deptSelectId).value;
+      const branchSelect = byId(branchSelectId);
+      const subjectSelect = byId(subjectSelectId);
+      
+      branchSelect.innerHTML = '<option value="">Select Branch</option>';
+      branchSelect.disabled = !deptVal;
+      
+      subjectSelect.innerHTML = '<option value="">Select Subject</option>';
+      subjectSelect.disabled = true;
+
+      if (deptVal) {
+        const filteredBranches = branchesList.filter(b => b.department?.id === deptVal || b.department === deptVal);
+        filteredBranches.forEach(b => {
+          branchSelect.innerHTML += `<option value="${b.id}">${escapeHtml(b.name)} (${escapeHtml(b.code)})</option>`;
+        });
+      }
+    }
+
+    function handleBranchChange(branchSelectId, subjectSelectId) {
+      const branchVal = byId(branchSelectId).value;
+      const subjectSelect = byId(subjectSelectId);
+      
+      subjectSelect.innerHTML = '<option value="">Select Subject</option>';
+      subjectSelect.disabled = !branchVal;
+
+      if (branchVal) {
+        const filteredSubjects = subjectsList.filter(s => s.branch?.id === branchVal || s.branch === branchVal);
+        filteredSubjects.forEach(s => {
+          subjectSelect.innerHTML += `<option value="${s.id}" data-semester="${s.semester}" data-ay="${s.academicYear}">${escapeHtml(s.name)} (${escapeHtml(s.code)})</option>`;
+        });
+      }
+    }
+
+    function handleSubjectChange(subjectSelectId, semesterSelectId, aySelectId) {
+      const subjectSelect = byId(subjectSelectId);
+      const selectedOption = subjectSelect.options[subjectSelect.selectedIndex];
+      const semesterSelect = byId(semesterSelectId);
+      const aySelect = byId(aySelectId);
+
+      if (selectedOption && selectedOption.value) {
+        const semester = selectedOption.getAttribute('data-semester');
+        const ay = selectedOption.getAttribute('data-ay');
+
+        if (semester) {
+          semesterSelect.value = semester;
+          semesterSelect.disabled = false;
+        }
+        if (ay) {
+          aySelect.value = ay;
+          aySelect.disabled = false;
+        }
+      } else {
+        semesterSelect.value = "";
+        aySelect.value = "";
+      }
+    }
+
+    async function loadAssignments() {
+      // Toggle states
+      byId('assignment-loading-overlay').classList.remove('hidden');
+      byId('assignment-empty-state').classList.add('hidden');
+      byId('assignment-error-state').classList.add('hidden');
+      byId('assignment-table-container').classList.add('hidden');
+      byId('assignment-pagination-container').classList.add('hidden');
+
+      try {
+        const search = byId('assignment-search-input').value.trim();
+        const faculty = byId('assignment-faculty-filter').value;
+        const department = byId('assignment-dept-filter').value;
+        const branch = byId('assignment-branch-filter').value;
+        const semester = byId('assignment-semester-filter').value;
+        const academicYear = byId('assignment-ay-filter').value;
+        const status = byId('assignment-status-filter').value;
+
+        const params = new URLSearchParams();
+        params.append('page', currentPage);
+        params.append('limit', limit);
+        if (search) params.append('search', search);
+        if (faculty) params.append('faculty', faculty);
+        if (department) params.append('department', department);
+        if (branch) params.append('branch', branch);
+        if (semester) params.append('semester', semester);
+        if (academicYear) params.append('academicYear', academicYear);
+        if (status) params.append('status', status);
+
+        const res = await fetch(`${API_BASE_URL}/v1/admin/assignments?${params.toString()}`, { headers: getHeaders() });
+        const json = await res.json();
+
+        byId('assignment-loading-overlay').classList.add('hidden');
+
+        if (!json.success) {
+          throw new Error(json.message || 'Failed to fetch assignments');
+        }
+
+        assignments = json.data.assignments || [];
+        const pagination = json.data.pagination || { page: 1, pages: 1, total: 0 };
+
+        // Update statistics counter from database counts
+        const statsRes = await fetch(`${API_BASE_URL}/v1/admin/assignments?limit=10000`, { headers: getHeaders() });
+        const statsJson = await statsRes.json();
+        if (statsJson.success) {
+          const all = statsJson.data.assignments || [];
+          const activeCount = all.filter(a => a.isActive).length;
+          const inactiveCount = all.filter(a => !a.isActive).length;
+          
+          setText('stat-total-assignments', all.length);
+          setText('stat-active-assignments', activeCount);
+          setText('stat-inactive-assignments', inactiveCount);
+        }
+
+        if (assignments.length === 0) {
+          byId('assignment-empty-state').classList.remove('hidden');
+          return;
+        }
+
+        renderTable(assignments);
+
+        // Update pagination UI
+        byId('assignment-table-container').classList.remove('hidden');
+        byId('assignment-pagination-container').classList.remove('hidden');
+        setText('assignment-pagination-info', `Showing page ${pagination.page} of ${pagination.pages} (Total: ${pagination.total})`);
+        
+        byId('assignment-prev-page-btn').disabled = pagination.page <= 1;
+        byId('assignment-next-page-btn').disabled = pagination.page >= pagination.pages;
+
+      } catch (err) {
+        console.error('Error fetching assignments:', err);
+        byId('assignment-loading-overlay').classList.add('hidden');
+        byId('assignment-error-message').textContent = err.message || 'Could not fetch assignments database records.';
+        byId('assignment-error-state').classList.remove('hidden');
+      }
+    }
+
+    function renderTable(list) {
+      const tbody = byId('assignment-table-body');
+      tbody.innerHTML = list.map(item => {
+        const facultyName = item.faculty?.profile?.fullName || item.faculty?.name || 'Unknown Faculty';
+        const facultyEmail = item.faculty?.email || '—';
+        
+        const deptName = item.department?.name || '—';
+        const branchCode = item.branch?.code || '—';
+        
+        const subjectName = item.subject?.name || '—';
+        const subjectCode = item.subject?.code || '—';
+        
+        const yearSem = `Y${item.year} / S${item.semester}`;
+        const activeStatus = item.isActive;
+        const initialsVal = initials(facultyName);
+
+        const statusBadge = activeStatus 
+          ? `<span class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Active</span>`
+          : `<span class="px-2 py-0.5 rounded text-xs font-semibold bg-red-500/10 text-red-400 border border-red-500/20">Inactive</span>`;
+
+        const actionButtons = activeStatus
+          ? `<button class="edit-btn p-1.5 rounded hover:bg-slate-800 text-slate-400 hover:text-violet-400 transition-colors mr-1" data-id="${item.id}"><span class="material-icons-round text-sm">edit</span></button>
+             <button class="deactivate-btn p-1.5 rounded hover:bg-red-500/10 text-slate-500 hover:text-red-400 transition-colors" data-id="${item.id}"><span class="material-icons-round text-sm">delete_outline</span></button>`
+          : `<button class="reactivate-btn p-1.5 rounded hover:bg-emerald-500/10 text-slate-500 hover:text-emerald-400 transition-colors" data-id="${item.id}"><span class="material-icons-round text-sm">check_circle</span></button>`;
+
+        return `
+          <tr class="table-row border-t border-slate-800/40 transition-colors">
+            <td class="px-5 py-3.5">
+              <div class="flex items-center gap-3">
+                <div class="faculty-avatar" style="background: linear-gradient(135deg,#7c3aed,#4f46e5)">${escapeHtml(initialsVal)}</div>
+                <div>
+                  <p class="text-slate-200 font-semibold text-sm">${escapeHtml(facultyName)}</p>
+                  <p class="text-xs text-slate-500">${escapeHtml(facultyEmail)}</p>
+                </div>
+              </div>
+            </td>
+            <td class="px-5 py-3.5 text-slate-300">${escapeHtml(deptName)}</td>
+            <td class="px-5 py-3.5 text-slate-300 font-semibold">${escapeHtml(branchCode)}</td>
+            <td class="px-5 py-3.5">
+              <p class="text-slate-200 font-medium text-sm">${escapeHtml(subjectName)}</p>
+              <span class="text-xs font-mono text-violet-400 bg-violet-400/10 px-1.5 py-0.5 rounded">${escapeHtml(subjectCode)}</span>
+            </td>
+            <td class="px-5 py-3.5 text-center"><span class="text-xs font-semibold text-slate-300 bg-slate-700/50 px-2.5 py-1 rounded-lg">${escapeHtml(yearSem)}</span></td>
+            <td class="px-5 py-3.5 text-center text-slate-400 text-xs">${escapeHtml(item.academicYear)}</td>
+            <td class="px-5 py-3.5 text-center">${statusBadge}</td>
+            <td class="px-5 py-3.5 text-center">${actionButtons}</td>
+          </tr>
+        `;
+      }).join('');
+
+      // Wire action buttons
+      document.querySelectorAll('.edit-btn').forEach(btn => {
+        btn.addEventListener('click', () => openEditModal(btn.getAttribute('data-id')));
+      });
+
+      document.querySelectorAll('.deactivate-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          byId('deactivate-assignment-id').value = btn.getAttribute('data-id');
+          byId('deactivate-assignment-modal').classList.remove('hidden');
+        });
+      });
+
+      document.querySelectorAll('.reactivate-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          byId('reactivate-assignment-id').value = btn.getAttribute('data-id');
+          byId('reactivate-assignment-modal').classList.remove('hidden');
+        });
+      });
+    }
+
+    async function openEditModal(id) {
+      try {
+        const res = await fetch(`${API_BASE_URL}/v1/admin/assignments/${id}`, { headers: getHeaders() });
+        const json = await res.json();
+        if (!json.success) throw new Error(json.message);
+        
+        const assignment = json.data.assignment;
+        
+        byId('edit-assignment-id').value = assignment.id;
+        byId('edit-assignment-faculty').value = assignment.faculty?.id || assignment.faculty || '';
+        byId('edit-assignment-dept').value = assignment.department?.id || assignment.department || '';
+        
+        // Populate branches for department
+        const deptVal = assignment.department?.id || assignment.department || '';
+        const branchSelect = byId('edit-assignment-branch');
+        branchSelect.innerHTML = '<option value="">Select Branch</option>';
+        if (deptVal) {
+          const filteredBranches = branchesList.filter(b => b.department?.id === deptVal || b.department === deptVal);
+          filteredBranches.forEach(b => {
+            branchSelect.innerHTML += `<option value="${b.id}">${escapeHtml(b.name)} (${escapeHtml(b.code)})</option>`;
+          });
+        }
+        branchSelect.value = assignment.branch?.id || assignment.branch || '';
+
+        // Populate subjects for branch
+        const branchVal = assignment.branch?.id || assignment.branch || '';
+        const subjectSelect = byId('edit-assignment-subject');
+        subjectSelect.innerHTML = '<option value="">Select Subject</option>';
+        if (branchVal) {
+          const filteredSubjects = subjectsList.filter(s => s.branch?.id === branchVal || s.branch === branchVal);
+          filteredSubjects.forEach(s => {
+            subjectSelect.innerHTML += `<option value="${s.id}" data-semester="${s.semester}" data-ay="${s.academicYear}">${escapeHtml(s.name)} (${escapeHtml(s.code)})</option>`;
+          });
+        }
+        subjectSelect.value = assignment.subject?.id || assignment.subject || '';
+
+        byId('edit-assignment-year').value = assignment.year;
+        byId('edit-assignment-semester').value = assignment.semester;
+        byId('edit-assignment-ay').value = assignment.academicYear;
+        byId('edit-assignment-division').value = assignment.division || '';
+        byId('edit-assignment-batch').value = assignment.batch || '';
+        byId('edit-assignment-room').value = assignment.room || '';
+        byId('edit-assignment-override').checked = false;
+
+        byId('edit-assignment-modal').classList.remove('hidden');
+      } catch (err) {
+        showToast(err.message || 'Error loading assignment details', 'error');
+      }
+    }
+
+    // Modal trigger handlers
+    byId('add-assignment-trigger').addEventListener('click', () => {
+      byId('add-assignment-form').reset();
+      
+      // Reset dependent select fields
+      byId('add-assignment-branch').innerHTML = '<option value="">Select Branch</option>';
+      byId('add-assignment-branch').disabled = true;
+      
+      byId('add-assignment-subject').innerHTML = '<option value="">Select Subject</option>';
+      byId('add-assignment-subject').disabled = true;
+
+      byId('add-assignment-semester').disabled = true;
+      byId('add-assignment-ay').disabled = true;
+
+      byId('add-assignment-modal').classList.remove('hidden');
+    });
+
+    // Close Modals
+    byId('close-add-modal-btn').addEventListener('click', () => byId('add-assignment-modal').classList.add('hidden'));
+    byId('close-edit-modal-btn').addEventListener('click', () => byId('edit-assignment-modal').classList.add('hidden'));
+    byId('close-deactivate-modal-btn').addEventListener('click', () => byId('deactivate-assignment-modal').classList.add('hidden'));
+    byId('close-reactivate-modal-btn').addEventListener('click', () => byId('reactivate-assignment-modal').classList.add('hidden'));
+
+    // Dynamic Select Linkages Wire
+    byId('add-assignment-dept').addEventListener('change', () => handleDeptChange('add-assignment-dept', 'add-assignment-branch', 'add-assignment-subject'));
+    byId('edit-assignment-dept').addEventListener('change', () => handleDeptChange('edit-assignment-dept', 'edit-assignment-branch', 'edit-assignment-subject'));
+
+    byId('add-assignment-branch').addEventListener('change', () => handleBranchChange('add-assignment-branch', 'add-assignment-subject'));
+    byId('edit-assignment-branch').addEventListener('change', () => handleBranchChange('edit-assignment-branch', 'edit-assignment-subject'));
+
+    byId('add-assignment-subject').addEventListener('change', () => handleSubjectChange('add-assignment-subject', 'add-assignment-semester', 'add-assignment-ay'));
+    byId('edit-assignment-subject').addEventListener('change', () => handleSubjectChange('edit-assignment-subject', 'edit-assignment-semester', 'edit-assignment-ay'));
+
+    // Submit Create Form
+    byId('add-assignment-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const payload = {
+          faculty: byId('add-assignment-faculty').value,
+          department: byId('add-assignment-dept').value,
+          branch: byId('add-assignment-branch').value,
+          subject: byId('add-assignment-subject').value,
+          year: parseInt(byId('add-assignment-year').value),
+          semester: parseInt(byId('add-assignment-semester').value),
+          academicYear: byId('add-assignment-ay').value,
+          division: byId('add-assignment-division').value || null,
+          batch: byId('add-assignment-batch').value || null,
+          room: byId('add-assignment-room').value || null,
+          allowOutsideDepartment: byId('add-assignment-override').checked
+        };
+
+        const res = await fetch(`${API_BASE_URL}/v1/admin/assignments`, {
+          method: 'POST',
+          headers: getHeaders(),
+          body: JSON.stringify(payload)
+        });
+        const json = await res.json();
+        
+        if (!json.success) throw new Error(json.message);
+
+        showToast('Assignment created successfully!');
+        byId('add-assignment-modal').classList.add('hidden');
+        loadAssignments();
+      } catch (err) {
+        showToast(err.message || 'Error creating assignment', 'error');
+      }
+    });
+
+    // Submit Edit Form
+    byId('edit-assignment-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const id = byId('edit-assignment-id').value;
+        const payload = {
+          faculty: byId('edit-assignment-faculty').value,
+          department: byId('edit-assignment-dept').value,
+          branch: byId('edit-assignment-branch').value,
+          subject: byId('edit-assignment-subject').value,
+          year: parseInt(byId('edit-assignment-year').value),
+          semester: parseInt(byId('edit-assignment-semester').value),
+          academicYear: byId('edit-assignment-ay').value,
+          division: byId('edit-assignment-division').value || null,
+          batch: byId('edit-assignment-batch').value || null,
+          room: byId('edit-assignment-room').value || null,
+          allowOutsideDepartment: byId('edit-assignment-override').checked
+        };
+
+        const res = await fetch(`${API_BASE_URL}/v1/admin/assignments/${id}`, {
+          method: 'PUT',
+          headers: getHeaders(),
+          body: JSON.stringify(payload)
+        });
+        const json = await res.json();
+
+        if (!json.success) throw new Error(json.message);
+
+        showToast('Assignment updated successfully!');
+        byId('edit-assignment-modal').classList.add('hidden');
+        loadAssignments();
+      } catch (err) {
+        showToast(err.message || 'Error updating assignment', 'error');
+      }
+    });
+
+    // Submit Deactivate Form
+    byId('deactivate-assignment-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const id = byId('deactivate-assignment-id').value;
+        const res = await fetch(`${API_BASE_URL}/v1/admin/assignments/${id}/deactivate`, {
+          method: 'PATCH',
+          headers: getHeaders()
+        });
+        const json = await res.json();
+        
+        if (!json.success) throw new Error(json.message);
+
+        showToast('Assignment deactivated.');
+        byId('deactivate-assignment-modal').classList.add('hidden');
+        loadAssignments();
+      } catch (err) {
+        showToast(err.message || 'Error deactivating assignment', 'error');
+      }
+    });
+
+    // Submit Reactivate Form
+    byId('reactivate-assignment-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const id = byId('reactivate-assignment-id').value;
+        const res = await fetch(`${API_BASE_URL}/v1/admin/assignments/${id}/reactivate`, {
+          method: 'PATCH',
+          headers: getHeaders()
+        });
+        const json = await res.json();
+        
+        if (!json.success) throw new Error(json.message);
+
+        showToast('Assignment reactivated.');
+        byId('reactivate-assignment-modal').classList.add('hidden');
+        loadAssignments();
+      } catch (err) {
+        showToast(err.message || 'Error reactivating assignment', 'error');
+      }
+    });
+
+    // Search and Filter Events
+    let searchDebounceTimeout;
+    byId('assignment-search-input').addEventListener('input', () => {
+      clearTimeout(searchDebounceTimeout);
+      searchDebounceTimeout = setTimeout(() => {
+        currentPage = 1;
+        loadAssignments();
+      }, 300);
+    });
+
+    ['assignment-faculty-filter', 'assignment-dept-filter', 'assignment-branch-filter', 'assignment-semester-filter', 'assignment-ay-filter', 'assignment-status-filter'].forEach(id => {
+      const el = byId(id);
+      if (el) {
+        el.addEventListener('change', () => {
+          currentPage = 1;
+          loadAssignments();
+        });
+      }
+    });
+
+    byId('assignment-clear-filters').addEventListener('click', () => {
+      byId('assignment-search-input').value = "";
+      byId('assignment-faculty-filter').value = "";
+      byId('assignment-dept-filter').value = "";
+      byId('assignment-branch-filter').value = "";
+      byId('assignment-semester-filter').value = "";
+      byId('assignment-ay-filter').value = "";
+      byId('assignment-status-filter').value = "active";
+      currentPage = 1;
+      loadAssignments();
+    });
+
+    // Pagination Click events
+    byId('assignment-prev-page-btn').addEventListener('click', () => {
+      if (currentPage > 1) {
+        currentPage--;
+        loadAssignments();
+      }
+    });
+
+    byId('assignment-next-page-btn').addEventListener('click', () => {
+      currentPage++;
+      loadAssignments();
+    });
+
+    byId('assignment-retry-btn').addEventListener('click', () => {
+      loadAssignments();
+    });
+
+    // Initial load sequence
+    try {
+      const pendingRes = await fetch(`${API_BASE_URL}/v1/admin/users/pending`, { headers: getHeaders() });
+      const pendingJson = await pendingRes.json();
+      if (pendingJson.success && pendingJson.data?.pagination?.total > 0) {
+        const pBadge = byId('sidebar-pending-count');
+        if (pBadge) {
+          pBadge.textContent = pendingJson.data.pagination.total;
+          pBadge.classList.remove('hidden');
+        }
+      }
+    } catch (_err) {}
+
+    const adminFullName = personalInfo?.profile?.fullName || personalInfo?.name || 'Administrator';
+    if (byId('sidebar-avatar')) byId('sidebar-avatar').textContent = initials(adminFullName);
+    setText('sidebar-username', adminFullName);
+    setText('sidebar-email', personalInfo?.email || 'admin@attendx.test');
+
+    await loadDropdownsData();
+    await loadAssignments();
+  }
+
   function initCommonGuards() {
     const requiredRole = document.body?.dataset?.requiresRole;
     if (!requiredRole) return;
@@ -1992,6 +3367,10 @@
       await initPendingApprovalsPage();
     } else if (page === 'admin-branches') {
       await initBranchesPage();
+    } else if (page === 'admin-departments') {
+      await initDepartmentsPage();
+    } else if (page === 'admin-faculty-assignments') {
+      await initAssignmentsPage();
     } else if (page === 'admin-attendance-reports') {
       await initAttendanceReportsPage();
     }

@@ -35,14 +35,20 @@ describe('AttendX Admin Account Lifecycle Management Integration Suite', () => {
     const uri = getMongoUri('mongodb://127.0.0.1:27017/smart-attendance-test-lifecycle');
     await mongoose.connect(uri, { useNewUrlParser: true, useUnifiedTopology: true });
 
-    // Clean up collection users, audit logs & branches
+    // Clean up collection users, audit logs, branches & departments
     await User.deleteMany({});
     await AuditLog.deleteMany({});
     await mongoose.model('Branch').deleteMany({});
+    await mongoose.model('Department').deleteMany({});
+
+    // Seed dummy department
+    const Department = mongoose.model('Department');
+    const dummyDept = new Department({ name: 'Dummy Department', code: 'DUMMY' });
+    await dummyDept.save();
 
     // Seed test branch
     const Branch = mongoose.model('Branch');
-    const testBranch = new Branch({ name: 'Computer Science Engineering', code: 'CSE' });
+    const testBranch = new Branch({ name: 'Computer Science Engineering', code: 'CSE', department: dummyDept._id });
     await testBranch.save();
 
     // Helper to save user with bcrypted password

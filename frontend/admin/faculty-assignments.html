@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Faculty Assignments — AttendX</title>
+  <title>Academic Assignment Engine — AttendX</title>
   <link rel="stylesheet" href="../assets/css/admin-theme.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
@@ -26,7 +26,7 @@
     .faculty-avatar { width: 32px; height: 32px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: white; flex-shrink: 0; }
   </style>
 </head>
-<body class="bg-slate-950">
+<body class="bg-slate-950" data-page="admin-faculty-assignments">
 
   <!-- Back to Index -->
   <a href="../index.html" class="fixed top-4 right-5 z-50 text-xs text-slate-500 hover:text-slate-300 transition-colors flex items-center gap-1 bg-slate-900/80 px-3 py-1.5 rounded-lg border border-slate-800">
@@ -49,21 +49,22 @@
       <a href="pending-approvals.html" class="sidebar-link">
         <span class="material-icons-round text-[18px]">pending_actions</span>
         <span class="flex-1">Pending Approvals</span>
-        <span class="text-xs font-bold px-1.5 py-0.5 rounded-md bg-red-500/20 text-red-400 border border-red-500/30">3</span>
+        <span id="sidebar-pending-count" class="text-xs font-bold px-1.5 py-0.5 rounded-md bg-red-500/20 text-red-400 border border-red-500/30 hidden">0</span>
       </a>
-      <a href="subjects.html" class="sidebar-link"><span class="material-icons-round text-[18px]">menu_book</span> Subjects</a>
+      <a href="departments.html" class="sidebar-link"><span class="material-icons-round text-[18px]">business</span> Departments</a>
       <a href="branches.html" class="sidebar-link"><span class="material-icons-round text-[18px]">account_tree</span> Branches</a>
-      <a href="faculty-assignments.html" class="sidebar-link active"><span class="material-icons-round text-[18px]">assignment_ind</span> Faculty Assignments</a>
+      <a href="subjects.html" class="sidebar-link"><span class="material-icons-round text-[18px]">menu_book</span> Subjects</a>
+      <a href="faculty-assignments.html" class="sidebar-link active"><span class="material-icons-round text-[18px]">assignment_ind</span> Assignment Engine</a>
       <a href="attendance-reports.html" class="sidebar-link"><span class="material-icons-round text-[18px]">bar_chart</span> Attendance Reports</a>
     </nav>
     <div class="p-4 border-t border-slate-800">
       <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl flex items-center justify-center text-sm font-bold text-white flex-shrink-0" style="background: linear-gradient(135deg,#7c3aed,#4f46e5)">RK</div>
+        <div id="sidebar-avatar" class="w-9 h-9 rounded-xl flex items-center justify-center text-sm font-bold text-white flex-shrink-0" style="background: linear-gradient(135deg,#7c3aed,#4f46e5)">A</div>
         <div class="flex-1 min-w-0">
-          <p class="text-sm font-semibold text-slate-200 truncate">Rajesh Kumar</p>
-          <p class="text-xs text-slate-500 truncate">admin@techno.edu</p>
+          <p id="sidebar-username" class="text-sm font-semibold text-slate-200 truncate">Administrator</p>
+          <p id="sidebar-email" class="text-xs text-slate-500 truncate">admin@attendx.test</p>
         </div>
-        <button class="text-slate-500 hover:text-red-400 transition-colors"><span class="material-icons-round text-[18px]">logout</span></button>
+        <button id="logout-btn" class="text-slate-500 hover:text-red-400 transition-colors"><span class="material-icons-round text-[18px]">logout</span></button>
       </div>
     </div>
   </aside>
@@ -74,319 +75,399 @@
     <div class="flex items-center justify-between mb-7">
       <div>
         <div class="flex items-center gap-2 text-xs text-slate-500 mb-2">
-          <span>Admin</span><span class="material-icons-round text-[12px]">chevron_right</span><span class="text-slate-400">Faculty Assignments</span>
+          <span>Admin</span><span class="material-icons-round text-[12px]">chevron_right</span><span class="text-slate-400">Academic Assignment Engine</span>
         </div>
-        <h1 class="text-2xl font-bold text-slate-100">Subject Assignments</h1>
-        <p class="text-slate-400 text-sm mt-1">Assign subjects to faculty members across branches and semesters</p>
+        <h1 class="text-2xl font-bold text-slate-100">Academic Assignment Engine</h1>
+        <p class="text-slate-400 text-sm mt-1">Configure and manage active teaching responsibilities and subject mappings</p>
       </div>
-      <div class="flex items-center gap-3">
-        <div class="px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2" style="background: rgba(124,58,237,0.1); border: 1px solid rgba(124,58,237,0.25); color: #a78bfa">
-          <span class="material-icons-round text-[16px]">assignment_ind</span>
-          6 Active Assignments
+      <button id="add-assignment-trigger" class="btn-primary flex items-center gap-2 px-5 py-2.5 rounded-xl text-white font-semibold text-sm">
+        <span class="material-icons-round text-[18px]">add</span> Add Assignment
+      </button>
+    </div>
+
+    <!-- Stats summary row -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+      <div class="card p-5 flex items-center gap-4">
+        <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-violet-500/10 border border-violet-500/25">
+          <span class="material-icons-round text-violet-400 text-2xl">assignment</span>
+        </div>
+        <div>
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Assignments</p>
+          <h3 id="stat-total-assignments" class="text-2xl font-bold text-slate-200 mt-0.5">0</h3>
+        </div>
+      </div>
+      <div class="card p-5 flex items-center gap-4">
+        <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-emerald-500/10 border border-emerald-500/25">
+          <span class="material-icons-round text-emerald-400 text-2xl">check_circle</span>
+        </div>
+        <div>
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active Assignments</p>
+          <h3 id="stat-active-assignments" class="text-2xl font-bold text-slate-200 mt-0.5">0</h3>
+        </div>
+      </div>
+      <div class="card p-5 flex items-center gap-4">
+        <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-red-500/10 border border-red-500/25">
+          <span class="material-icons-round text-red-400 text-2xl">cancel</span>
+        </div>
+        <div>
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Inactive Assignments</p>
+          <h3 id="stat-inactive-assignments" class="text-2xl font-bold text-slate-200 mt-0.5">0</h3>
         </div>
       </div>
     </div>
 
-    <!-- Filters -->
+    <!-- Filters Row -->
     <div class="card p-4 mb-6 fade-in">
-      <div class="flex items-center gap-3 flex-wrap">
-        <div class="relative flex-1 min-w-48">
+      <div class="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-8 gap-3 items-center">
+        <!-- Search bar -->
+        <div class="relative md:col-span-2 lg:col-span-2">
           <span class="material-icons-round absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-[18px]">search</span>
-          <input type="text" class="input-field pl-9 py-2.5" placeholder="Search faculty...">
+          <input id="assignment-search-input" type="text" class="input-field pl-9" placeholder="Search faculty/subject...">
         </div>
-        <select class="input-field w-36 py-2.5">
-          <option>All Branches</option>
-          <option>CSE</option>
-          <option>IT</option>
-          <option>ECE</option>
+        
+        <!-- Faculty filter -->
+        <select id="assignment-faculty-filter" class="input-field">
+          <option value="">All Faculty</option>
         </select>
-        <select class="input-field w-28 py-2.5">
-          <option>All Years</option>
-          <option selected>Year 2</option>
-          <option>Year 3</option>
-          <option>Year 4</option>
+
+        <!-- Department filter -->
+        <select id="assignment-dept-filter" class="input-field">
+          <option value="">All Depts</option>
         </select>
-        <select class="input-field w-32 py-2.5">
-          <option>All Sems</option>
-          <option>Sem 3</option>
-          <option>Sem 4</option>
+
+        <!-- Branch filter -->
+        <select id="assignment-branch-filter" class="input-field">
+          <option value="">All Branches</option>
         </select>
-        <button class="btn-primary flex items-center gap-2 px-5 py-2.5 rounded-xl text-white font-semibold text-sm">
-          <span class="material-icons-round text-[16px]">filter_list</span> Filter
-        </button>
-        <button class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-400 border border-slate-700 hover:border-slate-600 transition-colors">
-          <span class="material-icons-round text-[16px]">clear</span> Clear
+
+        <!-- Semester filter -->
+        <select id="assignment-semester-filter" class="input-field">
+          <option value="">All Sems</option>
+          <option value="1">Sem 1</option>
+          <option value="2">Sem 2</option>
+          <option value="3">Sem 3</option>
+          <option value="4">Sem 4</option>
+          <option value="5">Sem 5</option>
+          <option value="6">Sem 6</option>
+          <option value="7">Sem 7</option>
+          <option value="8">Sem 8</option>
+        </select>
+
+        <!-- Academic Year filter -->
+        <select id="assignment-ay-filter" class="input-field">
+          <option value="">All Sessions</option>
+        </select>
+
+        <!-- Status filter -->
+        <select id="assignment-status-filter" class="input-field">
+          <option value="">All Status</option>
+          <option value="active" selected>Active Only</option>
+          <option value="inactive">Inactive Only</option>
+        </select>
+      </div>
+      <div class="flex justify-end gap-2 mt-3 pt-3 border-t border-slate-800/40">
+        <button id="assignment-clear-filters" class="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold text-slate-400 border border-slate-700 hover:border-slate-600 transition-colors">
+          <span class="material-icons-round text-sm">clear</span> Clear Filters
         </button>
       </div>
+    </div>
+
+    <!-- Status States -->
+    <div id="assignment-loading-overlay" class="py-20 flex flex-col items-center justify-center hidden">
+      <div class="w-12 h-12 rounded-full border-4 border-violet-500/20 border-t-violet-500 animate-spin mb-4"></div>
+      <p class="text-sm text-slate-400">Loading assignments...</p>
+    </div>
+
+    <div id="assignment-empty-state" class="py-20 flex flex-col items-center justify-center text-center hidden">
+      <div class="w-16 h-16 rounded-2xl bg-slate-900 flex items-center justify-center mb-4 border border-slate-800">
+        <span class="material-icons-round text-slate-500 text-3xl">assignment_ind</span>
+      </div>
+      <h3 class="text-lg font-bold text-slate-200">No Assignments Found</h3>
+      <p class="text-xs text-slate-500 mt-1 max-w-xs">No active assignments match your search or filter configuration.</p>
+    </div>
+
+    <div id="assignment-error-state" class="py-20 flex flex-col items-center justify-center text-center hidden">
+      <div class="w-16 h-16 rounded-2xl bg-red-500/10 flex items-center justify-center mb-4 border border-red-500/20">
+        <span class="material-icons-round text-red-400 text-3xl">warning</span>
+      </div>
+      <h3 class="text-lg font-bold text-slate-200">Failed to Load</h3>
+      <p id="assignment-error-message" class="text-xs text-red-400 mt-1 max-w-xs">Could not fetch assignments database records.</p>
+      <button id="assignment-retry-btn" class="mt-4 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 rounded-lg border border-slate-700">Retry</button>
     </div>
 
     <!-- Assignments Table -->
-    <div class="card overflow-hidden mb-6 fade-in">
-      <div class="px-5 py-4 flex items-center justify-between" style="border-bottom: 1px solid rgba(148,163,184,0.08)">
-        <h3 class="text-sm font-bold text-slate-200">Current Assignments</h3>
-        <button class="flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200 transition-colors">
-          <span class="material-icons-round text-[14px]">download</span> Export
-        </button>
-      </div>
+    <div id="assignment-table-container" class="card overflow-hidden mb-6 fade-in hidden">
       <table class="w-full text-sm">
         <thead>
           <tr style="background: rgba(15,23,42,0.6); border-bottom: 1px solid rgba(148,163,184,0.08)">
             <th class="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Faculty</th>
-            <th class="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Subject</th>
-            <th class="text-center px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Branch</th>
+            <th class="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Department</th>
+            <th class="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Branch / Program</th>
+            <th class="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Subject Mapping</th>
             <th class="text-center px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Year/Sem</th>
-            <th class="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Assigned By</th>
-            <th class="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Date</th>
-            <th class="text-center px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Action</th>
+            <th class="text-center px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Academic Session</th>
+            <th class="text-center px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+            <th class="text-center px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
           </tr>
         </thead>
-        <tbody>
-          <!-- Row 1 -->
-          <tr class="table-row border-t border-slate-800/40 transition-colors">
-            <td class="px-5 py-4">
-              <div class="flex items-center gap-3">
-                <div class="faculty-avatar" style="background: linear-gradient(135deg,#7c3aed,#4f46e5)">PS</div>
-                <div>
-                  <p class="text-slate-200 font-semibold text-sm">Dr. Priya Sharma</p>
-                  <p class="text-xs text-slate-500">CS Dept.</p>
-                </div>
-              </div>
-            </td>
-            <td class="px-5 py-4">
-              <p class="text-slate-200 font-medium text-sm">Data Structures</p>
-              <span class="text-xs font-mono text-violet-400 bg-violet-400/10 px-1.5 py-0.5 rounded">CS201</span>
-            </td>
-            <td class="px-5 py-4 text-center"><span class="text-xs font-semibold text-blue-400 bg-blue-400/10 px-2 py-1 rounded-md">CSE</span></td>
-            <td class="px-5 py-4 text-center">
-              <span class="text-xs font-semibold text-slate-300 bg-slate-700/50 px-2.5 py-1 rounded-lg">Y2 / S3</span>
-            </td>
-            <td class="px-5 py-4">
-              <div class="flex items-center gap-2">
-                <div class="w-5 h-5 rounded flex items-center justify-center text-[9px] font-bold text-white" style="background: linear-gradient(135deg,#7c3aed,#4f46e5)">RK</div>
-                <span class="text-xs text-slate-400">Admin</span>
-              </div>
-            </td>
-            <td class="px-5 py-4 text-xs text-slate-500">12 Jan 2026</td>
-            <td class="px-5 py-4 text-center">
-              <button class="p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-400/10 transition-colors">
-                <span class="material-icons-round text-[18px]">delete_outline</span>
-              </button>
-            </td>
-          </tr>
-          <!-- Row 2 -->
-          <tr class="table-row border-t border-slate-800/40 transition-colors">
-            <td class="px-5 py-4">
-              <div class="flex items-center gap-3">
-                <div class="faculty-avatar" style="background: linear-gradient(135deg,#7c3aed,#4f46e5)">PS</div>
-                <div>
-                  <p class="text-slate-200 font-semibold text-sm">Dr. Priya Sharma</p>
-                  <p class="text-xs text-slate-500">CS Dept.</p>
-                </div>
-              </div>
-            </td>
-            <td class="px-5 py-4">
-              <p class="text-slate-200 font-medium text-sm">Algorithms</p>
-              <span class="text-xs font-mono text-violet-400 bg-violet-400/10 px-1.5 py-0.5 rounded">CS202</span>
-            </td>
-            <td class="px-5 py-4 text-center"><span class="text-xs font-semibold text-blue-400 bg-blue-400/10 px-2 py-1 rounded-md">CSE</span></td>
-            <td class="px-5 py-4 text-center"><span class="text-xs font-semibold text-slate-300 bg-slate-700/50 px-2.5 py-1 rounded-lg">Y2 / S4</span></td>
-            <td class="px-5 py-4">
-              <div class="flex items-center gap-2">
-                <div class="w-5 h-5 rounded flex items-center justify-center text-[9px] font-bold text-white" style="background: linear-gradient(135deg,#7c3aed,#4f46e5)">RK</div>
-                <span class="text-xs text-slate-400">Admin</span>
-              </div>
-            </td>
-            <td class="px-5 py-4 text-xs text-slate-500">12 Jan 2026</td>
-            <td class="px-5 py-4 text-center">
-              <button class="p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-400/10 transition-colors"><span class="material-icons-round text-[18px]">delete_outline</span></button>
-            </td>
-          </tr>
-          <!-- Row 3 -->
-          <tr class="table-row border-t border-slate-800/40 transition-colors">
-            <td class="px-5 py-4">
-              <div class="flex items-center gap-3">
-                <div class="faculty-avatar" style="background: linear-gradient(135deg,#0ea5e9,#6366f1)">AM</div>
-                <div>
-                  <p class="text-slate-200 font-semibold text-sm">Prof. Arjun Mehta</p>
-                  <p class="text-xs text-slate-500">IT Dept.</p>
-                </div>
-              </div>
-            </td>
-            <td class="px-5 py-4">
-              <p class="text-slate-200 font-medium text-sm">Operating Systems</p>
-              <span class="text-xs font-mono text-violet-400 bg-violet-400/10 px-1.5 py-0.5 rounded">CS204</span>
-            </td>
-            <td class="px-5 py-4 text-center"><span class="text-xs font-semibold text-blue-400 bg-blue-400/10 px-2 py-1 rounded-md">CSE</span></td>
-            <td class="px-5 py-4 text-center"><span class="text-xs font-semibold text-slate-300 bg-slate-700/50 px-2.5 py-1 rounded-lg">Y2 / S4</span></td>
-            <td class="px-5 py-4">
-              <div class="flex items-center gap-2">
-                <div class="w-5 h-5 rounded flex items-center justify-center text-[9px] font-bold text-white" style="background: linear-gradient(135deg,#7c3aed,#4f46e5)">RK</div>
-                <span class="text-xs text-slate-400">Admin</span>
-              </div>
-            </td>
-            <td class="px-5 py-4 text-xs text-slate-500">15 Jan 2026</td>
-            <td class="px-5 py-4 text-center">
-              <button class="p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-400/10 transition-colors"><span class="material-icons-round text-[18px]">delete_outline</span></button>
-            </td>
-          </tr>
-          <!-- Row 4 -->
-          <tr class="table-row border-t border-slate-800/40 transition-colors">
-            <td class="px-5 py-4">
-              <div class="flex items-center gap-3">
-                <div class="faculty-avatar" style="background: linear-gradient(135deg,#0ea5e9,#6366f1)">AM</div>
-                <div>
-                  <p class="text-slate-200 font-semibold text-sm">Prof. Arjun Mehta</p>
-                  <p class="text-xs text-slate-500">IT Dept.</p>
-                </div>
-              </div>
-            </td>
-            <td class="px-5 py-4">
-              <p class="text-slate-200 font-medium text-sm">Computer Networks</p>
-              <span class="text-xs font-mono text-violet-400 bg-violet-400/10 px-1.5 py-0.5 rounded">CS205</span>
-            </td>
-            <td class="px-5 py-4 text-center"><span class="text-xs font-semibold text-blue-400 bg-blue-400/10 px-2 py-1 rounded-md">CSE</span></td>
-            <td class="px-5 py-4 text-center"><span class="text-xs font-semibold text-slate-300 bg-slate-700/50 px-2.5 py-1 rounded-lg">Y2 / S4</span></td>
-            <td class="px-5 py-4">
-              <div class="flex items-center gap-2">
-                <div class="w-5 h-5 rounded flex items-center justify-center text-[9px] font-bold text-white" style="background: linear-gradient(135deg,#7c3aed,#4f46e5)">RK</div>
-                <span class="text-xs text-slate-400">Admin</span>
-              </div>
-            </td>
-            <td class="px-5 py-4 text-xs text-slate-500">15 Jan 2026</td>
-            <td class="px-5 py-4 text-center">
-              <button class="p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-400/10 transition-colors"><span class="material-icons-round text-[18px]">delete_outline</span></button>
-            </td>
-          </tr>
-          <!-- Row 5 -->
-          <tr class="table-row border-t border-slate-800/40 transition-colors">
-            <td class="px-5 py-4">
-              <div class="flex items-center gap-3">
-                <div class="faculty-avatar" style="background: linear-gradient(135deg,#f59e0b,#ef4444)">KR</div>
-                <div>
-                  <p class="text-slate-200 font-semibold text-sm">Dr. Kavita Rao</p>
-                  <p class="text-xs text-slate-500">CS Dept.</p>
-                </div>
-              </div>
-            </td>
-            <td class="px-5 py-4">
-              <p class="text-slate-200 font-medium text-sm">Database Systems</p>
-              <span class="text-xs font-mono text-violet-400 bg-violet-400/10 px-1.5 py-0.5 rounded">CS203</span>
-            </td>
-            <td class="px-5 py-4 text-center"><span class="text-xs font-semibold text-blue-400 bg-blue-400/10 px-2 py-1 rounded-md">CSE</span></td>
-            <td class="px-5 py-4 text-center"><span class="text-xs font-semibold text-slate-300 bg-slate-700/50 px-2.5 py-1 rounded-lg">Y2 / S3</span></td>
-            <td class="px-5 py-4">
-              <div class="flex items-center gap-2">
-                <div class="w-5 h-5 rounded flex items-center justify-center text-[9px] font-bold text-white" style="background: linear-gradient(135deg,#7c3aed,#4f46e5)">RK</div>
-                <span class="text-xs text-slate-400">Admin</span>
-              </div>
-            </td>
-            <td class="px-5 py-4 text-xs text-slate-500">18 Jan 2026</td>
-            <td class="px-5 py-4 text-center">
-              <button class="p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-400/10 transition-colors"><span class="material-icons-round text-[18px]">delete_outline</span></button>
-            </td>
-          </tr>
-          <!-- Row 6 -->
-          <tr class="table-row border-t border-slate-800/40 transition-colors">
-            <td class="px-5 py-4">
-              <div class="flex items-center gap-3">
-                <div class="faculty-avatar" style="background: linear-gradient(135deg,#f59e0b,#ef4444)">KR</div>
-                <div>
-                  <p class="text-slate-200 font-semibold text-sm">Dr. Kavita Rao</p>
-                  <p class="text-xs text-slate-500">CS Dept.</p>
-                </div>
-              </div>
-            </td>
-            <td class="px-5 py-4">
-              <p class="text-slate-200 font-medium text-sm">Web Technologies</p>
-              <span class="text-xs font-mono text-teal-400 bg-teal-400/10 px-1.5 py-0.5 rounded">IT201</span>
-            </td>
-            <td class="px-5 py-4 text-center"><span class="text-xs font-semibold text-teal-400 bg-teal-400/10 px-2 py-1 rounded-md">IT</span></td>
-            <td class="px-5 py-4 text-center"><span class="text-xs font-semibold text-slate-300 bg-slate-700/50 px-2.5 py-1 rounded-lg">Y2 / S3</span></td>
-            <td class="px-5 py-4">
-              <div class="flex items-center gap-2">
-                <div class="w-5 h-5 rounded flex items-center justify-center text-[9px] font-bold text-white" style="background: linear-gradient(135deg,#7c3aed,#4f46e5)">RK</div>
-                <span class="text-xs text-slate-400">Admin</span>
-              </div>
-            </td>
-            <td class="px-5 py-4 text-xs text-slate-500">18 Jan 2026</td>
-            <td class="px-5 py-4 text-center">
-              <button class="p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-400/10 transition-colors"><span class="material-icons-round text-[18px]">delete_outline</span></button>
-            </td>
-          </tr>
+        <tbody id="assignment-table-body">
+          <!-- Dynamically populated rows -->
         </tbody>
       </table>
     </div>
 
-    <!-- New Assignment Card -->
-    <div class="card p-6 fade-in">
-      <div class="flex items-center gap-3 mb-5">
-        <div class="w-9 h-9 rounded-xl flex items-center justify-center" style="background: rgba(124,58,237,0.15)">
-          <span class="material-icons-round text-violet-400 text-[18px]">add_task</span>
-        </div>
-        <div>
-          <h3 class="text-base font-bold text-slate-100">New Assignment</h3>
-          <p class="text-xs text-slate-500">Assign a subject to a faculty member</p>
-        </div>
+    <!-- Pagination controls -->
+    <div id="assignment-pagination-container" class="card px-5 py-4 flex items-center justify-between bg-slate-900/30 hidden">
+      <span id="assignment-pagination-info" class="text-xs text-slate-500">Showing page 1 of 1</span>
+      <div class="flex items-center gap-1.5">
+        <button id="assignment-prev-page-btn" class="px-3 py-1.5 rounded-lg text-xs text-slate-400 border border-slate-800 hover:border-slate-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">Previous</button>
+        <button id="assignment-next-page-btn" class="px-3 py-1.5 rounded-lg text-xs text-slate-400 border border-slate-800 hover:border-slate-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">Next</button>
       </div>
-      <div class="grid grid-cols-2 gap-4 mb-4">
-        <div>
-          <label class="block text-xs font-semibold text-slate-400 mb-1.5">Select Faculty <span class="text-red-400">*</span></label>
-          <select class="input-field">
-            <option value="">Choose faculty member...</option>
-            <option>Dr. Priya Sharma</option>
-            <option>Prof. Arjun Mehta</option>
-            <option>Dr. Kavita Rao</option>
-            <option>Dr. Rahul Gupta</option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-400 mb-1.5">Select Subject <span class="text-red-400">*</span></label>
-          <select class="input-field">
-            <option value="">Choose subject...</option>
-            <option>Data Structures (CS201)</option>
-            <option>Algorithms (CS202)</option>
-            <option>Database Systems (CS203)</option>
-            <option>Operating Systems (CS204)</option>
-            <option>Computer Networks (CS205)</option>
-            <option>Web Technologies (IT201)</option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-400 mb-1.5">Branch <span class="text-red-400">*</span></label>
-          <select class="input-field">
-            <option value="">Select Branch</option>
-            <option>CSE</option>
-            <option>IT</option>
-            <option>ECE</option>
-          </select>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Year <span class="text-red-400">*</span></label>
-            <select class="input-field">
-              <option>Year 1</option>
-              <option selected>Year 2</option>
-              <option>Year 3</option>
-              <option>Year 4</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Semester <span class="text-red-400">*</span></label>
-            <select class="input-field">
-              <option>Sem 1</option>
-              <option>Sem 2</option>
-              <option selected>Sem 3</option>
-              <option>Sem 4</option>
-            </select>
-          </div>
-        </div>
-      </div>
-      <button class="btn-primary flex items-center gap-2 px-6 py-3 rounded-xl text-white font-bold text-sm">
-        <span class="material-icons-round text-[18px]">assignment_turned_in</span>
-        Assign Subject
-      </button>
     </div>
   </main>
 
+  <!-- Add Assignment Modal -->
+  <div id="add-assignment-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm hidden">
+    <div class="card w-[480px] p-6 shadow-2xl relative fade-in">
+      <h3 class="text-lg font-bold text-slate-100 mb-2">Create Academic Assignment</h3>
+      <p class="text-xs text-slate-500 mb-5">Assign teaching responsibilities to a faculty member.</p>
+      
+      <form id="add-assignment-form" class="space-y-4">
+        <div class="grid grid-cols-2 gap-4">
+          <div class="col-span-2">
+            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Select Faculty Member <span class="text-red-400">*</span></label>
+            <select id="add-assignment-faculty" class="input-field" required>
+              <option value="">Choose faculty...</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Department <span class="text-red-400">*</span></label>
+            <select id="add-assignment-dept" class="input-field" required>
+              <option value="">Select Department</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Branch / Program <span class="text-red-400">*</span></label>
+            <select id="add-assignment-branch" class="input-field" required disabled>
+              <option value="">Select Branch</option>
+            </select>
+          </div>
+
+          <div class="col-span-2">
+            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Subject <span class="text-red-400">*</span></label>
+            <select id="add-assignment-subject" class="input-field" required disabled>
+              <option value="">Select Subject</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Academic Year Index <span class="text-red-400">*</span></label>
+            <select id="add-assignment-year" class="input-field" required>
+              <option value="">Select Year</option>
+              <option value="1">Year 1</option>
+              <option value="2">Year 2</option>
+              <option value="3">Year 3</option>
+              <option value="4">Year 4</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Semester <span class="text-red-400">*</span></label>
+            <select id="add-assignment-semester" class="input-field" required disabled>
+              <option value="">Select Semester</option>
+              <option value="1">Sem 1</option>
+              <option value="2">Sem 2</option>
+              <option value="3">Sem 3</option>
+              <option value="4">Sem 4</option>
+              <option value="5">Sem 5</option>
+              <option value="6">Sem 6</option>
+              <option value="7">Sem 7</option>
+              <option value="8">Sem 8</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Academic Year Session <span class="text-red-400">*</span></label>
+            <select id="add-assignment-ay" class="input-field" required disabled>
+              <option value="">Select Session</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Room Placeholders</label>
+            <input id="add-assignment-room" type="text" class="input-field" placeholder="e.g. Room 402">
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Division Placeholder</label>
+            <input id="add-assignment-division" type="text" class="input-field" placeholder="e.g. Division A">
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Batch Placeholder</label>
+            <input id="add-assignment-batch" type="text" class="input-field" placeholder="e.g. Batch 2">
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 py-2">
+          <input id="add-assignment-override" type="checkbox" class="w-4 h-4 rounded bg-slate-900 border-slate-700 text-violet-600 focus:ring-violet-500">
+          <label for="add-assignment-override" class="text-xs text-slate-400 font-semibold cursor-pointer">Allow cross-department teaching assignment</label>
+        </div>
+        
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+          <button id="close-add-modal-btn" type="button" class="px-4 py-2 rounded-lg text-xs text-slate-400 border border-slate-700 hover:border-slate-600 transition-colors">Cancel</button>
+          <button type="submit" class="btn-primary px-5 py-2 rounded-lg text-xs text-white font-semibold flex items-center gap-1.5">
+            <span class="material-icons-round text-sm">save</span> Save Assignment
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Assignment Modal -->
+  <div id="edit-assignment-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm hidden">
+    <div class="card w-[480px] p-6 shadow-2xl relative fade-in">
+      <h3 class="text-lg font-bold text-slate-100 mb-2">Edit Academic Assignment</h3>
+      <p class="text-xs text-slate-500 mb-5">Update teaching responsibility configuration settings.</p>
+      
+      <form id="edit-assignment-form" class="space-y-4">
+        <input id="edit-assignment-id" type="hidden">
+        <div class="grid grid-cols-2 gap-4">
+          <div class="col-span-2">
+            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Select Faculty Member <span class="text-red-400">*</span></label>
+            <select id="edit-assignment-faculty" class="input-field" required>
+              <option value="">Choose faculty...</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Department <span class="text-red-400">*</span></label>
+            <select id="edit-assignment-dept" class="input-field" required>
+              <option value="">Select Department</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Branch / Program <span class="text-red-400">*</span></label>
+            <select id="edit-assignment-branch" class="input-field" required>
+              <option value="">Select Branch</option>
+            </select>
+          </div>
+
+          <div class="col-span-2">
+            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Subject <span class="text-red-400">*</span></label>
+            <select id="edit-assignment-subject" class="input-field" required>
+              <option value="">Select Subject</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Academic Year Index <span class="text-red-400">*</span></label>
+            <select id="edit-assignment-year" class="input-field" required>
+              <option value="">Select Year</option>
+              <option value="1">Year 1</option>
+              <option value="2">Year 2</option>
+              <option value="3">Year 3</option>
+              <option value="4">Year 4</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Semester <span class="text-red-400">*</span></label>
+            <select id="edit-assignment-semester" class="input-field" required>
+              <option value="">Select Semester</option>
+              <option value="1">Sem 1</option>
+              <option value="2">Sem 2</option>
+              <option value="3">Sem 3</option>
+              <option value="4">Sem 4</option>
+              <option value="5">Sem 5</option>
+              <option value="6">Sem 6</option>
+              <option value="7">Sem 7</option>
+              <option value="8">Sem 8</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Academic Year Session <span class="text-red-400">*</span></label>
+            <select id="edit-assignment-ay" class="input-field" required>
+              <option value="">Select Session</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Room Placeholders</label>
+            <input id="edit-assignment-room" type="text" class="input-field" placeholder="Room location">
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Division Placeholder</label>
+            <input id="edit-assignment-division" type="text" class="input-field" placeholder="e.g. Division A">
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Batch Placeholder</label>
+            <input id="edit-assignment-batch" type="text" class="input-field" placeholder="e.g. Batch 2">
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 py-2">
+          <input id="edit-assignment-override" type="checkbox" class="w-4 h-4 rounded bg-slate-900 border-slate-700 text-violet-600 focus:ring-violet-500">
+          <label for="edit-assignment-override" class="text-xs text-slate-400 font-semibold cursor-pointer">Allow cross-department teaching assignment</label>
+        </div>
+        
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+          <button id="close-edit-modal-btn" type="button" class="px-4 py-2 rounded-lg text-xs text-slate-400 border border-slate-700 hover:border-slate-600 transition-colors">Cancel</button>
+          <button type="submit" class="btn-primary px-5 py-2 rounded-lg text-xs text-white font-semibold flex items-center gap-1.5">
+            <span class="material-icons-round text-sm">save</span> Update Assignment
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Deactivate Assignment Modal -->
+  <div id="deactivate-assignment-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm hidden">
+    <div class="card w-96 p-6 shadow-2xl relative fade-in text-center">
+      <div class="w-14 h-14 rounded-full bg-red-500/10 border border-red-500/20 flex items-center justify-center mx-auto mb-4 text-red-500">
+        <span class="material-icons-round text-3xl">warning</span>
+      </div>
+      <h3 class="text-lg font-bold text-slate-100 mb-2">Deactivate Assignment?</h3>
+      <p class="text-xs text-slate-400 mb-6">Are you sure you want to soft-delete/deactivate this teaching responsibility? The faculty member will not be able to mark attendance for this subject until reactivated.</p>
+      
+      <form id="deactivate-assignment-form">
+        <input id="deactivate-assignment-id" type="hidden">
+        <div class="flex gap-3 justify-center">
+          <button id="close-deactivate-modal-btn" type="button" class="flex-1 py-2.5 rounded-lg text-xs font-bold text-slate-400 border border-slate-700 hover:border-slate-600 transition-colors">Cancel</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-lg text-xs font-bold text-white bg-red-600 hover:bg-red-500 transition-colors">Deactivate</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Reactivate Assignment Modal -->
+  <div id="reactivate-assignment-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm hidden">
+    <div class="card w-96 p-6 shadow-2xl relative fade-in text-center">
+      <div class="w-14 h-14 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mx-auto mb-4 text-emerald-400">
+        <span class="material-icons-round text-3xl">check_circle</span>
+      </div>
+      <h3 class="text-lg font-bold text-slate-100 mb-2">Reactivate Assignment?</h3>
+      <p class="text-xs text-slate-400 mb-6">Reactivating this subject mapping will allow the faculty member to manage lecture sessions and mark student attendance immediately.</p>
+      
+      <form id="reactivate-assignment-form">
+        <input id="reactivate-assignment-id" type="hidden">
+        <div class="flex gap-3 justify-center">
+          <button id="close-reactivate-modal-btn" type="button" class="flex-1 py-2.5 rounded-lg text-xs font-bold text-slate-400 border border-slate-700 hover:border-slate-600 transition-colors">Cancel</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-lg text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors">Reactivate</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Shared Notification Toast -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2"></div>
+
+  <script src="../assets/js/attendx-prototype.js"></script>
 </body>
 </html>

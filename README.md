@@ -188,6 +188,12 @@ All endpoints require JWT authorization in the header except auth endpoints:
   * `GET /api/v1/admin/dashboard` - Stats summaries
   * `GET /api/v1/admin/users` - User profiles list
   * `POST /api/v1/admin/users` - Whitelist email address
+  * `GET /api/v1/admin/assignments` - Search, filter, and paginate academic assignments
+  * `GET /api/v1/admin/assignments/:id` - View detailed assignment information
+  * `POST /api/v1/admin/assignments` - Create new academic assignment mapping
+  * `PUT /api/v1/admin/assignments/:id` - Update assignment mapping config
+  * `PATCH /api/v1/admin/assignments/:id/deactivate` - Soft-deactivate teaching assignment
+  * `PATCH /api/v1/admin/assignments/:id/reactivate` - Reactivate teaching assignment
 * **Faculty Routes:**
   * `GET /api/v1/faculty/subjects` - List assigned classes
   * `POST /api/v1/faculty/attendance` - Manual attendance override
