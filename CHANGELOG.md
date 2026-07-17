@@ -46,3 +46,12 @@
 - Integrated `AuditLog` writes for create, update, deactivation, and reactivation events.
 - Transformed the static `faculty-assignments.html` into a fully dynamic glassmorphic Assignment Engine dashboard in the frontend.
 - Created integration test suite `backend/tests/integration/assignmentManagement.test.js`, achieving 100% test passing success across all 123 system-wide tests.
+
+## v2.0.0-alpha.7 — Reports & Analytics (Sprint 2.6)
+- Implemented fully optimized MongoDB aggregation pipeline endpoints for user role distribution, departments, assignments, registrations, approvals, rejections, and health status.
+- Designed dependency-free CSV generation utility `backend/utils/csvExporter.js` supporting proper cell escaping and secure column mappings.
+- Mounted REST endpoints under `/api/v1/admin/reports` with strict role-based access control protecting student and faculty data.
+- Built reports control panel `frontend/admin/reports.html` featuring high-fidelity tabs (Users, Academic, Assignments, Lifecycle, System) with paginated list grids, search bar, dropdown filters, and direct CSV downloading.
+- Updated `frontend/admin/dashboard.html` to populate 13 summary stats cards dynamically from MongoDB and render 4 customized analytics charts with CSS progress ratios.
+- Added comprehensive integration test suite `reportAnalytics.test.js`, bringing the total system passing tests to 138.
+

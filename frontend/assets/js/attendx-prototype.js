@@ -486,69 +486,137 @@
     }
 
     try {
-      const response = await apiFetch('/admin/dashboard');
-      const stats = response.data?.stats || {};
-      const user = response.data?.user || {};
-      const recentActivity = response.data?.recentActivity || [];
-
-      setText('dashboard-user-name', user.name || 'Administrator');
-      setText('dashboard-student-count', stats.students ?? 0);
-      setText('dashboard-faculty-count', stats.faculty ?? 0);
-      setText('dashboard-pending-count', stats.pendingApprovals ?? 0);
-      setText('dashboard-locked-count', stats.lockedAccounts ?? 0);
-      setText('dashboard-face-count', stats.faceRegisteredUsers ?? 0);
-      setText('dashboard-active-count', stats.activeUsers ?? 0);
-      setText('dashboard-new-count', stats.recentRegistrations ?? 0);
-      setText('dashboard-total-users', stats.totalUsers ?? 0);
-      setText('dashboard-last-updated', formatRelative(response.data?.serverTime));
-      setText('admin-pending-badge', stats.pendingApprovals ?? 0);
-
-      // Populate sidebar admin details if they exist in DOM
-      setText('admin-sidebar-name', user.name || 'System Administrator');
-      const sideAvatar = byId('admin-avatar');
-      if (sideAvatar) {
-        sideAvatar.textContent = initials(user.name || 'System Administrator');
+      // Fetch dynamic overview stats from overview endpoint
+      const response = await apiFetch('/admin/reports/overview');
+      const stats = response.data?.summary || {};
+      const recentActivity = response.data?.recentActivity || {};
+      
+      // Update sidebar count & avatar details
+      setText('sidebar-pending-count', stats.pendingApprovals ?? 0);
+      const sidebarPending = byId('sidebar-pending-count');
+      if (sidebarPending) {
+        if (stats.pendingApprovals > 0) {
+          sidebarPending.textContent = stats.pendingApprovals;
+          sidebarPending.classList.remove('hidden');
+        } else {
+          sidebarPending.classList.add('hidden');
+        }
       }
 
-      const totalUsers = Math.max(stats.totalUsers || 0, 1);
-      setProgressBar('dashboard-face-progress', Math.round((stats.faceRegisteredUsers || 0) / totalUsers * 100));
+      // Update counters on dashboard page
+      setText('dashboard-total-users', stats.totalUsers ?? 0);
+      setText('dashboard-student-count', stats.students ?? 0);
+      setText('dashboard-faculty-count', stats.faculty ?? 0);
+      setText('dashboard-admins-count', stats.admins ?? 0);
+      setText('dashboard-pending-count', stats.pendingApprovals ?? 0);
+      setText('dashboard-rejected-count', stats.rejectedAccounts ?? 0);
+      setText('dashboard-locked-count', stats.lockedAccounts ?? 0);
+      setText('dashboard-inactive-count', stats.inactiveAccounts ?? 0);
+      setText('dashboard-depts-count', stats.departments ?? 0);
+      setText('dashboard-branches-count', stats.branches ?? 0);
+      setText('dashboard-subjects-count', stats.subjects ?? 0);
+      setText('dashboard-assignments-count', stats.teachingAssignments ?? 0);
+      setText('dashboard-ay-count', stats.academicYears ?? 0);
+      setText('dashboard-last-updated', formatRelative(response.data?.serverTime));
 
-      setHtml('dashboard-recent-activity', recentActivity.map((activity) => {
-        const name = activity.profile?.fullName || activity.name || activity.email;
-        const roleClass = getRoleBadge(activity.role);
+      const raw = localStorage.getItem('smart_attendance_user') || localStorage.getItem('user');
+      if (raw) {
+        const u = JSON.parse(raw);
+        setText('dashboard-user-name', u.profile?.fullName || u.name || 'Administrator');
+        setText('sidebar-username', u.profile?.fullName || u.name || 'Administrator');
+        setText('sidebar-email', u.email || 'admin@attendx.test');
+        const sideAvatar = byId('sidebar-avatar') || byId('admin-avatar');
+        if (sideAvatar) {
+          sideAvatar.textContent = initials(u.profile?.fullName || u.name || 'Administrator');
+        }
+      }
+
+      // Render Recent Registrations
+      const regs = recentActivity.recentRegistrations || [];
+      setHtml('dashboard-recent-activity', regs.map(row => {
+        const name = row.profile?.fullName || row.email;
+        const roleClass = getRoleBadge(row.role);
         return `
-          <tr class="table-row border-b border-slate-700/30">
+          <tr class="table-row border-b border-slate-800/40 transition-colors">
             <td class="py-3">
               <div class="flex items-center gap-3">
                 <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold bg-slate-700 text-slate-200">${escapeHtml(initials(name))}</div>
                 <div>
                   <div class="text-slate-200 font-medium">${escapeHtml(name)}</div>
-                  <div class="text-xs text-slate-500">${escapeHtml(activity.email || '')}</div>
+                  <div class="text-xs text-slate-500">${escapeHtml(row.email || '')}</div>
                 </div>
               </div>
             </td>
-            <td class="py-3"><span class="${roleClass}">${escapeHtml(activity.role || 'user')}</span></td>
-            <td class="py-3 text-slate-400">${escapeHtml(formatRelative(activity.lastLogin || activity.createdAt))}</td>
-            <td class="py-3"><span class="badge-green">Active</span></td>
+            <td class="py-3"><span class="${roleClass}">${escapeHtml(row.role || 'user')}</span></td>
+            <td class="py-3 text-slate-400 text-xs">${escapeHtml(formatRelative(row.createdAt))}</td>
           </tr>
         `;
-      }).join('') || '<tr><td class="py-4 text-slate-500" colspan="4">No activity yet.</td></tr>');
+      }).join('') || '<tr><td class="py-4 text-slate-500" colspan="3">No registrations yet.</td></tr>');
 
-      const health = await apiFetch('/admin/system/health');
+      // Fetch system status report metrics
+      const health = await apiFetch('/admin/reports/system');
       const healthData = health.data || {};
       setText('dashboard-db-status', healthData.database === 'connected' ? 'Connected' : 'Disconnected');
       setText('dashboard-api-status', healthData.status === 'healthy' ? 'Operational' : 'Degraded');
-      setText('dashboard-uptime', formatRelative(new Date(Date.now() - (healthData.uptime || 0) * 1000)));
+      setText('dashboard-uptime', `${Math.round(healthData.uptime || 0)}s`);
 
-      const memoryUsed = Number.parseFloat(String(healthData.memory?.used || '0')) || 0;
-      const memoryTotal = Number.parseFloat(String(healthData.memory?.total || '1')) || 1;
-      const memoryPercent = memoryTotal > 0 ? Math.round(memoryUsed / memoryTotal * 100) : 0;
-      setText('dashboard-memory-label', `${memoryPercent}%`);
+      const memoryUsed = healthData.memory?.used || 0;
+      const memoryTotal = healthData.memory?.total || 1;
+      const memoryPercent = memoryTotal > 0 ? Math.round((memoryUsed / memoryTotal) * 100) : 0;
+      setText('dashboard-memory-label', `${memoryUsed}MB / ${memoryTotal}MB`);
       setProgressBar('dashboard-memory-bar', memoryPercent);
-      setText('dashboard-cpu-label', '12%');
-      setProgressBar('dashboard-cpu-bar', 12);
+
+      // Load Charts data dynamically
+      loadChartsData();
+
     } catch (error) {
       showToast(error.message || 'Failed to load dashboard data', 'error');
+    }
+  }
+
+  // Load Charts helper inside attendx-prototype
+  async function loadChartsData() {
+    try {
+      const renderBarChart = (containerId, data) => {
+        const container = byId(containerId);
+        if (!container) return;
+        if (!data || data.length === 0) {
+          container.innerHTML = '<div class="py-4 text-center text-xs text-slate-500">No chart metrics data found</div>';
+          return;
+        }
+        const maxVal = Math.max(...data.map(item => item.value), 1);
+        container.innerHTML = data.map(item => {
+          const percentage = Math.round((item.value / maxVal) * 100);
+          return `
+            <div class="flex items-center gap-4 text-xs">
+              <span class="w-32 truncate text-slate-400 font-semibold">${escapeHtml(item.name)}</span>
+              <div class="flex-1 h-3 rounded-full bg-slate-800/80 overflow-hidden">
+                <div class="h-full bg-gradient-to-r from-violet-500 to-indigo-500 rounded-full chart-bar-fill" style="width:${percentage}%"></div>
+              </div>
+              <span class="w-10 text-right text-slate-200 font-bold">${item.value}</span>
+            </div>
+          `;
+        }).join('');
+      };
+
+      // Users distribution
+      const rolesRes = await apiFetch('/admin/reports/charts/users-by-role');
+      renderBarChart('chart-roles-container', rolesRes.data || []);
+
+      // Assignments by dept
+      const assignRes = await apiFetch('/admin/reports/charts/assignments-by-dept');
+      renderBarChart('chart-assignments-container', assignRes.data || []);
+
+      // Faculty by dept
+      const facRes = await apiFetch('/admin/reports/charts/faculty-by-dept');
+      renderBarChart('chart-faculty-container', facRes.data || []);
+
+      // Registrations per month
+      const monthRes = await apiFetch('/admin/reports/charts/registrations-per-month');
+      renderBarChart('chart-lifecycle-container', monthRes.data || []);
+
+    } catch (err) {
+      console.error('Error loading analytics charts:', err);
     }
   }
 
@@ -3334,6 +3402,541 @@
     await loadAssignments();
   }
 
+  async function initReportsPage() {
+    let currentTab = 'users';
+    let currentPage = 1;
+    let limit = 10;
+
+    let departmentsList = [];
+    let branchesList = [];
+    let academicYearsList = [];
+
+    // Helper functions
+    function getHeaders() {
+      const token = localStorage.getItem('smart_attendance_token') || localStorage.getItem('token');
+      return {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      };
+    }
+
+    async function loadDropdownsData() {
+      try {
+        // Fetch departments
+        const deptRes = await fetch(`${API_BASE_URL}/v1/admin/departments?limit=1000&isActive=true`, { headers: getHeaders() });
+        const deptData = await deptRes.json();
+        if (deptData.success) {
+          departmentsList = deptData.data.departments || [];
+          const filterDeptSelect = byId('report-dept-filter');
+          if (filterDeptSelect) {
+            filterDeptSelect.innerHTML = '<option value="">All Departments</option>';
+            departmentsList.forEach(d => {
+              filterDeptSelect.innerHTML += `<option value="${d.id}">${escapeHtml(d.name)}</option>`;
+            });
+          }
+        }
+
+        // Fetch branches
+        const brRes = await fetch(`${API_BASE_URL}/v1/admin/branches?limit=1000&isActive=true`, { headers: getHeaders() });
+        const brData = await brRes.json();
+        if (brData.success) {
+          branchesList = brData.data.branches || [];
+          const filterBrSelect = byId('report-branch-filter');
+          if (filterBrSelect) {
+            filterBrSelect.innerHTML = '<option value="">All Branches</option>';
+            branchesList.forEach(b => {
+              filterBrSelect.innerHTML += `<option value="${b.id}">${escapeHtml(b.code)}</option>`;
+            });
+          }
+        }
+
+        // Fetch academic years
+        const ayRes = await fetch(`${API_BASE_URL}/v1/admin/academic-years`, { headers: getHeaders() });
+        const ayData = await ayRes.json();
+        if (ayData.success) {
+          academicYearsList = ayData.data.availableAcademicYears || [];
+          const filterAySelect = byId('report-ay-filter');
+          if (filterAySelect) {
+            filterAySelect.innerHTML = '<option value="">All Academic Years</option>';
+            academicYearsList.forEach(ay => {
+              filterAySelect.innerHTML += `<option value="${escapeHtml(ay)}">${escapeHtml(ay)}</option>`;
+            });
+          }
+        }
+      } catch (err) {
+        console.error('Error loading dropdown choices:', err);
+      }
+    }
+
+    function toggleFiltersVisibility() {
+      // Hide all dynamic filter elements first
+      document.querySelectorAll('.filter-elem').forEach(el => el.classList.add('hidden'));
+
+      // Show elements matching active tab class
+      document.querySelectorAll(`.tab-${currentTab}`).forEach(el => el.classList.remove('hidden'));
+
+      // Show/hide search container
+      const searchContainer = byId('filter-search-container');
+      if (searchContainer) {
+        if (currentTab === 'users' || currentTab === 'academic') {
+          searchContainer.classList.remove('hidden');
+        } else {
+          searchContainer.classList.add('hidden');
+        }
+      }
+
+      // Modify report status filter dropdown items for users vs catalog
+      const statusFilter = byId('report-status-filter');
+      if (statusFilter) {
+        if (currentTab === 'users') {
+          document.querySelectorAll('.tab-users-only').forEach(el => el.classList.remove('hidden'));
+        } else {
+          document.querySelectorAll('.tab-users-only').forEach(el => el.classList.add('hidden'));
+          if (statusFilter.value === 'pending' || statusFilter.value === 'rejected' || statusFilter.value === 'locked') {
+            statusFilter.value = '';
+          }
+        }
+      }
+    }
+
+    async function loadReport() {
+      // Show loader overlay
+      byId('report-loading-overlay').classList.remove('hidden');
+      byId('report-empty-state').classList.add('hidden');
+      byId('report-error-state').classList.add('hidden');
+      byId('report-table-container').classList.add('hidden');
+      byId('report-pagination-container').classList.add('hidden');
+      byId('system-report-panel').classList.add('hidden');
+
+      try {
+        const search = byId('report-search-input')?.value.trim() || '';
+        const role = byId('report-role-filter')?.value || '';
+        const department = byId('report-dept-filter')?.value || '';
+        const branch = byId('report-branch-filter')?.value || '';
+        const semester = byId('report-semester-filter')?.value || '';
+        const academicYear = byId('report-ay-filter')?.value || '';
+        const status = byId('report-status-filter')?.value || '';
+        const action = byId('report-action-filter')?.value || '';
+        const startDate = byId('report-start-date')?.value || '';
+        const endDate = byId('report-end-date')?.value || '';
+
+        const params = new URLSearchParams();
+        params.append('page', currentPage);
+        params.append('limit', limit);
+
+        if (currentTab === 'users') {
+          if (search) params.append('search', search);
+          if (role) params.append('role', role);
+          if (department) params.append('department', department);
+          if (branch) params.append('branch', branch);
+          if (semester) params.append('semester', semester);
+          if (status) params.append('status', status);
+          if (startDate) params.append('startDate', startDate);
+          if (endDate) params.append('endDate', endDate);
+        } else if (currentTab === 'academic') {
+          if (search) params.append('search', search);
+          if (department) params.append('department', department);
+          if (branch) params.append('branch', branch);
+          if (semester) params.append('semester', semester);
+          if (status) {
+            params.append('status', status === 'active' ? 'true' : 'false');
+          }
+        } else if (currentTab === 'assignments') {
+          if (department) params.append('department', department);
+          if (branch) params.append('branch', branch);
+          if (semester) params.append('semester', semester);
+          if (academicYear) params.append('academicYear', academicYear);
+          if (status) params.append('status', status);
+        } else if (currentTab === 'lifecycle') {
+          if (action) params.append('action', action);
+          if (startDate) params.append('startDate', startDate);
+          if (endDate) params.append('endDate', endDate);
+        }
+
+        const res = await fetch(`${API_BASE_URL}/v1/admin/reports/${currentTab}?${params.toString()}`, { headers: getHeaders() });
+        const json = await res.json();
+
+        byId('report-loading-overlay').classList.add('hidden');
+
+        if (!json.success) {
+          throw new Error(json.message || 'Failed to fetch report.');
+        }
+
+        if (currentTab === 'system') {
+          renderSystemStats(json.data);
+          return;
+        }
+
+        const items = json.data.users || json.data.subjects || json.data.assignments || json.data.logs || [];
+        const pagination = json.data.pagination || { page: 1, pages: 1, total: 0 };
+
+        if (items.length === 0) {
+          byId('report-empty-state').classList.remove('hidden');
+          return;
+        }
+
+        renderHeaders();
+        renderRows(items);
+
+        byId('report-table-container').classList.remove('hidden');
+        byId('report-pagination-container').classList.remove('hidden');
+        setText('report-pagination-info', `Showing page ${pagination.page} of ${pagination.pages} (Total: ${pagination.total})`);
+
+        byId('report-prev-page-btn').disabled = pagination.page <= 1;
+        byId('report-next-page-btn').disabled = pagination.page >= pagination.pages;
+
+      } catch (err) {
+        console.error('Error generating report:', err);
+        byId('report-loading-overlay').classList.add('hidden');
+        byId('report-error-message').textContent = err.message || 'Could not compile report data.';
+        byId('report-error-state').classList.remove('hidden');
+      }
+    }
+
+    function renderHeaders() {
+      const thead = byId('report-table-header');
+      if (currentTab === 'users') {
+        thead.innerHTML = `
+          <tr style="background: rgba(15,23,42,0.6); border-bottom: 1px solid rgba(148,163,184,0.08)">
+            <th class="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">User</th>
+            <th class="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Role</th>
+            <th class="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Department / Branch</th>
+            <th class="text-center px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Year/Sem</th>
+            <th class="text-center px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+            <th class="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Created At</th>
+          </tr>
+        `;
+      } else if (currentTab === 'academic') {
+        thead.innerHTML = `
+          <tr style="background: rgba(15,23,42,0.6); border-bottom: 1px solid rgba(148,163,184,0.08)">
+            <th class="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Subject Name</th>
+            <th class="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Subject Code</th>
+            <th class="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Branch / Department</th>
+            <th class="text-center px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Year / Semester</th>
+            <th class="text-center px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Credits</th>
+            <th class="text-center px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+          </tr>
+        `;
+      } else if (currentTab === 'assignments') {
+        thead.innerHTML = `
+          <tr style="background: rgba(15,23,42,0.6); border-bottom: 1px solid rgba(148,163,184,0.08)">
+            <th class="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Faculty</th>
+            <th class="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Department</th>
+            <th class="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Branch / Program</th>
+            <th class="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Subject Mapping</th>
+            <th class="text-center px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Year/Sem</th>
+            <th class="text-center px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+          </tr>
+        `;
+      } else if (currentTab === 'lifecycle') {
+        thead.innerHTML = `
+          <tr style="background: rgba(15,23,42,0.6); border-bottom: 1px solid rgba(148,163,184,0.08)">
+            <th class="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Event Action</th>
+            <th class="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Admin Executor</th>
+            <th class="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Target User</th>
+            <th class="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Details/Reason</th>
+            <th class="text-center px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Timestamp</th>
+            <th class="text-center px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">IP Address</th>
+          </tr>
+        `;
+      }
+    }
+
+    function renderRows(list) {
+      const tbody = byId('report-table-body');
+      if (currentTab === 'users') {
+        tbody.innerHTML = list.map(u => {
+          const name = u.profile?.fullName || '—';
+          const roleClass = getRoleBadge(u.role);
+          const dept = u.profile?.department || u.profile?.branch?.name || 'General';
+          const branchCode = u.profile?.branch?.code || '';
+          const displayDept = branchCode ? `${dept} (${branchCode})` : dept;
+
+          let statusBadge = `<span class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Active</span>`;
+          if (u.isPending) {
+            statusBadge = `<span class="px-2 py-0.5 rounded text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">Pending</span>`;
+          } else if (u.isRejected) {
+            statusBadge = `<span class="px-2 py-0.5 rounded text-xs font-semibold bg-red-500/10 text-red-400 border border-red-500/20">Rejected</span>`;
+          } else if (u.accountLockedUntil && new Date(u.accountLockedUntil) > new Date()) {
+            statusBadge = `<span class="px-2 py-0.5 rounded text-xs font-semibold bg-orange-500/10 text-orange-400 border border-orange-500/20">Locked</span>`;
+          } else if (!u.isActive) {
+            statusBadge = `<span class="px-2 py-0.5 rounded text-xs font-semibold bg-slate-500/10 text-slate-400 border border-slate-500/20">Inactive</span>`;
+          }
+
+          const year = u.academicInfo?.year ? `Y${u.academicInfo.year}` : '—';
+          const sem = u.profile?.semester ? `S${u.profile.semester}` : '—';
+
+          return `
+            <tr class="table-row border-t border-slate-800/40 transition-colors">
+              <td class="px-5 py-3.5">
+                <div class="font-semibold text-slate-200">${escapeHtml(name)}</div>
+                <div class="text-xs text-slate-500">${escapeHtml(u.email)}</div>
+              </td>
+              <td class="px-5 py-3.5"><span class="${roleClass}">${escapeHtml(u.role)}</span></td>
+              <td class="px-5 py-3.5 text-slate-300 text-xs">${escapeHtml(displayDept)}</td>
+              <td class="px-5 py-3.5 text-center text-xs text-slate-400 font-semibold">${escapeHtml(year)} / ${escapeHtml(sem)}</td>
+              <td class="px-5 py-3.5 text-center">${statusBadge}</td>
+              <td class="px-5 py-3.5 text-slate-400 text-xs">${escapeHtml(formatRelative(u.createdAt))}</td>
+            </tr>
+          `;
+        }).join('');
+      } else if (currentTab === 'academic') {
+        tbody.innerHTML = list.map(s => {
+          const branchCode = s.branch?.code || '—';
+          const deptName = s.branch?.department?.name || '—';
+          const statusBadge = s.isActive
+            ? `<span class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Active</span>`
+            : `<span class="px-2 py-0.5 rounded text-xs font-semibold bg-red-500/10 text-red-400 border border-red-500/20">Inactive</span>`;
+
+          return `
+            <tr class="table-row border-t border-slate-800/40 transition-colors">
+              <td class="px-5 py-3.5 text-slate-200 font-semibold">${escapeHtml(s.name)}</td>
+              <td class="px-5 py-3.5 text-xs font-mono text-violet-400 bg-violet-400/5 px-1.5 py-0.5 rounded">${escapeHtml(s.code)}</td>
+              <td class="px-5 py-3.5 text-xs text-slate-300">${escapeHtml(branchCode)} / <span class="text-slate-500">${escapeHtml(deptName)}</span></td>
+              <td class="px-5 py-3.5 text-center text-xs text-slate-400 font-semibold">Year ${escapeHtml(String(s.year))} / Sem ${escapeHtml(String(s.semester))}</td>
+              <td class="px-5 py-3.5 text-center text-slate-300 font-semibold">${escapeHtml(String(s.credits))}</td>
+              <td class="px-5 py-3.5 text-center">${statusBadge}</td>
+            </tr>
+          `;
+        }).join('');
+      } else if (currentTab === 'assignments') {
+        tbody.innerHTML = list.map(a => {
+          const facultyName = a.faculty?.profile?.fullName || '—';
+          const facultyEmail = a.faculty?.email || '';
+          const dept = a.department?.name || '—';
+          const branch = a.branch?.code || '—';
+          const subject = a.subject ? `${a.subject.name} (${a.subject.code})` : '—';
+          const yearSem = `Y${a.year} / S${a.semester}`;
+          const statusBadge = a.isActive
+            ? `<span class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Active</span>`
+            : `<span class="px-2 py-0.5 rounded text-xs font-semibold bg-red-500/10 text-red-400 border border-red-500/20">Inactive</span>`;
+
+          return `
+            <tr class="table-row border-t border-slate-800/40 transition-colors">
+              <td class="px-5 py-3.5">
+                <div class="font-semibold text-slate-200">${escapeHtml(facultyName)}</div>
+                <div class="text-xs text-slate-500">${escapeHtml(facultyEmail)}</div>
+              </td>
+              <td class="px-5 py-3.5 text-slate-300 text-xs">${escapeHtml(dept)}</td>
+              <td class="px-5 py-3.5 text-slate-300 font-semibold text-xs">${escapeHtml(branch)}</td>
+              <td class="px-5 py-3.5 text-slate-200 text-xs font-medium">${escapeHtml(subject)}</td>
+              <td class="px-5 py-3.5 text-center text-xs text-slate-400 font-semibold">${escapeHtml(yearSem)}</td>
+              <td class="px-5 py-3.5 text-center">${statusBadge}</td>
+            </tr>
+          `;
+        }).join('');
+      } else if (currentTab === 'lifecycle') {
+        tbody.innerHTML = list.map(l => {
+          const adminName = l.performedBy?.profile?.fullName || l.performedBy?.email || 'System';
+          const targetName = l.targetUser?.profile?.fullName || l.targetUser?.email || '—';
+          
+          let actionClass = 'badge-blue';
+          if (l.action === 'reject' || l.action === 'deactivate' || l.action === 'lock') actionClass = 'badge-red';
+          else if (l.action === 'approve' || l.action === 'reactivate' || l.action === 'unlock') actionClass = 'badge-green';
+
+          return `
+            <tr class="table-row border-t border-slate-800/40 transition-colors">
+              <td class="px-5 py-3.5"><span class="${actionClass}">${escapeHtml(l.action)}</span></td>
+              <td class="px-5 py-3.5">
+                <div class="font-semibold text-slate-200">${escapeHtml(adminName)}</div>
+                <div class="text-[10px] text-slate-500">${escapeHtml(l.performedBy?.email || '')}</div>
+              </td>
+              <td class="px-5 py-3.5">
+                <div class="font-semibold text-slate-200">${escapeHtml(targetName)}</div>
+                <div class="text-[10px] text-slate-500">${escapeHtml(l.targetUser?.email || '')}</div>
+              </td>
+              <td class="px-5 py-3.5 text-slate-300 text-xs max-w-xs truncate" title="${escapeHtml(l.reason || '')}">${escapeHtml(l.reason || '—')}</td>
+              <td class="px-5 py-3.5 text-center text-slate-400 text-xs">${escapeHtml(formatRelative(l.createdAt))}</td>
+              <td class="px-5 py-3.5 text-center text-slate-500 text-xs font-mono">${escapeHtml(l.ipAddress || '—')}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    function renderSystemStats(data) {
+      // Show the system panel container, hide pagination
+      byId('system-report-panel').classList.remove('hidden');
+
+      setText('sys-users-count', data.collections?.users ?? 0);
+      setText('sys-depts-count', data.collections?.departments ?? 0);
+      setText('sys-branches-count', data.collections?.branches ?? 0);
+      setText('sys-subjects-count', data.collections?.subjects ?? 0);
+      setText('sys-assignments-count', data.collections?.teachingAssignments ?? 0);
+      setText('sys-logs-count', data.collections?.auditLogs ?? 0);
+
+      setText('sys-uptime', `${Math.round(data.uptime || 0)}s`);
+      setText('sys-db-status', data.database === 'connected' ? 'Connected' : 'Disconnected');
+      const dbStatusEl = byId('sys-db-status');
+      if (dbStatusEl) {
+        if (data.database === 'connected') {
+          dbStatusEl.className = 'font-bold text-emerald-400';
+        } else {
+          dbStatusEl.className = 'font-bold text-red-400';
+        }
+      }
+
+      const memoryPercent = data.memory?.total > 0 ? Math.round((data.memory.used / data.memory.total) * 100) : 0;
+      setText('sys-memory-label', `${data.memory?.used || 0}MB / ${data.memory?.total || 1}MB`);
+      const memoryBar = byId('sys-memory-bar');
+      if (memoryBar) {
+        memoryBar.style.width = `${memoryPercent}%`;
+      }
+    }
+
+    // Set up tabs event bindings
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        currentTab = btn.getAttribute('data-tab');
+        currentPage = 1;
+
+        // Show/hide filter parameters based on tab selection
+        toggleFiltersVisibility();
+
+        // Load correct table metrics
+        loadReport();
+      });
+    });
+
+    // Pagination binds
+    byId('report-prev-page-btn').addEventListener('click', () => {
+      if (currentPage > 1) {
+        currentPage--;
+        loadReport();
+      }
+    });
+
+    byId('report-next-page-btn').addEventListener('click', () => {
+      currentPage++;
+      loadReport();
+    });
+
+    byId('report-retry-btn').addEventListener('click', () => {
+      loadReport();
+    });
+
+    // Form inputs change/input list reload binds
+    let searchDebounceTimeout;
+    const searchInput = byId('report-search-input');
+    if (searchInput) {
+      searchInput.addEventListener('input', () => {
+        clearTimeout(searchDebounceTimeout);
+        searchDebounceTimeout = setTimeout(() => {
+          currentPage = 1;
+          loadReport();
+        }, 300);
+      });
+    }
+
+    document.querySelectorAll('.filter-elem').forEach(el => {
+      el.addEventListener('change', () => {
+        currentPage = 1;
+        loadReport();
+      });
+    });
+
+    // Clear filters button trigger
+    byId('report-clear-filters').addEventListener('click', () => {
+      if (searchInput) searchInput.value = '';
+      const roleFilter = byId('report-role-filter');
+      if (roleFilter) roleFilter.value = '';
+      const deptFilter = byId('report-dept-filter');
+      if (deptFilter) deptFilter.value = '';
+      const branchFilter = byId('report-branch-filter');
+      if (branchFilter) branchFilter.value = '';
+      const semFilter = byId('report-semester-filter');
+      if (semFilter) semFilter.value = '';
+      const ayFilter = byId('report-ay-filter');
+      if (ayFilter) ayFilter.value = '';
+      const statusFilter = byId('report-status-filter');
+      if (statusFilter) statusFilter.value = '';
+      const actionFilter = byId('report-action-filter');
+      if (actionFilter) actionFilter.value = '';
+      const startDateInput = byId('report-start-date');
+      if (startDateInput) startDateInput.value = '';
+      const endDateInput = byId('report-end-date');
+      if (endDateInput) endDateInput.value = '';
+
+      currentPage = 1;
+      loadReport();
+    });
+
+    // CSV Download export event
+    byId('export-csv-btn').addEventListener('click', () => {
+      const search = byId('report-search-input')?.value.trim() || '';
+      const role = byId('report-role-filter')?.value || '';
+      const department = byId('report-dept-filter')?.value || '';
+      const branch = byId('report-branch-filter')?.value || '';
+      const semester = byId('report-semester-filter')?.value || '';
+      const academicYear = byId('report-ay-filter')?.value || '';
+      const status = byId('report-status-filter')?.value || '';
+      const action = byId('report-action-filter')?.value || '';
+      const startDate = byId('report-start-date')?.value || '';
+      const endDate = byId('report-end-date')?.value || '';
+
+      const params = new URLSearchParams();
+      params.append('format', 'csv');
+
+      if (currentTab === 'users') {
+        if (search) params.append('search', search);
+        if (role) params.append('role', role);
+        if (department) params.append('department', department);
+        if (branch) params.append('branch', branch);
+        if (semester) params.append('semester', semester);
+        if (status) params.append('status', status);
+        if (startDate) params.append('startDate', startDate);
+        if (endDate) params.append('endDate', endDate);
+      } else if (currentTab === 'academic') {
+        if (search) params.append('search', search);
+        if (department) params.append('department', department);
+        if (branch) params.append('branch', branch);
+        if (semester) params.append('semester', semester);
+        if (status) {
+          params.append('status', status === 'active' ? 'true' : 'false');
+        }
+      } else if (currentTab === 'assignments') {
+        if (department) params.append('department', department);
+        if (branch) params.append('branch', branch);
+        if (semester) params.append('semester', semester);
+        if (academicYear) params.append('academicYear', academicYear);
+        if (status) params.append('status', status);
+      } else if (currentTab === 'lifecycle') {
+        if (action) params.append('action', action);
+        if (startDate) params.append('startDate', startDate);
+        if (endDate) params.append('endDate', endDate);
+      }
+
+      const token = localStorage.getItem('smart_attendance_token') || localStorage.getItem('token');
+      // Trigger browser download by redirecting to CSV URL with bearer auth key
+      window.open(`${API_BASE_URL}/v1/admin/reports/${currentTab}?${params.toString()}&token=${encodeURIComponent(token)}`, '_blank');
+    });
+
+    // Populate sidebar counts
+    try {
+      const pendingRes = await fetch(`${API_BASE_URL}/v1/admin/users/pending`, { headers: getHeaders() });
+      const pendingJson = await pendingRes.json();
+      if (pendingJson.success && pendingJson.data?.pagination?.total > 0) {
+        const pBadge = byId('sidebar-pending-count');
+        if (pBadge) {
+          pBadge.textContent = pendingJson.data.pagination.total;
+          pBadge.classList.remove('hidden');
+        }
+      }
+    } catch (_err) {}
+
+    const adminFullName = personalInfo?.profile?.fullName || personalInfo?.name || 'Administrator';
+    if (byId('sidebar-avatar')) byId('sidebar-avatar').textContent = initials(adminFullName);
+    setText('sidebar-username', adminFullName);
+    setText('sidebar-email', personalInfo?.email || 'admin@attendx.test');
+
+    toggleFiltersVisibility();
+    await loadDropdownsData();
+    await loadReport();
+  }
+
   function initCommonGuards() {
     const requiredRole = document.body?.dataset?.requiresRole;
     if (!requiredRole) return;
@@ -3373,6 +3976,8 @@
       await initAssignmentsPage();
     } else if (page === 'admin-attendance-reports') {
       await initAttendanceReportsPage();
+    } else if (page === 'admin-reports') {
+      await initReportsPage();
     }
   });
 

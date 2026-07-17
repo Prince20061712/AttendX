@@ -244,9 +244,11 @@ try {
 try {
   app.use('/api/admin', require('./routes/admin'));
   app.use('/api/v1/admin', require('./routes/admin'));
+  app.use('/api/admin/reports', require('./routes/reports'));
+  app.use('/api/v1/admin/reports', require('./routes/reports'));
   console.log('✅ Admin routes loaded');
 } catch (error) {
-  console.log('⚠️ Admin routes not found, skipping...');
+  console.log('⚠️ Admin routes not found, skipping...', error);
 }
 
 // Faculty routes
