@@ -1,34 +1,29 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-repo_root="$(cd "$script_dir/.." && pwd)"
+GREEN='\033[0;32m'
+RED='\033[0;31m'
+NC='\033[0m'
 
-echo "== Smart Attendance: install all dependencies =="
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-if ! command -v npm >/dev/null 2>&1; then
-  echo "ERROR: npm is not installed. Install Node.js first."
-  exit 1
+echo "Installing project dependencies..."
+
+if [ -f "$ROOT_DIR/backend/package.json" ]; then
+    cd "$ROOT_DIR/backend"
+    npm install --silent
+    echo -e "${GREEN}✔ Backend dependencies installed${NC}"
+else
+    echo -e "${RED}✖ Error: Backend package.json not found${NC}"
+    exit 1
 fi
 
-install_dir() {
-  local target_dir="$1"
-  local label="$2"
-
-  if [ ! -f "$target_dir/package.json" ]; then
-    echo "Skipping $label (package.json not found)"
-    return 0
-  fi
-
-  echo "Installing $label dependencies in $target_dir"
-  if [ -f "$target_dir/package-lock.json" ]; then
-    npm ci --no-fund --no-audit --prefix "$target_dir"
-  else
-    npm install --no-fund --no-audit --prefix "$target_dir"
-  fi
-}
-
-install_dir "$repo_root/backend" "backend"
-install_dir "$repo_root/frontend" "frontend"
-
-echo "All available dependencies are installed."
+if [ -f "$ROOT_DIR/frontend/package.json" ]; then
+    cd "$ROOT_DIR/frontend"
+    npm install --silent
+    echo -e "${GREEN}✔ Frontend dependencies installed${NC}"
+else
+    echo -e "${RED}✖ Error: Frontend package.json not found${NC}"
+    exit 1
+fi

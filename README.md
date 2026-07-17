@@ -134,22 +134,32 @@ Make sure MongoDB is running on your machine:
 
 ---
 
+## Development Scripts
+
+AttendX includes a set of developer shell scripts located in the `scripts/` directory to simplify the setup and execution process.
+
+- `./scripts/install_deps.sh`  
+  Installs all project dependencies for both backend and frontend without starting servers or running tests.
+- `./scripts/run_backend.sh`  
+  Starts ONLY the backend server, installing Node dependencies automatically if missing.
+- `./scripts/run_frontend.sh`  
+  Starts the frontend application using a local server and displays the URL.
+- `./scripts/run_dev.sh`  
+  Developer convenience script that starts both backend and frontend processes in parallel.
+- `./scripts/test.sh`  
+  Runs the complete automated integration suite and displays a summary of passed/failed tests and execution time.
+- `./scripts/clean.sh`  
+  Developer cleanup script that removes `node_modules`, `coverage`, `dist`, `build`, and temporary files.
+
 ## Running the Application
 
-### Start Development Server
-Use the developer tool to check dependencies, boot up the environment, and run the backend verification tests:
+To start the full development environment (backend and frontend together):
 ```bash
 ./scripts/run_dev.sh
 ```
 
-Alternatively, run the service directly:
-```bash
-cd backend
-npm run dev
-```
-
 The API endpoints will be accessible at: `http://localhost:5001`  
-The prototype static frontend can be run by opening `/frontend/index.html` in any web browser.
+The frontend will be accessible at: `http://localhost:3000`
 
 ---
 

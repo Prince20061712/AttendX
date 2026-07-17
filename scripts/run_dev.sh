@@ -1,59 +1,25 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "== Smart Attendance: setup & test helper =="
+CYAN='\033[0;36m'
+GREEN='\033[0;32m'
+NC='\033[0m'
 
-# Ensure profile file exists for zsh
-PROFILE="$HOME/.zshrc"
-if [ ! -f "$PROFILE" ]; then
-  echo "Creating $PROFILE"
-  touch "$PROFILE"
-fi
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-export NVM_DIR="$HOME/.nvm"
+echo -e "${CYAN}Starting development environment...${NC}"
+echo -e "${GREEN}Backend URL: http://localhost:5001${NC}"
+echo -e "${GREEN}Frontend URL: http://localhost:3000${NC}"
+echo -e "${GREEN}API URL: http://localhost:5001/api${NC}"
+echo ""
 
-if ! command -v nvm >/dev/null 2>&1; then
-  echo "nvm not found — installing nvm..."
-  curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.5/install.sh | bash
-  # Ensure nvm is available in this session
-  export NVM_DIR="$HOME/.nvm"
-  [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
-else
-  echo "nvm is already installed"
-  export NVM_DIR="$HOME/.nvm"
-  [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
-fi
+# Trap SIGINT to kill both background processes when the user presses Ctrl+C
+trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
 
-echo "Installing latest LTS Node.js via nvm..."
-nvm install --lts
-nvm use --lts
+"$SCRIPT_DIR/run_backend.sh" &
+BACKEND_PID=$!
 
-echo "Node: $(node -v)"
-echo "Npm: $(npm -v)"
+"$SCRIPT_DIR/run_frontend.sh" &
+FRONTEND_PID=$!
 
-# Move to server directory
-SERVER_DIR="$(pwd)/backend"
-if [ ! -d "$SERVER_DIR" ]; then
-  # Fallback when script is run from repo root
-  SERVER_DIR="$(dirname "$0")/../backend"
-fi
-SERVER_DIR="$(cd "$SERVER_DIR" && pwd)"
-
-if [ ! -d "$SERVER_DIR" ]; then
-  echo "ERROR: server directory not found: $SERVER_DIR"
-  exit 2
-fi
-
-cd "$SERVER_DIR"
-
-echo "Running npm install in $SERVER_DIR"
-npm install
-
-echo "Running npm test"
-if npm test; then
-  echo "Tests completed successfully"
-  exit 0
-else
-  echo "Some tests failed — see output above"
-  exit 1
-fi
+wait $BACKEND_PID $FRONTEND_PID
