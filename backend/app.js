@@ -270,6 +270,7 @@ try {
 // Attendance routes
 try {
   app.use('/api/attendance', require('./routes/attendance'));
+  app.use('/api/v1/attendance', require('./routes/attendance'));
   console.log('✅ Attendance routes loaded');
 } catch (error) {
   console.log('⚠️ Attendance routes not found, skipping...');

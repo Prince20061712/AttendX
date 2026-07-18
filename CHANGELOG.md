@@ -64,6 +64,16 @@
 - Created `schedule.html` as a placeholder for the interactive calendar feature planned for Sprint 3.
 - Created robust integration test suites for Faculty endpoints (`facultyDashboard.test.js`, `facultyProfile.test.js`, `facultyAssignments.test.js`), handling test state setup and resolving async timeouts across the suite.
 
+## [v2.0.0-alpha.12] - Sprint 2.5 Complete
+
+### Added
+- **Attendance Validation Engine**:
+  - Created centralized `AttendanceValidationService` inside `backend/services/attendanceValidationService.js`.
+  - Service implements rules for checking student existence, account status, active enrollments, session status, teaching assignments, and department/branch/semester matches.
+  - Returns standardized JSON validation structures with error codes like `ENROLLMENT_MISMATCH` and `SESSION_ENDED`.
+  - Added temporary `POST /api/v1/attendance/validate` endpoint for QA and testing.
+  - This validation layer acts as the single source of truth for all future QR, face, and manual attendance marking logic.
+
 ## [v2.0.0-alpha.11] - Sprint 2.4 Complete
 
 ### Added
