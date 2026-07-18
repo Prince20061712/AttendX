@@ -35,6 +35,7 @@ router.post('/attendance/sessions', attendanceSessionController.createSession);
 router.get('/attendance/sessions/current', attendanceSessionController.getCurrentSession);
 router.get('/attendance/sessions/history', attendanceSessionController.getHistory);
 router.patch('/attendance/sessions/:id/end', attendanceSessionController.endSession);
+router.get('/attendance/sessions/:sessionId/students', attendanceSessionController.getExpectedStudents);
 
 // Attendance (Legacy / Existing)
 router.get('/attendance', facultyController.getAttendanceRecords);

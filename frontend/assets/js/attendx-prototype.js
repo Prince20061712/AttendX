@@ -4454,6 +4454,43 @@
         }
       });
     }
+
+    // Fetch and render expected students
+    async function fetchExpectedStudents() {
+      const tbody = byId('expected-students-list');
+      if (!tbody) return;
+
+      try {
+        const res = await apiFetch(`/faculty/attendance/sessions/${sessionId}/students`);
+        if (res.success && res.data) {
+          if (res.data.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-slate-500">No eligible students found for this session.</td></tr>';
+            return;
+          }
+
+          tbody.innerHTML = res.data.map(s => `
+            <tr class="hover:bg-slate-800/30 transition-colors">
+              <td class="px-4 py-3 text-slate-300 font-medium">${escapeHtml(s.rollNumber || '--')}</td>
+              <td class="px-4 py-3">
+                <div class="font-medium text-slate-200">${escapeHtml(s.fullName || '--')}</div>
+                <div class="text-xs text-slate-500">${escapeHtml(s.email || '--')}</div>
+              </td>
+              <td class="px-4 py-3 text-slate-300">${escapeHtml(s.division || '--')} / ${escapeHtml(s.batch || '--')}</td>
+              <td class="px-4 py-3 text-center">
+                <span class="text-slate-500 text-xs font-medium px-2 py-1 bg-slate-800 rounded-full">Pending</span>
+              </td>
+            </tr>
+          `).join('');
+        } else {
+          tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-red-400">Failed to load expected students.</td></tr>';
+        }
+      } catch (err) {
+        console.error(err);
+        tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-red-400">Error loading students.</td></tr>';
+      }
+    }
+
+    await fetchExpectedStudents();
   }
 
   async function initFacultyAttendanceHistory() {
@@ -4486,6 +4523,177 @@
       showToast(error.message || 'Failed to load session history', 'error');
     }
   }
+  // ==========================================
+  // Student Enrollment Controller (Sprint 2.4)
+  // ==========================================
+  async function initStudentEnrollmentPage() {
+    try {
+      const response = await apiFetch('/student/enrollment');
+      if (response.success && response.data) {
+        const e = response.data;
+        setText('enrollment-academic-year', e.academicYear);
+        setText('enrollment-department', e.department?.name || e.department?.code || '--');
+        setText('enrollment-branch', e.branch?.name || e.branch?.code || '--');
+        setText('enrollment-semester', `Semester ${e.semester}`);
+        setText('enrollment-division', e.division || '--');
+        setText('enrollment-batch', e.batch || '--');
+        setText('enrollment-date', new Date(e.enrolledAt).toLocaleDateString());
+        
+        const statusEl = byId('enrollment-status');
+        if (statusEl) {
+          statusEl.textContent = e.status;
+          statusEl.className = e.status === 'ACTIVE' ? 'badge-green' : 'badge-red';
+        }
+      } else {
+        showToast(response.message || 'Failed to load enrollment', 'error');
+      }
+    } catch (error) {
+      console.error('Error fetching student enrollment:', error);
+      showToast('Error fetching enrollment', 'error');
+    }
+  }
+
+  // ==========================================
+  // Admin Enrollments Controller (Sprint 2.4)
+  // ==========================================
+  async function initAdminEnrollmentsPage() {
+    let currentPage = 1;
+    const limit = 10;
+
+    async function loadBranches() {
+      try {
+        const res = await apiFetch('/admin/branches');
+        if (res.success) {
+          const select = byId('enrollment-branch-filter');
+          if (select) {
+            res.data.forEach(b => {
+              const opt = document.createElement('option');
+              opt.value = b.id || b._id;
+              opt.textContent = b.name;
+              select.appendChild(opt);
+            });
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load branches', err);
+      }
+    }
+
+    async function fetchEnrollments() {
+      const tbody = byId('enrollments-table-body');
+      if (!tbody) return;
+      
+      tbody.innerHTML = '<tr><td colspan="7" class="px-6 py-10 text-center text-slate-500">Loading...</td></tr>';
+      
+      try {
+        const search = byId('enrollment-search')?.value || '';
+        const branch = byId('enrollment-branch-filter')?.value || '';
+        const semester = byId('enrollment-semester-filter')?.value || '';
+        const status = byId('enrollment-status-filter')?.value || '';
+
+        let url = `/admin/enrollments?page=${currentPage}&limit=${limit}`;
+        if (search) url += `&search=${encodeURIComponent(search)}`;
+        if (branch) url += `&branch=${branch}`;
+        if (semester) url += `&semester=${semester}`;
+        if (status) url += `&status=${status}`;
+
+        const res = await apiFetch(url);
+        if (res.success) {
+          renderEnrollments(res.data);
+          updatePagination(res.pagination);
+        } else {
+          tbody.innerHTML = `<tr><td colspan="7" class="px-6 py-10 text-center text-red-400">Failed to load</td></tr>`;
+        }
+      } catch (err) {
+        console.error(err);
+        tbody.innerHTML = `<tr><td colspan="7" class="px-6 py-10 text-center text-red-400">Error loading data</td></tr>`;
+      }
+    }
+
+    function renderEnrollments(data) {
+      const tbody = byId('enrollments-table-body');
+      if (!tbody) return;
+      
+      if (!data || data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="px-6 py-10 text-center text-slate-500">No enrollments found.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = data.map(e => `
+        <tr class="hover:bg-slate-800/30 transition-colors">
+          <td class="px-6 py-4">
+            <div class="font-medium text-slate-200">${escapeHtml(e.student?.profile?.fullName || '--')}</div>
+            <div class="text-xs text-slate-500">${escapeHtml(e.student?.email || '--')}</div>
+          </td>
+          <td class="px-6 py-4 text-slate-300">${escapeHtml(e.branch?.code || '--')}</td>
+          <td class="px-6 py-4 text-slate-300">Sem ${e.semester}</td>
+          <td class="px-6 py-4 text-slate-300">${escapeHtml(e.division || '--')} / ${escapeHtml(e.batch || '--')}</td>
+          <td class="px-6 py-4 text-slate-300">${escapeHtml(e.academicYear || '--')}</td>
+          <td class="px-6 py-4">
+            <span class="${e.status === 'ACTIVE' ? 'badge-green' : 'badge-red'}">${e.status}</span>
+          </td>
+          <td class="px-6 py-4">
+            <button class="text-slate-400 hover:text-violet-400 toggle-status-btn" data-id="${e._id}" data-status="${e.status}">
+              ${e.status === 'ACTIVE' ? 'Deactivate' : 'Reactivate'}
+            </button>
+          </td>
+        </tr>
+      `).join('');
+
+      tbody.querySelectorAll('.toggle-status-btn').forEach(btn => {
+        btn.addEventListener('click', async (ev) => {
+          const id = ev.target.dataset.id;
+          const status = ev.target.dataset.status;
+          const action = status === 'ACTIVE' ? 'deactivate' : 'reactivate';
+          
+          if (!confirm(`Are you sure you want to ${action} this enrollment?`)) return;
+          
+          try {
+            const res = await apiFetch(`/admin/enrollments/${id}/${action}`, { method: 'PATCH' });
+            if (res.success) {
+              showToast(`Enrollment ${action}d successfully`);
+              fetchEnrollments();
+            } else {
+              showToast(res.message, 'error');
+            }
+          } catch (err) {
+            showToast('Action failed', 'error');
+          }
+        });
+      });
+    }
+
+    function updatePagination(pagination) {
+      if (!pagination) return;
+      const { page, totalPages } = pagination;
+      currentPage = page;
+      
+      setText('page-indicator', `Page ${page} of ${totalPages || 1}`);
+      const btnPrev = byId('btn-prev');
+      const btnNext = byId('btn-next');
+      if (btnPrev) btnPrev.disabled = page <= 1;
+      if (btnNext) btnNext.disabled = page >= totalPages;
+    }
+
+    // Event listeners
+    ['enrollment-search', 'enrollment-branch-filter', 'enrollment-semester-filter', 'enrollment-status-filter'].forEach(id => {
+      const el = byId(id);
+      if (el) {
+        if (el.tagName === 'SELECT') {
+          el.addEventListener('change', () => { currentPage = 1; fetchEnrollments(); });
+        } else {
+          el.addEventListener('input', () => { currentPage = 1; fetchEnrollments(); });
+        }
+      }
+    });
+
+    byId('btn-prev')?.addEventListener('click', () => { if (currentPage > 1) { currentPage--; fetchEnrollments(); } });
+    byId('btn-next')?.addEventListener('click', () => { currentPage++; fetchEnrollments(); });
+
+    await loadBranches();
+    await fetchEnrollments();
+  }
+
 
   document.addEventListener('DOMContentLoaded', async () => {
     initCommonGuards();
@@ -4534,6 +4742,10 @@
       await initAttendanceReportsPage();
     } else if (page === 'admin-reports') {
       await initReportsPage();
+    } else if (page === 'admin-enrollments') {
+      await initAdminEnrollmentsPage();
+    } else if (page === 'student-enrollment') {
+      await initStudentEnrollmentPage();
     }
   });
 

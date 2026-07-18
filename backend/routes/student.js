@@ -40,4 +40,10 @@ router.get('/subjects', studentController.getSubjects);
 // @access  Private (Student)
 router.get('/faculty', studentController.getFaculty);
 
+// ==================== ENROLLMENT ====================
+// @route   GET /api/v1/student/enrollment
+// @desc    Get student's active enrollment
+// @access  Private (Student)
+router.get('/enrollment', studentController.getEnrollment);
+
 module.exports = router;

@@ -422,3 +422,36 @@ exports.getFaculty = async (req, res) => {
     });
   }
 };
+
+// Get active enrollment for the logged-in student
+exports.getEnrollment = async (req, res) => {
+  try {
+    const studentId = req.user.id;
+    const StudentEnrollment = require('../models/StudentEnrollment');
+
+    const enrollment = await StudentEnrollment.findOne({
+      student: studentId,
+      status: 'ACTIVE'
+    })
+    .populate('department', 'name code')
+    .populate('branch', 'name code');
+
+    if (!enrollment) {
+      return res.status(404).json({
+        success: false,
+        message: 'No active enrollment found for this academic year.'
+      });
+    }
+
+    res.json({
+      success: true,
+      data: enrollment
+    });
+  } catch (error) {
+    console.error('❌ Error getting student enrollment:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching enrollment'
+    });
+  }
+};

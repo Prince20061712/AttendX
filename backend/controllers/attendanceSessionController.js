@@ -251,3 +251,59 @@ exports.endSession = async (req, res) => {
     });
   }
 };
+
+// Get expected students for a live session
+exports.getExpectedStudents = async (req, res) => {
+  try {
+    const facultyId = req.user.id;
+    const { sessionId } = req.params;
+
+    // 1. Find the session and verify ownership
+    const session = await AttendanceSession.findOne({
+      _id: sessionId,
+      faculty: facultyId
+    });
+
+    if (!session) {
+      return res.status(404).json({ success: false, message: 'Session not found or you are not authorized' });
+    }
+
+    // 2. Find eligible active enrollments based on session criteria
+    const StudentEnrollment = require('../models/StudentEnrollment');
+    const enrollments = await StudentEnrollment.find({
+      academicYear: session.academicYear,
+      semester: session.semester,
+      branch: session.branch,
+      department: session.department,
+      status: 'ACTIVE'
+    })
+    .populate('student', 'email profile.fullName profile.rollNumber faceRegistered')
+    .sort({ 'student.profile.rollNumber': 1 });
+
+    // Extract students and format for response
+    const eligibleStudents = enrollments
+      .filter(e => e.student) // safety check
+      .map(e => ({
+        _id: e.student._id,
+        fullName: e.student.profile?.fullName,
+        rollNumber: e.student.profile?.rollNumber,
+        email: e.student.email,
+        faceRegistered: e.student.faceRegistered,
+        batch: e.batch,
+        division: e.division,
+        enrollmentId: e._id
+      }));
+
+    res.json({
+      success: true,
+      data: eligibleStudents
+    });
+
+  } catch (error) {
+    console.error('❌ Error getting expected students:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error getting expected students'
+    });
+  }
+};

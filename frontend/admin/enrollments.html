@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Enrollments — AttendX Admin</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: { brand: { 500: '#7c3aed', 600: '#6d28d9', 400: '#a78bfa' } }
+        }
+      }
+    }
+  </script>
+  <style>
+    body{font-family:'Inter',sans-serif}
+    ::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:#0f172a}::-webkit-scrollbar-thumb{background:#334155;border-radius:3px}
+    .sidebar-link{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;color:#94a3b8;transition:all .2s;font-size:14px;font-weight:500;text-decoration:none}
+    .sidebar-link:hover{background:rgba(124,58,237,.15);color:#a78bfa}
+    .sidebar-link.active{background:linear-gradient(135deg,rgba(124,58,237,.3),rgba(79,70,229,.3));color:#c4b5fd;border:1px solid rgba(124,58,237,.3)}
+    .card{background:rgba(30,41,59,.5);border:1px solid rgba(148,163,184,.1);border-radius:14px}
+    .input-field{background:rgba(15,23,42,.8);border:1px solid rgba(148,163,184,.2);border-radius:10px;color:#e2e8f0;padding:9px 14px;outline:none;font-size:14px;transition:border-color .2s}
+    .input-field:focus{border-color:#7c3aed;box-shadow:0 0 0 3px rgba(124,58,237,.15)}
+    .badge-green{background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.3);border-radius:20px;padding:2px 10px;font-size:12px;font-weight:500}
+    .badge-red{background:rgba(239,68,68,.15);color:#f87171;border:1px solid rgba(239,68,68,.3);border-radius:20px;padding:2px 10px;font-size:12px;font-weight:500}
+    .badge-violet{background:rgba(124,58,237,.15);color:#a78bfa;border:1px solid rgba(124,58,237,.3);border-radius:20px;padding:2px 10px;font-size:12px;font-weight:500}
+    .table-row:hover{background:rgba(124,58,237,.04)}
+    select.input-field option{background:#1e293b;color:#e2e8f0}
+    .sticky-thead { position: sticky; top: 0; background: #0f172a; z-index: 10; box-shadow: 0 1px 0 rgba(148, 163, 184, 0.1); }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100" data-page="admin-enrollments">
+  
+  <aside class="fixed left-0 top-0 h-full w-64 bg-slate-900 border-r border-slate-800 flex flex-col z-40">
+    <div class="p-5 border-b border-slate-800"><div class="flex items-center gap-3"><div class="w-9 h-9 rounded-xl flex items-center justify-center text-lg" style="background:linear-gradient(135deg,#7c3aed,#4f46e5)">⚡</div><span class="text-lg font-bold text-slate-100">AttendX</span></div><div class="mt-1 text-xs text-slate-500 pl-12">Admin Panel</div></div>
+    <nav class="flex-1 p-4 space-y-1 overflow-y-auto">
+      <a href="dashboard.html" class="sidebar-link"><span class="material-icons-round" style="font-size:20px">dashboard</span>Dashboard</a>
+      <a href="users.html" class="sidebar-link"><span class="material-icons-round" style="font-size:20px">people</span>All Users</a>
+      <a href="enrollments.html" class="sidebar-link active"><span class="material-icons-round" style="font-size:20px">how_to_reg</span>Enrollments</a>
+      <a href="add-user.html" class="sidebar-link"><span class="material-icons-round" style="font-size:20px">person_add</span>Add User</a>
+      <a href="pending-approvals.html" class="sidebar-link"><span class="material-icons-round" style="font-size:20px">pending_actions</span>Pending Approvals</a>
+      <a href="subjects.html" class="sidebar-link"><span class="material-icons-round" style="font-size:20px">menu_book</span>Subjects</a>
+      <a href="branches.html" class="sidebar-link"><span class="material-icons-round" style="font-size:20px">account_tree</span>Branches</a>
+      <a href="faculty-assignments.html" class="sidebar-link"><span class="material-icons-round" style="font-size:20px">assignment_ind</span>Faculty Assignments</a>
+      <a href="attendance-reports.html" class="sidebar-link"><span class="material-icons-round" style="font-size:20px">bar_chart</span>Attendance Reports</a>
+      <a href="profile.html" class="sidebar-link"><span class="material-icons-round" style="font-size:20px">account_circle</span>My Profile</a>
+    </nav>
+  </aside>
+
+  <main class="ml-64 min-h-screen p-7">
+    <div class="flex items-center justify-between mb-7">
+      <div><h1 class="text-2xl font-bold text-slate-100">Student Enrollments</h1><p class="text-slate-500 text-sm mt-1">Manage academic grouping and eligibility for students.</p></div>
+    </div>
+
+    <!-- Filters -->
+    <div class="card p-4 mb-5 flex items-center gap-3 flex-wrap">
+      <div class="flex-1 min-w-48 relative">
+        <span class="material-icons-round absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" style="font-size:18px">search</span>
+        <input id="enrollment-search" class="input-field w-full pl-9" placeholder="Search by student name or email...">
+      </div>
+      <select id="enrollment-branch-filter" class="input-field w-40">
+        <option value="">All Branches</option>
+      </select>
+      <select id="enrollment-semester-filter" class="input-field w-40">
+        <option value="">All Semesters</option>
+        <option value="1">Sem 1</option>
+        <option value="2">Sem 2</option>
+        <option value="3">Sem 3</option>
+        <option value="4">Sem 4</option>
+        <option value="5">Sem 5</option>
+        <option value="6">Sem 6</option>
+        <option value="7">Sem 7</option>
+        <option value="8">Sem 8</option>
+      </select>
+      <select id="enrollment-status-filter" class="input-field w-40">
+        <option value="">All Statuses</option>
+        <option value="ACTIVE">Active</option>
+        <option value="INACTIVE">Inactive</option>
+      </select>
+    </div>
+
+    <!-- Table -->
+    <div class="card overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead class="sticky-thead">
+            <tr class="bg-slate-900/50 border-b border-slate-800/80 text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              <th class="px-6 py-4">Student</th>
+              <th class="px-6 py-4">Branch</th>
+              <th class="px-6 py-4">Semester</th>
+              <th class="px-6 py-4">Div / Batch</th>
+              <th class="px-6 py-4">Academic Year</th>
+              <th class="px-6 py-4">Status</th>
+              <th class="px-6 py-4">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="enrollments-table-body" class="text-sm divide-y divide-slate-800/40">
+            <tr><td colspan="7" class="px-6 py-10 text-center text-slate-500">Loading enrollments...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      
+      <!-- Pagination -->
+      <div class="p-4 border-t border-slate-800 flex justify-between items-center" id="pagination-container">
+        <span class="text-sm text-slate-400">Showing <span id="page-indicator">0</span></span>
+        <div class="flex gap-2">
+          <button id="btn-prev" class="px-3 py-1 bg-slate-800 rounded text-sm text-slate-300 hover:bg-slate-700 disabled:opacity-50">Prev</button>
+          <button id="btn-next" class="px-3 py-1 bg-slate-800 rounded text-sm text-slate-300 hover:bg-slate-700 disabled:opacity-50">Next</button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <script src="../assets/js/attendx-prototype.js"></script>
+</body>
+</html>

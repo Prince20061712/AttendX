@@ -7,6 +7,7 @@ const AuditLog = require('../models/AuditLog');
 const Department = require('../models/Department');
 const Branch = require('../models/Branch');
 const adminController = require('../controllers/adminController');
+const adminEnrollmentController = require('../controllers/adminEnrollmentController');
 const mongoose = require('mongoose');
 const { authenticate, requireAdmin } = require('../middleware/auth');
 
@@ -2882,5 +2883,14 @@ router.get('/analytics', adminController.getAnalytics);
 router.get('/system/health', adminController.getSystemHealth);
 router.post('/backup', adminController.createBackup);
 router.get('/backups', adminController.getBackups);
+
+// ==================== ENROLLMENTS ====================
+
+router.get('/enrollments', adminEnrollmentController.getEnrollments);
+router.post('/enrollments', adminEnrollmentController.createEnrollment);
+router.get('/enrollments/:id', adminEnrollmentController.getEnrollment);
+router.patch('/enrollments/:id', adminEnrollmentController.updateEnrollment);
+router.patch('/enrollments/:id/deactivate', adminEnrollmentController.deactivateEnrollment);
+router.patch('/enrollments/:id/reactivate', adminEnrollmentController.reactivateEnrollment);
 
 module.exports = router;

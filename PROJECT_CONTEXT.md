@@ -51,6 +51,7 @@ AttendX/
 - **Faculty Portal (Sprint 2.1):** Faculty dashboard, profile, assignments.
 - **Student Portal (Sprint 2.2):** Student dashboard, profile, subjects, faculty list.
 - **Live Attendance Session Engine (Sprint 2.3):** Backend implementation of live session control and status toggling.
+- **Student Enrollment & Eligibility Engine (Sprint 2.4):** Enrollment logic and eligibility validation systems.
 
 ## ⏳ Pending Modules
 - **React Migration:** Moving the vanilla JS/HTML prototype into a modern React/Vite SPA.

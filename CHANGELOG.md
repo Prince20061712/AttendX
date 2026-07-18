@@ -64,6 +64,20 @@
 - Created `schedule.html` as a placeholder for the interactive calendar feature planned for Sprint 3.
 - Created robust integration test suites for Faculty endpoints (`facultyDashboard.test.js`, `facultyProfile.test.js`, `facultyAssignments.test.js`), handling test state setup and resolving async timeouts across the suite.
 
+## [v2.0.0-alpha.11] - Sprint 2.4 Complete
+
+### Added
+- **Student Enrollment Engine**:
+  - Created `StudentEnrollment` model to enforce exactly one active enrollment per student per academic year.
+  - Implemented `adminEnrollmentController` to handle fetching, creating, updating, deactivating, and reactivating enrollments.
+  - Added new `AuditLog` enumerations (`enrollment_created`, `enrollment_updated`, `enrollment_deactivated`, `enrollment_reactivated`).
+  - Added `GET /api/v1/faculty/attendance/sessions/:sessionId/students` endpoint for faculty to dynamically fetch expected students based on their teaching assignment and active enrollments.
+  - Added `GET /api/v1/student/enrollment` endpoint for students to view their current active academic enrollment.
+- **Frontend Changes**:
+  - Built `admin/enrollments.html` with full CRUD toggling, pagination, and multi-field filtering functionality.
+  - Built `student/enrollment.html` providing a read-only layout of the student's current enrollment status and academic metadata.
+  - Updated `faculty/attendance-session.html` to display a list of **Expected Students** directly fetched from the live session's eligibility criteria.
+
 ## v2.0.0-alpha.10 — Attendance Management (Sprint 2.3)
 ### Added
 - Created `AttendanceSession` model to track live sessions.
