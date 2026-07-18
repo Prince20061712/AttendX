@@ -1,0 +1,253 @@
+const AttendanceSession = require('../models/AttendanceSession');
+const TeachingAssignment = require('../models/TeachingAssignment');
+const AuditLog = require('../models/AuditLog');
+
+// Get active assignments for the faculty
+exports.getAssignments = async (req, res) => {
+  try {
+    const facultyId = req.user.id;
+
+    const assignments = await TeachingAssignment.find({
+      faculty: facultyId,
+      isActive: true
+    })
+    .populate('subject', 'name code')
+    .populate('branch', 'name code')
+    .populate('department', 'name code')
+    .sort({ 'createdAt': -1 });
+
+    res.json({
+      success: true,
+      data: assignments
+    });
+
+  } catch (error) {
+    console.error('❌ Error fetching teaching assignments:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching assignments'
+    });
+  }
+};
+
+// Create a new active session
+exports.createSession = async (req, res) => {
+  try {
+    const facultyId = req.user.id;
+    const { teachingAssignmentId } = req.body;
+
+    if (!teachingAssignmentId) {
+      return res.status(400).json({ success: false, message: 'Teaching Assignment ID is required' });
+    }
+
+    // Check if assignment exists and belongs to faculty
+    const assignment = await TeachingAssignment.findOne({
+      _id: teachingAssignmentId,
+      faculty: facultyId,
+      isActive: true
+    });
+
+    if (!assignment) {
+      return res.status(403).json({ success: false, message: 'You are not authorized for this teaching assignment' });
+    }
+
+    // Check if faculty already has an active session
+    const existingSession = await AttendanceSession.findOne({
+      faculty: facultyId,
+      status: 'ACTIVE'
+    });
+
+    if (existingSession) {
+      return res.status(400).json({
+        success: false,
+        message: 'You already have an active attendance session. End it before starting a new one.',
+        activeSessionId: existingSession._id
+      });
+    }
+
+    // Create session
+    const session = new AttendanceSession({
+      faculty: facultyId,
+      teachingAssignment: assignment._id,
+      department: assignment.department,
+      branch: assignment.branch,
+      subject: assignment.subject,
+      academicYear: assignment.academicYear,
+      semester: assignment.semester,
+      division: assignment.division,
+      batch: assignment.batch,
+      createdBy: facultyId
+    });
+
+    await session.save();
+
+    // Audit Log
+    await AuditLog.create({
+      action: 'session_started',
+      performedBy: facultyId,
+      targetUser: facultyId,
+      reason: 'Faculty started a live attendance session',
+      metadata: { sessionId: session._id, assignmentId: assignment._id },
+      ipAddress: req.ip,
+      userAgent: req.get('user-agent')
+    });
+
+    // Populate for response
+    await session.populate('subject', 'name code');
+    await session.populate('branch', 'name code');
+
+    res.status(201).json({
+      success: true,
+      message: 'Attendance session started successfully',
+      data: session
+    });
+
+  } catch (error) {
+    console.error('❌ Error creating attendance session:', error);
+    if (error.code === 11000) {
+      return res.status(400).json({
+        success: false,
+        message: 'An active session for this assignment already exists.'
+      });
+    }
+    res.status(500).json({
+      success: false,
+      message: 'Error creating attendance session'
+    });
+  }
+};
+
+// Get current active session
+exports.getCurrentSession = async (req, res) => {
+  try {
+    const facultyId = req.user.id;
+    
+    const session = await AttendanceSession.findOne({
+      faculty: facultyId,
+      status: 'ACTIVE'
+    })
+    .populate('subject', 'name code')
+    .populate('branch', 'name code');
+
+    if (!session) {
+      return res.status(404).json({
+        success: false,
+        message: 'No active attendance session found'
+      });
+    }
+
+    res.json({
+      success: true,
+      data: session
+    });
+
+  } catch (error) {
+    console.error('❌ Error getting current session:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error getting current session'
+    });
+  }
+};
+
+// Get history of sessions
+exports.getHistory = async (req, res) => {
+  try {
+    const facultyId = req.user.id;
+    const { page = 1, limit = 10, status } = req.query;
+
+    const query = { faculty: facultyId };
+    if (status) {
+      query.status = status;
+    }
+
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+
+    const [sessions, total] = await Promise.all([
+      AttendanceSession.find(query)
+        .populate('subject', 'name code')
+        .populate('branch', 'name code')
+        .sort({ startedAt: -1 })
+        .skip(skip)
+        .limit(parseInt(limit)),
+      AttendanceSession.countDocuments(query)
+    ]);
+
+    res.json({
+      success: true,
+      data: sessions,
+      pagination: {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        total,
+        pages: Math.ceil(total / parseInt(limit))
+      }
+    });
+
+  } catch (error) {
+    console.error('❌ Error getting session history:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error getting session history'
+    });
+  }
+};
+
+// End an active session
+exports.endSession = async (req, res) => {
+  try {
+    const facultyId = req.user.id;
+    const { id } = req.params;
+
+    const session = await AttendanceSession.findOne({
+      _id: id,
+      faculty: facultyId,
+      status: 'ACTIVE'
+    });
+
+    if (!session) {
+      return res.status(404).json({
+        success: false,
+        message: 'Session not found or already ended'
+      });
+    }
+
+    const endedAt = new Date();
+    // Duration in minutes
+    const duration = Math.round((endedAt - session.startedAt) / 60000);
+
+    session.status = 'ENDED';
+    session.endedAt = endedAt;
+    session.duration = duration;
+    session.endedBy = facultyId;
+
+    await session.save();
+
+    await AuditLog.create({
+      action: 'session_ended',
+      performedBy: facultyId,
+      targetUser: facultyId,
+      reason: 'Faculty ended a live attendance session',
+      metadata: { sessionId: session._id, duration },
+      ipAddress: req.ip,
+      userAgent: req.get('user-agent')
+    });
+
+    res.json({
+      success: true,
+      message: 'Session ended successfully',
+      data: {
+        sessionId: session._id,
+        duration,
+        endedAt
+      }
+    });
+
+  } catch (error) {
+    console.error('❌ Error ending session:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error ending session'
+    });
+  }
+};

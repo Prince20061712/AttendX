@@ -4013,6 +4013,294 @@
     await loadReport();
   }
 
+  // ==================== STUDENT PORTAL SPRINT 2.2 ====================
+  async function initStudentDashboard() {
+    try {
+      const res = await fetch(`${API_BASE_URL}/v1/student/dashboard`, { headers: getHeaders() });
+      const json = await res.json();
+      if (!json.success) {
+        showToast(json.message || 'Failed to load dashboard', 'error');
+        return;
+      }
+      const { student, statistics } = json.data;
+
+      setText('sidebar-name', student.name);
+      setText('sidebar-role', `Student — ${student.branch}`);
+      setText('greeting-title', `Hello, ${student.name.split(' ')[0]} 👋`);
+      
+      const dateOpts = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+      setText('greeting-date', `${new Date().toLocaleDateString('en-US', dateOpts)} — Here's what's happening today.`);
+
+      setText('stat-subjects', statistics.enrolledSubjects);
+      setText('stat-faculty', statistics.assignedFaculty);
+      setText('stat-attendance', `${statistics.attendancePercentage}%`);
+      setText('stat-lectures', statistics.todaysLectures);
+
+      setText('info-department', student.department || '-');
+      setText('info-branch', student.branch || '-');
+      setText('info-semester', `Semester ${student.semester || '-'}`);
+      setText('info-batch', student.batch || '-');
+    } catch (err) {
+      console.error(err);
+      showToast('Error connecting to server', 'error');
+    }
+  }
+
+  async function initStudentProfile() {
+    try {
+      const res = await fetch(`${API_BASE_URL}/v1/student/profile`, { headers: getHeaders() });
+      const json = await res.json();
+      if (!json.success) return showToast(json.message || 'Failed to load profile', 'error');
+      
+      const p = json.data;
+      setText('sidebar-name', p.name);
+      setText('sidebar-role', `Student — ${p.branch}`);
+      setText('profile-name', p.name);
+      setText('profile-dept', p.department || 'General');
+      setText('profile-branch', p.branch || '-');
+      
+      if (byId('profile-avatar-text')) {
+        byId('profile-avatar-text').textContent = initials(p.name);
+      }
+
+      setText('detail-name', p.name);
+      setText('detail-email', p.email);
+      setText('detail-phone', p.phone || '-');
+      setText('detail-roll', p.rollNumber || '-');
+      setText('detail-semester', `Semester ${p.semester || '-'}`);
+      setText('detail-batch', p.batch || '-');
+      
+      if (p.lastLogin) {
+        setText('detail-lastlogin', new Date(p.lastLogin).toLocaleString());
+      }
+
+      // Handle Edit Profile
+      const editForm = byId('edit-profile-form');
+      if (editForm) {
+        byId('edit-name').value = p.name;
+        byId('edit-phone').value = p.phone || '';
+        
+        editForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const btn = byId('edit-profile-submit');
+          const ogText = btn.innerHTML;
+          btn.innerHTML = 'Saving...';
+          btn.disabled = true;
+
+          try {
+            const upRes = await fetch(`${API_BASE_URL}/v1/student/profile`, {
+              method: 'PUT',
+              headers: getHeaders(),
+              body: JSON.stringify({
+                name: byId('edit-name').value,
+                phone: byId('edit-phone').value
+              })
+            });
+            const upJson = await upRes.json();
+            if (upJson.success) {
+              showToast('Profile updated successfully', 'success');
+              document.getElementById('edit-profile-modal').classList.remove('active');
+              setTimeout(() => location.reload(), 1000);
+            } else {
+              showToast(upJson.message || 'Update failed', 'error');
+            }
+          } catch (err) {
+            showToast('Server error', 'error');
+          } finally {
+            btn.innerHTML = ogText;
+            btn.disabled = false;
+          }
+        });
+      }
+
+      // Handle Password Change
+      const passForm = byId('change-password-form');
+      if (passForm) {
+        passForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const btn = byId('change-password-submit');
+          const ogText = btn.innerHTML;
+          btn.innerHTML = 'Updating...';
+          btn.disabled = true;
+
+          try {
+            const upRes = await fetch(`${API_BASE_URL}/v1/student/password`, {
+              method: 'PUT',
+              headers: getHeaders(),
+              body: JSON.stringify({
+                currentPassword: byId('current-password').value,
+                newPassword: byId('new-password').value,
+                confirmPassword: byId('confirm-password').value
+              })
+            });
+            const upJson = await upRes.json();
+            if (upJson.success) {
+              showToast('Password updated successfully', 'success');
+              document.getElementById('change-password-modal').classList.remove('active');
+              passForm.reset();
+            } else {
+              showToast(upJson.message || 'Update failed', 'error');
+            }
+          } catch (err) {
+            showToast('Server error', 'error');
+          } finally {
+            btn.innerHTML = ogText;
+            btn.disabled = false;
+          }
+        });
+      }
+    } catch (err) {
+      console.error(err);
+      showToast('Error connecting to server', 'error');
+    }
+  }
+
+  async function initStudentSubjects() {
+    let currentPage = 1;
+
+    async function loadSubjects() {
+      try {
+        const status = byId('subject-status-filter')?.value || 'active';
+        const search = byId('subject-search')?.value || '';
+        
+        const res = await fetch(`${API_BASE_URL}/v1/student/subjects?page=${currentPage}&limit=10&status=${status}&search=${search}`, { headers: getHeaders() });
+        const json = await res.json();
+        
+        const tbody = byId('subjects-tbody');
+        if (!tbody) return;
+
+        if (json.success && json.data.length > 0) {
+          tbody.innerHTML = json.data.map(sub => `
+            <tr class="table-row">
+              <td class="py-3 px-5 border-b border-slate-800/60">
+                <p class="font-medium text-slate-200">${sub.subjectName}</p>
+                <p class="text-xs text-slate-500">${sub.subjectCode}</p>
+              </td>
+              <td class="py-3 px-5 border-b border-slate-800/60">
+                <p class="text-slate-300 text-sm">${sub.facultyName}</p>
+              </td>
+              <td class="py-3 px-5 border-b border-slate-800/60">
+                <p class="text-slate-300 text-sm">${sub.branch}</p>
+                <p class="text-xs text-slate-500">Semester ${sub.semester}</p>
+              </td>
+              <td class="py-3 px-5 border-b border-slate-800/60">
+                <p class="text-slate-300 text-sm">${sub.academicSession}</p>
+              </td>
+              <td class="py-3 px-5 border-b border-slate-800/60">
+                <span class="badge-${sub.status === 'Active' ? 'green' : 'red'}">${sub.status}</span>
+              </td>
+            </tr>
+          `).join('');
+
+          setText('subjects-page-info', `Showing page ${json.pagination.page} of ${json.pagination.totalPages}`);
+          
+          const prevBtn = byId('subjects-prev-btn');
+          const nextBtn = byId('subjects-next-btn');
+          if (prevBtn) prevBtn.disabled = json.pagination.page <= 1;
+          if (nextBtn) nextBtn.disabled = json.pagination.page >= json.pagination.totalPages;
+        } else {
+          tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-500">No subjects found</td></tr>`;
+          setText('subjects-page-info', 'Showing 0 results');
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    let searchTimeout;
+    byId('subject-search')?.addEventListener('input', () => {
+      clearTimeout(searchTimeout);
+      searchTimeout = setTimeout(() => {
+        currentPage = 1;
+        loadSubjects();
+      }, 300);
+    });
+
+    byId('subject-status-filter')?.addEventListener('change', () => {
+      currentPage = 1;
+      loadSubjects();
+    });
+
+    byId('subjects-prev-btn')?.addEventListener('click', () => {
+      if (currentPage > 1) { currentPage--; loadSubjects(); }
+    });
+    
+    byId('subjects-next-btn')?.addEventListener('click', () => {
+      currentPage++; loadSubjects();
+    });
+
+    loadSubjects();
+  }
+
+  async function initStudentFaculty() {
+    let currentPage = 1;
+
+    async function loadFaculty() {
+      try {
+        const search = byId('faculty-search')?.value || '';
+        const res = await fetch(`${API_BASE_URL}/v1/student/faculty?page=${currentPage}&limit=12&search=${search}`, { headers: getHeaders() });
+        const json = await res.json();
+        
+        const grid = byId('faculty-grid');
+        if (!grid) return;
+
+        if (json.success && json.data.length > 0) {
+          grid.innerHTML = json.data.map(fac => `
+            <div class="card p-5">
+              <div class="flex items-start gap-4">
+                <div class="w-12 h-12 rounded-xl flex flex-shrink-0 items-center justify-center font-bold text-white shadow-lg" style="background:linear-gradient(135deg,#7c3aed,#4f46e5)">
+                  ${initials(fac.name)}
+                </div>
+                <div class="flex-1 min-w-0">
+                  <h3 class="text-sm font-semibold text-white truncate">${fac.name}</h3>
+                  <p class="text-xs text-slate-400 truncate mb-1">${fac.designation}</p>
+                  <p class="text-[11px] text-slate-500 truncate">${fac.department || 'General'}</p>
+                </div>
+              </div>
+              <div class="mt-4 pt-4 border-t border-slate-800/60">
+                <p class="text-xs text-slate-400 mb-2">Teaching you:</p>
+                <div class="flex flex-wrap gap-1.5">
+                  ${fac.subjectsTaught.map(s => `<span class="badge-violet">${s}</span>`).join('')}
+                </div>
+              </div>
+            </div>
+          `).join('');
+
+          setText('faculty-page-info', `Showing page ${json.pagination.page} of ${json.pagination.totalPages}`);
+          
+          const prevBtn = byId('faculty-prev-btn');
+          const nextBtn = byId('faculty-next-btn');
+          if (prevBtn) prevBtn.disabled = json.pagination.page <= 1;
+          if (nextBtn) nextBtn.disabled = json.pagination.page >= json.pagination.totalPages;
+        } else {
+          grid.innerHTML = `<div class="col-span-full py-12 text-center text-slate-500">No faculty members found</div>`;
+          setText('faculty-page-info', 'Showing 0 results');
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    let searchTimeout;
+    byId('faculty-search')?.addEventListener('input', () => {
+      clearTimeout(searchTimeout);
+      searchTimeout = setTimeout(() => {
+        currentPage = 1;
+        loadFaculty();
+      }, 300);
+    });
+
+    byId('faculty-prev-btn')?.addEventListener('click', () => {
+      if (currentPage > 1) { currentPage--; loadFaculty(); }
+    });
+    
+    byId('faculty-next-btn')?.addEventListener('click', () => {
+      currentPage++; loadFaculty();
+    });
+
+    loadFaculty();
+  }
+
   function initCommonGuards() {
     const requiredRole = document.body?.dataset?.requiresRole;
     if (!requiredRole) return;
@@ -4027,17 +4315,203 @@
     }
   }
 
+  async function initFacultyAttendance() {
+    if (!getToken()) return redirectToLogin();
+    
+    // Check if there is an active session
+    try {
+      const activeResponse = await apiFetch('/faculty/attendance/sessions/current');
+      if (activeResponse.data) {
+        const banner = byId('active-session-banner');
+        if (banner) {
+          banner.classList.remove('hidden');
+        }
+        const resumeBtn = byId('btn-resume-session');
+        if (resumeBtn) {
+          resumeBtn.addEventListener('click', () => {
+            window.location.href = resolvePath('attendance-session.html');
+          });
+        }
+      }
+    } catch (e) {
+      // Ignored, usually 404 which means no active session
+    }
+
+    try {
+      const response = await apiFetch('/faculty/attendance/assignments');
+      const assignments = response.data || [];
+      const container = byId('assignments-container');
+      
+      if (!container) return;
+      
+      if (assignments.length === 0) {
+        container.innerHTML = '<div class="col-span-3 py-10 text-center text-slate-500">You have no active teaching assignments.</div>';
+        return;
+      }
+
+      container.innerHTML = assignments.map(a => `
+        <div class="card p-5 hover:border-violet-500/30 transition-colors">
+          <div class="flex items-start justify-between mb-2">
+            <div>
+              <h3 class="text-sm font-semibold text-slate-100">${escapeHtml(a.subject?.name || 'Unknown')}</h3>
+              <span class="badge-violet text-[11px] mt-1 inline-block">${escapeHtml(a.subject?.code || '')}</span>
+            </div>
+          </div>
+          <p class="text-xs text-slate-500 mb-3">${escapeHtml(a.branch?.code || a.branch?.name || 'General')} — Sem ${escapeHtml(a.semester)} ${a.division ? `— Div ${escapeHtml(a.division)}` : ''}</p>
+          <button class="w-full text-xs font-medium text-violet-300 border border-violet-500/30 rounded-lg py-2 hover:bg-violet-500/10 transition-colors flex items-center justify-center gap-1.5 btn-start-attendance" data-id="${escapeHtml(a._id)}">
+            <span class="material-icons-round text-[14px]">play_circle</span> Start Attendance
+          </button>
+        </div>
+      `).join('');
+
+      // Add event listeners to the buttons
+      document.querySelectorAll('.btn-start-attendance').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+          const assignmentId = e.currentTarget.dataset.id;
+          btn.disabled = true;
+          btn.classList.add('opacity-50');
+          try {
+            await apiFetch('/faculty/attendance/sessions', {
+              method: 'POST',
+              body: { teachingAssignmentId: assignmentId }
+            });
+            window.location.href = resolvePath('attendance-session.html');
+          } catch (err) {
+            showToast(err.message || 'Failed to start session', 'error');
+            btn.disabled = false;
+            btn.classList.remove('opacity-50');
+          }
+        });
+      });
+
+    } catch (error) {
+      showToast(error.message || 'Failed to load assignments', 'error');
+    }
+  }
+
+  async function initFacultyAttendanceSession() {
+    if (!getToken()) return redirectToLogin();
+    
+    let sessionId = null;
+    let startedAt = null;
+
+    try {
+      const response = await apiFetch('/faculty/attendance/sessions/current');
+      const session = response.data;
+      if (!session) {
+        showToast('No active session found. Redirecting...', 'error');
+        setTimeout(() => { window.location.href = resolvePath('attendance.html'); }, 1500);
+        return;
+      }
+      
+      sessionId = session._id;
+      startedAt = new Date(session.startedAt).getTime();
+      
+      setText('session-subject-name', session.subject?.name || 'Unknown Subject');
+      setText('session-meta', `${session.branch?.code || 'General'} • Semester ${session.semester}`);
+      setText('session-started-at', formatDate(session.startedAt, { timeStyle: 'short' }));
+      
+    } catch (error) {
+      showToast(error.message || 'Failed to load session details', 'error');
+      setTimeout(() => { window.location.href = resolvePath('attendance.html'); }, 1500);
+      return;
+    }
+
+    // Timer logic
+    const timerEl = byId('session-timer');
+    const updateTimer = () => {
+      if (!startedAt) return;
+      const diff = Math.floor((Date.now() - startedAt) / 1000);
+      const h = String(Math.floor(diff / 3600)).padStart(2, '0');
+      const m = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
+      const s = String(diff % 60).padStart(2, '0');
+      if (timerEl) timerEl.textContent = `${h}:${m}:${s}`;
+    };
+    
+    updateTimer();
+    const timerInterval = setInterval(updateTimer, 1000);
+
+    const endBtn = byId('btn-end-session');
+    if (endBtn) {
+      endBtn.addEventListener('click', async () => {
+        if (!confirm('Are you sure you want to end this attendance session?')) return;
+        endBtn.disabled = true;
+        endBtn.classList.add('opacity-50');
+        endBtn.innerHTML = '<span class="material-icons-round text-[18px] animate-spin">refresh</span> Ending...';
+        
+        try {
+          await apiFetch(`/faculty/attendance/sessions/${sessionId}/end`, {
+            method: 'PATCH'
+          });
+          clearInterval(timerInterval);
+          showToast('Session ended successfully', 'success');
+          setTimeout(() => { window.location.href = resolvePath('attendance-history.html'); }, 1000);
+        } catch (err) {
+          showToast(err.message || 'Failed to end session', 'error');
+          endBtn.disabled = false;
+          endBtn.classList.remove('opacity-50');
+          endBtn.innerHTML = '<span class="material-icons-round text-[18px]">stop_circle</span> End Session';
+        }
+      });
+    }
+  }
+
+  async function initFacultyAttendanceHistory() {
+    if (!getToken()) return redirectToLogin();
+    
+    try {
+      const response = await apiFetch('/faculty/attendance/sessions/history');
+      const sessions = response.data || [];
+      const tbody = byId('history-table-body');
+      
+      if (!tbody) return;
+      
+      if (sessions.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-10 text-center text-slate-500">No session history found.</td></tr>';
+        return;
+      }
+      
+      tbody.innerHTML = sessions.map(session => `
+        <tr class="table-row border-b border-slate-800/40 transition-colors">
+          <td class="px-6 py-4 text-slate-300 text-sm">${escapeHtml(formatDate(session.startedAt))}</td>
+          <td class="px-6 py-4 text-slate-300 font-medium">${escapeHtml(session.subject?.name || 'Unknown')}</td>
+          <td class="px-6 py-4 text-slate-400 text-sm">${escapeHtml(session.branch?.code || 'General')}</td>
+          <td class="px-6 py-4 text-slate-400 text-sm">${escapeHtml(session.duration || 0)} mins</td>
+          <td class="px-6 py-4 text-slate-400 text-sm">0 <span class="text-xs text-slate-600">(Not implemented)</span></td>
+          <td class="px-6 py-4"><span class="${session.status === 'ACTIVE' ? 'badge-amber' : 'badge-green'}">${escapeHtml(session.status)}</span></td>
+        </tr>
+      `).join('');
+      
+    } catch (error) {
+      showToast(error.message || 'Failed to load session history', 'error');
+    }
+  }
+
   document.addEventListener('DOMContentLoaded', async () => {
     initCommonGuards();
 
     if (page === 'login') {
       initLoginPage();
+    } else if (page === 'student-dashboard') {
+      await initStudentDashboard();
+    } else if (page === 'student-profile') {
+      await initStudentProfile();
+    } else if (page === 'student-subjects') {
+      await initStudentSubjects();
+    } else if (page === 'student-faculty') {
+      await initStudentFaculty();
     } else if (page === 'faculty-dashboard') {
       await initFacultyDashboard();
     } else if (page === 'faculty-profile') {
       await initFacultyProfile();
     } else if (page === 'faculty-assignments') {
       await initFacultyAssignments();
+    } else if (page === 'faculty-attendance') {
+      await initFacultyAttendance();
+    } else if (page === 'faculty-attendance-session') {
+      await initFacultyAttendanceSession();
+    } else if (page === 'faculty-attendance-history') {
+      await initFacultyAttendanceHistory();
     } else if (page === 'admin-dashboard') {
       await initAdminDashboardPage();
     } else if (page === 'admin-profile') {

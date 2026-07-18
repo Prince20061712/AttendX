@@ -63,3 +63,21 @@
 - Created `assignments.html` with sorting, filtering, and pagination for teaching assignments.
 - Created `schedule.html` as a placeholder for the interactive calendar feature planned for Sprint 3.
 - Created robust integration test suites for Faculty endpoints (`facultyDashboard.test.js`, `facultyProfile.test.js`, `facultyAssignments.test.js`), handling test state setup and resolving async timeouts across the suite.
+
+## v2.0.0-alpha.10 — Attendance Management (Sprint 2.3)
+### Added
+- Created `AttendanceSession` model to track live sessions.
+- Added `session_started` and `session_ended` to `AuditLog`.
+- Created backend endpoints to start, manage, and end sessions.
+- Implemented `attendanceSessionController`.
+- Created Faculty UIs (`attendance.html`, `attendance-session.html`, `attendance-history.html`) for live session management.
+- Integration tests for Session Lifecycle.
+
+## v2.0.0-alpha.9 — Student Portal (Sprint 2.2)
+- Re-architected `routes/student.js` and `controllers/studentController.js` for production readiness following the Faculty Portal architecture.
+- Implemented `/api/v1/student/dashboard` aggregating enrolled subjects and assigned faculty stats based on student branch and semester via the `TeachingAssignment` collection.
+- Built `/api/v1/student/profile` and `/api/v1/student/password` endpoints for secure, JWT-derived self-service updates and password management.
+- Implemented `/api/v1/student/subjects` and `/api/v1/student/faculty` providing queryable, filtered access to the student's curriculum and instructors.
+- Created `frontend/student/dashboard.html`, `profile.html`, `subjects.html`, and `faculty.html` adhering strictly to the AttendX glassmorphism design system.
+- Updated `attendx-prototype.js` to correctly route and initialize student endpoints.
+- Developed comprehensive integration test suites for Student endpoints (`studentDashboard.test.js`, `studentProfile.test.js`, `studentSubjects.test.js`, `studentFaculty.test.js`).

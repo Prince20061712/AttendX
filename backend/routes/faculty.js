@@ -2,6 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const facultyController = require('../controllers/facultyController');
+const attendanceSessionController = require('../controllers/attendanceSessionController');
 const { authenticate, requireRole } = require('../middleware/auth');
 
 // Apply authentication and role check to all faculty routes
@@ -28,7 +29,14 @@ router.get('/qr-codes/active', facultyController.getActiveQRCodes);
 router.put('/qr-codes/:qrId/stop', facultyController.stopQRCode);
 router.post('/process-scan', facultyController.processQRScan);
 
-// Attendance
+// Live Attendance Sessions
+router.get('/attendance/assignments', attendanceSessionController.getAssignments);
+router.post('/attendance/sessions', attendanceSessionController.createSession);
+router.get('/attendance/sessions/current', attendanceSessionController.getCurrentSession);
+router.get('/attendance/sessions/history', attendanceSessionController.getHistory);
+router.patch('/attendance/sessions/:id/end', attendanceSessionController.endSession);
+
+// Attendance (Legacy / Existing)
 router.get('/attendance', facultyController.getAttendanceRecords);
 router.get('/attendance/history', facultyController.getAttendanceHistory);
 router.post('/mark-manual', facultyController.markManualAttendance);

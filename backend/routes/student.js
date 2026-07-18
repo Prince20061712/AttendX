@@ -1,11 +1,11 @@
 const express = require('express');
 const router = express.Router();
-const { auth, restrictTo } = require('../middlewares/auth');
+const { authenticate, requireRole } = require('../middleware/auth');
 const studentController = require('../controllers/studentController');
 
 // Apply auth and role restrictions to all routes
-router.use(auth);
-router.use(restrictTo('student'));
+router.use(authenticate);
+router.use(requireRole('student'));
 
 // ==================== DASHBOARD ====================
 // @route   GET /api/v1/student/dashboard

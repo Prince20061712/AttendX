@@ -48,6 +48,9 @@ AttendX/
 - **Authentication:** JWT-based login, registration, and role-based access control.
 - **Database Architecture:** Schemas defined for Users, Branches, Departments.
 - **Developer Workflow:** Dedicated `scripts/` directory for dependency management, cleanup, and concurrent service execution.
+- **Faculty Portal (Sprint 2.1):** Faculty dashboard, profile, assignments.
+- **Student Portal (Sprint 2.2):** Student dashboard, profile, subjects, faculty list.
+- **Live Attendance Session Engine (Sprint 2.3):** Backend implementation of live session control and status toggling.
 
 ## ⏳ Pending Modules
 - **React Migration:** Moving the vanilla JS/HTML prototype into a modern React/Vite SPA.
