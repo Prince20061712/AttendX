@@ -21,6 +21,11 @@ const config = {
     refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d'
   },
 
+  // QR Configuration
+  qr: {
+    rotationInterval: parseInt(process.env.QR_ROTATION_INTERVAL) || 10 // 10 seconds by default
+  },
+
   // Redis Configuration
   redis: {
     enabled: process.env.REDIS_ENABLED === 'true',

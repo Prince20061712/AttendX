@@ -4417,6 +4417,62 @@
       return;
     }
 
+    // QR Generation Logic
+    let qrPollingInterval = null;
+    let qrCountdownInterval = null;
+
+    async function initQRRotation() {
+      try {
+        // Start QR Rotation
+        await apiFetch(`/faculty/attendance/sessions/${sessionId}/qr/start`, { method: 'POST' });
+        
+        byId('qr-loading').classList.add('hidden');
+        byId('qr-active').classList.remove('hidden');
+        byId('qr-active').classList.add('flex');
+        
+        // Initial fetch
+        await fetchCurrentQR();
+
+        // Start polling (every 1 second)
+        qrPollingInterval = setInterval(fetchCurrentQR, 1000);
+      } catch (err) {
+        showToast(err.message || 'Failed to start QR generation', 'error');
+        byId('qr-loading').classList.add('hidden');
+        byId('qr-stopped').classList.remove('hidden');
+      }
+    }
+
+    async function fetchCurrentQR() {
+      try {
+        const res = await apiFetch(`/faculty/attendance/sessions/${sessionId}/qr/current`);
+        if (res.success && res.data) {
+          const qrData = res.data.token;
+          const expiresIn = res.data.expiresIn;
+          
+          // Generate new image if payload changed
+          const imgEl = byId('qr-code-image');
+          const currentUrl = imgEl.src;
+          const newUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(qrData)}`;
+          
+          if (currentUrl !== newUrl) {
+            imgEl.src = newUrl;
+            // Add a brief scale animation on rotation
+            const wrapper = byId('qr-image-wrapper');
+            wrapper.classList.add('scale-105');
+            setTimeout(() => wrapper.classList.remove('scale-105'), 200);
+          }
+
+          // Update countdown directly since we are polling every second
+          byId('qr-countdown').textContent = expiresIn;
+        }
+      } catch (err) {
+        console.error('QR Fetch Error:', err);
+      }
+    }
+
+    // Start the QR engine
+    initQRRotation();
+
     // Timer logic
     const timerEl = byId('session-timer');
     const updateTimer = () => {
@@ -4443,9 +4499,18 @@
           await apiFetch(`/faculty/attendance/sessions/${sessionId}/end`, {
             method: 'PATCH'
           });
+          
+          // Stop QR rotation
+          if (qrPollingInterval) clearInterval(qrPollingInterval);
+          await apiFetch(`/faculty/attendance/sessions/${sessionId}/qr/stop`, { method: 'POST' }).catch(() => {});
+          
+          byId('qr-active').classList.add('hidden');
+          byId('qr-active').classList.remove('flex');
+          byId('qr-stopped').classList.remove('hidden');
+
           clearInterval(timerInterval);
           showToast('Session ended successfully', 'success');
-          setTimeout(() => { window.location.href = resolvePath('attendance-history.html'); }, 1000);
+          setTimeout(() => { window.location.href = resolvePath('attendance-history.html'); }, 1500);
         } catch (err) {
           showToast(err.message || 'Failed to end session', 'error');
           endBtn.disabled = false;

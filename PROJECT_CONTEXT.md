@@ -53,6 +53,7 @@ AttendX/
 - **Live Attendance Session Engine (Sprint 2.3):** Backend implementation of live session control and status toggling.
 - **Student Enrollment & Eligibility Engine (Sprint 2.4):** Enrollment logic and eligibility validation systems.
 - **Attendance Validation Engine (Sprint 2.5):** Centralized service providing single source of truth for attendance eligibility matching enrollments to assignments.
+- **Secure Dynamic QR Generation Engine (Sprint 3.1):** Configurable, rotating cryptographic QR token generator tied to live sessions.
 
 ## ⏳ Pending Modules
 - **React Migration:** Moving the vanilla JS/HTML prototype into a modern React/Vite SPA.

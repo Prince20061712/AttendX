@@ -307,3 +307,78 @@ exports.getExpectedStudents = async (req, res) => {
     });
   }
 };
+
+const QRRotationService = require('../services/qrRotationService');
+
+// Start QR Generation for an active session
+exports.startSessionQR = async (req, res) => {
+  try {
+    const facultyId = req.user.id;
+    const { id } = req.params;
+
+    // Verify ownership
+    const session = await AttendanceSession.findOne({ _id: id, faculty: facultyId });
+    if (!session || session.status !== 'ACTIVE') {
+      return res.status(403).json({ success: false, message: 'Invalid or inactive session' });
+    }
+
+    const qrData = await QRRotationService.rotateQR(id);
+    
+    res.json({
+      success: true,
+      message: 'QR rotation started',
+      data: qrData
+    });
+  } catch (error) {
+    console.error('❌ Error starting session QR:', error);
+    res.status(500).json({ success: false, message: error.message || 'Error starting QR' });
+  }
+};
+
+// Get current active QR for a session
+exports.getCurrentSessionQR = async (req, res) => {
+  try {
+    const facultyId = req.user.id;
+    const { id } = req.params;
+
+    // Verify ownership
+    const session = await AttendanceSession.findOne({ _id: id, faculty: facultyId });
+    if (!session || session.status !== 'ACTIVE') {
+      return res.status(403).json({ success: false, message: 'Invalid or inactive session' });
+    }
+
+    const qrData = await QRRotationService.getCurrentQR(id);
+    
+    res.json({
+      success: true,
+      data: qrData
+    });
+  } catch (error) {
+    console.error('❌ Error getting current session QR:', error);
+    res.status(500).json({ success: false, message: error.message || 'Error getting QR' });
+  }
+};
+
+// Stop QR generation
+exports.stopSessionQR = async (req, res) => {
+  try {
+    const facultyId = req.user.id;
+    const { id } = req.params;
+
+    // Verify ownership
+    const session = await AttendanceSession.findOne({ _id: id, faculty: facultyId });
+    if (!session) {
+      return res.status(403).json({ success: false, message: 'Invalid session' });
+    }
+
+    await QRRotationService.stopRotation(id);
+    
+    res.json({
+      success: true,
+      message: 'QR rotation stopped'
+    });
+  } catch (error) {
+    console.error('❌ Error stopping session QR:', error);
+    res.status(500).json({ success: false, message: error.message || 'Error stopping QR' });
+  }
+};

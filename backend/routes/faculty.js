@@ -37,6 +37,11 @@ router.get('/attendance/sessions/history', attendanceSessionController.getHistor
 router.patch('/attendance/sessions/:id/end', attendanceSessionController.endSession);
 router.get('/attendance/sessions/:sessionId/students', attendanceSessionController.getExpectedStudents);
 
+// Live Attendance QR Generation
+router.post('/attendance/sessions/:id/qr/start', attendanceSessionController.startSessionQR);
+router.get('/attendance/sessions/:id/qr/current', attendanceSessionController.getCurrentSessionQR);
+router.post('/attendance/sessions/:id/qr/stop', attendanceSessionController.stopSessionQR);
+
 // Attendance (Legacy / Existing)
 router.get('/attendance', facultyController.getAttendanceRecords);
 router.get('/attendance/history', facultyController.getAttendanceHistory);
