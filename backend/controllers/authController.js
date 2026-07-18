@@ -771,8 +771,8 @@ exports.register = async (req, res) => {
 
     // Update User
     whitelistedUser.password = hashedPassword;
-    whitelistedUser.isActive = true;
-    whitelistedUser.isPending = false;
+    // We intentionally DO NOT set isActive to true or isPending to false here.
+    // The account remains pending until an admin approves it via the admin panel.
 
     // Update Profile safely (avoid Mongoose spread bug)
     whitelistedUser.profile = whitelistedUser.profile || {};
@@ -803,7 +803,7 @@ exports.register = async (req, res) => {
       }
     }
 
-    // Mark account as fully active immediately — no email verification needed
+    // Mark account email as verified (whitelist implies verification)
     whitelistedUser.isEmailVerified = true;
     whitelistedUser.emailVerificationToken = undefined;
     whitelistedUser.emailVerificationExpires = undefined;
@@ -814,15 +814,11 @@ exports.register = async (req, res) => {
 
     await whitelistedUser.save();
 
-    // Generate JWT token so user is immediately logged in
-    const token = generateSecureToken(whitelistedUser._id, whitelistedUser.role, {});
-
-    console.log('✅ Registration complete for:', whitelistedUser.email, '— role:', whitelistedUser.role);
+    console.log('✅ Registration complete for:', whitelistedUser.email, '— role:', whitelistedUser.role, '— status: pending approval');
 
     res.status(201).json({
       success: true,
-      message: 'Registration successful! Welcome to Smart Attendance System.',
-      token,
+      message: 'Registration successful! Your account is pending admin approval.',
       user: {
         id: whitelistedUser._id,
         email: whitelistedUser.email,

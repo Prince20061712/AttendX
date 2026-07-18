@@ -479,6 +479,82 @@
     });
   }
 
+  // --- Registration Logic ---
+  const regSubmitBtn = document.getElementById('reg-submit-btn');
+  if (regSubmitBtn) {
+    regSubmitBtn.addEventListener('click', async () => {
+      const emailInput = document.getElementById('reg-email') || document.getElementById('reg-email-display');
+      const fullnameInput = document.getElementById('reg-fullname');
+      const empidInput = document.getElementById('reg-empid');
+      const deptInput = document.getElementById('reg-department');
+      const passwordInput = document.getElementById('reg-password');
+      const statusMsg = document.getElementById('reg-status-message');
+
+      const email = emailInput ? (emailInput.value || emailInput.textContent).trim() : 'faculty@example.com';
+      const fullName = fullnameInput ? fullnameInput.value.trim() : 'Faculty User';
+      const employeeId = empidInput ? empidInput.value.trim() : '';
+      const department = deptInput ? deptInput.value : '';
+      const password = passwordInput ? passwordInput.value : 'FacultyPass@123';
+      
+      // Defaulting role to 'faculty' as the prototype UI is geared towards it
+      const role = 'faculty';
+
+      if (!email || !password || !fullName) {
+        showToast('Email, Name, and Password are required.', 'error');
+        return;
+      }
+
+      regSubmitBtn.disabled = true;
+      regSubmitBtn.classList.add('opacity-70');
+      regSubmitBtn.innerHTML = 'Registering... <span class="material-icons-round animate-spin text-[18px]">refresh</span>';
+      
+      if (statusMsg) {
+        statusMsg.classList.add('hidden');
+      }
+
+      try {
+        const response = await apiFetch('/auth/register', {
+          method: 'POST',
+          body: {
+            email,
+            password,
+            role,
+            name: fullName,
+            profile: {
+              fullName,
+              employeeId,
+              department
+            }
+          }
+        });
+
+        // Show pending message directly in UI instead of redirecting
+        if (statusMsg) {
+          statusMsg.textContent = response.message || 'Registration successful! Your account is pending admin approval.';
+          statusMsg.className = 'mt-4 p-4 rounded-xl text-sm font-medium text-center bg-amber-500/10 text-amber-500 border border-amber-500/20';
+          statusMsg.classList.remove('hidden');
+        } else {
+          showToast(response.message || 'Registration successful! Pending approval.', 'success');
+        }
+
+        // Keep button disabled after success to prevent double submission
+        regSubmitBtn.innerHTML = 'Registered <span class="material-icons-round text-[18px]">check</span>';
+      } catch (error) {
+        if (statusMsg) {
+          statusMsg.textContent = error.message || 'Registration failed';
+          statusMsg.className = 'mt-4 p-4 rounded-xl text-sm font-medium text-center bg-red-500/10 text-red-500 border border-red-500/20';
+          statusMsg.classList.remove('hidden');
+        }
+        showToast(error.message || 'Registration failed', 'error');
+        
+        // Re-enable button on error
+        regSubmitBtn.disabled = false;
+        regSubmitBtn.classList.remove('opacity-70');
+        regSubmitBtn.innerHTML = 'Register <span class="material-icons-round text-[18px]">how_to_reg</span>';
+      }
+    });
+  }
+
   async function initAdminDashboardPage() {
     if (!getToken()) {
       redirectToLogin();

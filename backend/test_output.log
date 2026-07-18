@@ -1,0 +1,215 @@
+
+> smart-attendance-system-server@1.0.0 test
+> jest tests/integration/whitelistRegisterLogin.test.js
+
+  console.log
+    ✅ Face recognition service initialized (simulation mode)
+
+      at new log (controllers/faceController.js:9:13)
+
+  console.log
+    ✅ Face routes loaded
+
+      at Object.log (app.js:180:11)
+
+  console.log
+    🔄 Loading routes...
+
+      at Object.log (app.js:233:9)
+
+  console.log
+    ✅ Auth routes loaded
+
+      at Object.log (app.js:238:11)
+
+  console.log
+    ✅ Admin routes loaded
+
+      at Object.log (app.js:249:11)
+
+  console.log
+    ✅ Faculty routes loaded
+
+      at Object.log (app.js:257:11)
+
+  console.log
+    ✅ Student routes loaded
+
+      at Object.log (app.js:265:11)
+
+  console.log
+    ✅ Attendance routes loaded
+
+      at Object.log (app.js:273:11)
+
+  console.log
+    🔄 Pre-save for testadmin@example.com (role: admin, pending: false)
+
+      at model.log (models/User.js:392:13)
+
+  console.log
+    🔐 Password field modified
+
+      at model.log (models/User.js:420:15)
+
+  console.log
+    🔐 Password already hashed for faculty/admin
+
+      at model.log (models/User.js:445:21)
+
+  console.log
+    ✅ Registration marked as completed
+
+      at model.log (models/User.js:497:15)
+
+  console.log
+    ✅ Pre-save completed successfully
+
+      at model.log (models/User.js:515:13)
+
+  console.log
+    ✅ User saved: testadmin@example.com (admin)
+
+      at model.log (models/User.js:525:11)
+
+  console.log
+    🔐 Login attempt received: {
+      email: 'testadmi...',
+      role: 'admin',
+      ip: '::ffff:127.0.0.1',
+      timestamp: '2026-07-17T12:32:50.124Z',
+      hasPassword: true,
+      hasFaceData: false
+    }
+
+      at log (controllers/authController.js:423:13)
+
+  console.log
+    🔐 Login eligibility for testadmin@example.com: true
+
+      at model.log [as canLogin] (models/User.js:604:11)
+
+  console.log
+    🔄 Pre-save for testadmin@example.com (role: admin, pending: false)
+
+      at model.log (models/User.js:392:13)
+
+  console.log
+    ✅ Pre-save completed successfully
+
+      at model.log (models/User.js:515:13)
+
+  console.log
+    ✅ User saved: testadmin@example.com (admin)
+
+      at model.log (models/User.js:525:11)
+
+  console.log
+    🔐 Login eligibility for testadmin@example.com: true
+
+      at model.log [as canLogin] (models/User.js:604:11)
+
+  console.log
+    🔄 Pre-save for faculty-1784291570339@example.com (role: faculty, pending: true)
+
+      at model.log (models/User.js:392:13)
+
+  console.log
+    🔐 Password field modified
+
+      at model.log (models/User.js:420:15)
+
+  console.log
+    ✅ Pre-save completed successfully
+
+      at model.log (models/User.js:515:13)
+
+  console.log
+    ✅ User saved: faculty-1784291570339@example.com (faculty)
+
+      at model.log (models/User.js:525:11)
+
+  console.log
+    📝 Registration attempt: { email: 'faculty-...', role: 'faculty', hasFaceData: false }
+
+      at log (controllers/authController.js:736:13)
+
+  console.log
+    🔄 Pre-save for faculty-1784291570339@example.com (role: faculty, pending: true)
+
+      at model.log (models/User.js:392:13)
+
+  console.log
+    🔐 Password field modified
+
+      at model.log (models/User.js:420:15)
+
+  console.log
+    ✅ Pre-save completed successfully
+
+      at model.log (models/User.js:515:13)
+
+  console.log
+    ✅ User saved: faculty-1784291570339@example.com (faculty)
+
+      at model.log (models/User.js:525:11)
+
+  console.log
+    ✅ Registration complete for: faculty-1784291570339@example.com — role: faculty — status: pending approval
+
+      at log (controllers/authController.js:817:13)
+
+  console.log
+    🔐 Login attempt received: {
+      email: 'faculty-...',
+      role: 'faculty',
+      ip: '::ffff:127.0.0.1',
+      timestamp: '2026-07-17T12:32:50.556Z',
+      hasPassword: true,
+      hasFaceData: false
+    }
+
+      at log (controllers/authController.js:423:13)
+
+  console.log
+    🔐 Login eligibility for faculty-1784291570339@example.com: false
+
+      at model.log [as canLogin] (models/User.js:604:11)
+
+  console.log
+    🚫 Login denied - user not authorized: faculty-1784291570339@example.com
+
+      at log (controllers/authController.js:504:15)
+
+FAIL tests/integration/whitelistRegisterLogin.test.js
+  Whitelist -> Register -> Login integration
+    ✕ should whitelist a user, allow registration, and login (444 ms)
+
+  ● Whitelist -> Register -> Login integration › should whitelist a user, allow registration, and login
+
+    expected 401 "Unauthorized", got 403 "Forbidden"
+
+      88 |       .post('/api/auth/login')
+      89 |       .send({ email: newEmail, password: 'FacultyPass@123', role: 'faculty' })
+    > 90 |       .expect(401);
+         |        ^
+      91 |       
+      92 |     expect(facultyLoginFail.body.success).toBe(false);
+      93 |
+
+      at Object.expect (tests/integration/whitelistRegisterLogin.test.js:90:8)
+      ----
+      at Test._assertStatus (node_modules/supertest/lib/test.js:252:14)
+      at node_modules/supertest/lib/test.js:308:13
+      at Test._assertFunction (node_modules/supertest/lib/test.js:285:13)
+      at Test.assert (node_modules/supertest/lib/test.js:164:23)
+      at Server.localAssert (node_modules/supertest/lib/test.js:120:14)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 1 total
+Snapshots:   0 total
+Time:        0.955 s, estimated 2 s
+Ran all test suites matching /tests\/integration\/whitelistRegisterLogin.test.js/i.
+Jest did not exit one second after the test run has completed.
+
+'This usually means that there are asynchronous operations that weren't stopped in your tests. Consider running Jest with `--detectOpenHandles` to troubleshoot this issue.

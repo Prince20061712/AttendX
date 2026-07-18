@@ -204,7 +204,8 @@
             </div>
             <div>
               <p class="text-emerald-300 text-sm font-medium">Email Verified Successfully</p>
-              <p class="text-emerald-500/80 text-xs">Your email <strong>student@techno.edu</strong> has been verified ✓</p>
+              <p class="text-emerald-500/80 text-xs">Your email <strong id="reg-email-display">faculty@example.com</strong> has been verified ✓</p>
+              <input type="hidden" id="reg-email" value="faculty@example.com">
             </div>
           </div>
 
@@ -215,7 +216,7 @@
               <label class="block text-slate-300 text-sm font-medium mb-1.5">Full Name <span class="text-red-400">*</span></label>
               <div class="relative">
                 <span class="material-icons-round absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-[18px]">person</span>
-                <input type="text" class="input-field pl-10" placeholder="e.g. Dr. Priya Sharma" value="Dr. Priya Sharma">
+                <input type="text" id="reg-fullname" class="input-field pl-10" placeholder="e.g. Dr. Priya Sharma" value="Dr. Priya Sharma">
               </div>
             </div>
 
@@ -225,7 +226,7 @@
                 <label class="block text-slate-300 text-sm font-medium mb-1.5">Employee ID <span class="text-red-400">*</span></label>
                 <div class="relative">
                   <span class="material-icons-round absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-[18px]">badge</span>
-                  <input type="text" class="input-field pl-10" placeholder="Auto-generated" value="EMP-2024-0412">
+                  <input type="text" id="reg-empid" class="input-field pl-10" placeholder="Auto-generated" value="EMP-2024-0412">
                   <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-violet-400 font-medium">Auto</span>
                 </div>
                 <p class="text-slate-600 text-xs mt-1">Auto-assigned by the system</p>
@@ -234,7 +235,7 @@
                 <label class="block text-slate-300 text-sm font-medium mb-1.5">Department <span class="text-red-400">*</span></label>
                 <div class="relative">
                   <span class="material-icons-round absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-[18px]">school</span>
-                  <select class="input-field pl-10">
+                  <select id="reg-department" class="input-field pl-10">
                     <option value="">Select Department</option>
                     <option value="CS" selected>Computer Science (CSE)</option>
                     <option value="IT">Information Technology (IT)</option>
@@ -284,7 +285,7 @@
                 <label class="block text-slate-300 text-sm font-medium mb-1.5">Password <span class="text-red-400">*</span></label>
                 <div class="relative">
                   <span class="material-icons-round absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-[18px]">lock</span>
-                  <input type="password" class="input-field pl-10 pr-10" placeholder="Create password" value="••••••••••">
+                  <input type="password" id="reg-password" class="input-field pl-10 pr-10" placeholder="Create password" value="FacultyPass@123">
                   <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300">
                     <span class="material-icons-round text-[16px]">visibility</span>
                   </button>
@@ -314,11 +315,14 @@
                 <span class="material-icons-round text-[18px]">arrow_back</span>
                 Previous Step
               </button>
-              <button type="button" class="btn-primary flex-1 py-3 rounded-xl text-white font-semibold text-sm flex items-center justify-center gap-2">
-                Next Step
-                <span class="material-icons-round text-[18px]">arrow_forward</span>
+              <button type="button" id="reg-submit-btn" class="btn-primary flex-1 py-3 rounded-xl text-white font-semibold text-sm flex items-center justify-center gap-2">
+                Register
+                <span class="material-icons-round text-[18px]">how_to_reg</span>
               </button>
             </div>
+            
+            <!-- Registration Status Message -->
+            <div id="reg-status-message" class="hidden mt-4 p-4 rounded-xl text-sm font-medium text-center"></div>
           </form>
         </div>
 
@@ -329,5 +333,6 @@
       </div>
     </div>
   </div>
+  <script src="../assets/js/attendx-prototype.js"></script>
 </body>
 </html>

@@ -83,8 +83,14 @@ Check the output for the default admin credentials (usually `admin@attendx.com` 
 
 If you want to clear out installed packages, build folders, and coverage reports to start fresh:
 
-```bash
-./scripts/clean.sh
-```
+## 8. API Routing during Development
+
+AttendX uses a clean static-serve architecture for the frontend during development. When you start the frontend using `./scripts/run_frontend.sh`, it launches `http-server` on port 3000 and automatically configures a proxy to your backend port (default: 5001). 
+
+- **Frontend URL:** `http://localhost:3000`
+- **Backend URL:** `http://localhost:5001` (or whatever is in `.env`)
+- **API Base URL:** `http://localhost:5001/api`
+
+Any unrecognized requests on the frontend (like `POST /api/auth/login`) are seamlessly forwarded to the Express backend. This entirely circumvents CORS issues and prevents 404 errors by simulating a production-like same-origin environment.
 
 Happy coding!

@@ -6,13 +6,13 @@
 - Authentication stabilized
 - 22 integration tests passing
 
-## v2.0.0-alpha.2 — Admin Foundation (Sprint 2.1)
+## v2.0.0-alpha.2 — Admin Foundation (Sprint 1.1)
 - Admin Login (pre-filled seeded credentials)
 - Admin Dashboard Statistics loaded dynamically from MongoDB
 - Admin Profile view & edit functionality connected to backend MDB persistence
 - Completed integration tests passing for Admin Profile GET/PUT
 
-## v2.0.0-alpha.3 — User Management (Sprint 2.2)
+## v2.0.0-alpha.3 — User Management (Sprint 1.2)
 - Added read-only User Management view for admins.
 - Implemented `/api/v1/admin/users` supporting full pagination, filters, sorting, and search.
 - Implemented `/api/v1/admin/users/:userId` supporting user details view with query projections filtering out sensitive data.
@@ -20,7 +20,7 @@
 - Added glassmorphic User Details Modal.
 - 53 integration tests passing in total.
 
-## v2.0.0-alpha.4 — Admin Account Lifecycle Management (Sprint 2.3)
+## v2.0.0-alpha.4 — Admin Account Lifecycle Management (Sprint 1.3)
 - Created dedicated `AuditLog` database model to prevent User document bloat.
 - Implemented `GET /api/v1/admin/users/pending` query supporting pagination and search.
 - Added state transition PATCH endpoints: `/approve`, `/reject`, `/deactivate`, `/reactivate`, `/lock`, and `/unlock` with RBAC and self-action checks.
@@ -28,7 +28,7 @@
 - Injected action dialog modals (Lock, Reject, Confirmation) and extended User Details modal with process metadata and chronological timeline logs.
 - 79 integration tests passing in total.
 
-## v2.0.0-alpha.5 — Academic Management (Sprint 2.4)
+## v2.0.0-alpha.5 — Academic Management (Sprint 1.4)
 - Modified `Branch` schema to add a required relational reference to a parent `Department` document.
 - Implemented `GET /api/v1/admin/academic-years` metadata endpoint returning configuration settings and session details.
 - Implemented full CRUD REST endpoints for Departments, Branches, and Subjects, matching schema validations and dependency check constraints.
@@ -37,7 +37,7 @@
 - Extended the admin whitelisting and auto-creation of branches to auto-create and associate their parent departments.
 - Created three robust integration test suites (`departmentManagement.test.js`, `branchManagement.test.js`, `subjectManagement.test.js`), bringing total passing tests to 111.
 
-## v2.0.0-alpha.6 — Academic Assignment Engine (Sprint 2.5)
+## v2.0.0-alpha.6 — Academic Assignment Engine (Sprint 1.5)
 - Evolved core mapping concept from Faculty Assignment to the generalized **Academic Assignment Engine**.
 - Implemented the normalized `TeachingAssignment` schema mapping faculty teaching roles with department, branch, subject, academic session, year, semester, and placeholder fields (`division`, `batch`, `room`).
 - Maintained legacy compatibility by updating `FacultySubject.js` to dynamically proxy database queries to the new `teachingassignments` collections.
@@ -47,7 +47,7 @@
 - Transformed the static `faculty-assignments.html` into a fully dynamic glassmorphic Assignment Engine dashboard in the frontend.
 - Created integration test suite `backend/tests/integration/assignmentManagement.test.js`, achieving 100% test passing success across all 123 system-wide tests.
 
-## v2.0.0-alpha.7 — Reports & Analytics (Sprint 2.6)
+## v2.0.0-alpha.7 — Reports & Analytics (Sprint 1.6)
 - Implemented fully optimized MongoDB aggregation pipeline endpoints for user role distribution, departments, assignments, registrations, approvals, rejections, and health status.
 - Designed dependency-free CSV generation utility `backend/utils/csvExporter.js` supporting proper cell escaping and secure column mappings.
 - Mounted REST endpoints under `/api/v1/admin/reports` with strict role-based access control protecting student and faculty data.

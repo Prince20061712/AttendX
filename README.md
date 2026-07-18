@@ -158,8 +158,13 @@ To start the full development environment (backend and frontend together):
 ./scripts/run_dev.sh
 ```
 
-The API endpoints will be accessible at: `http://localhost:5001`  
-The frontend will be accessible at: `http://localhost:3000`
+- **Frontend URL:** `http://localhost:3000`
+- **Backend URL:** `http://localhost:5001` (or whatever is in `.env`)
+- **API Base URL:** `http://localhost:5001/api`
+
+### API Routing during Development
+
+AttendX uses a transparent proxy for API requests in the local environment. When you run `./scripts/run_frontend.sh`, `http-server` is configured to proxy all unrecognized requests directly to the backend. This means any fetch call made to `/api/*` on the frontend (e.g. `POST /api/auth/login`) is seamlessly forwarded to the Express server, avoiding 404 errors and bypassing CORS configuration issues.
 
 ---
 

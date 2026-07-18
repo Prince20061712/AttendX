@@ -80,14 +80,36 @@ describe('Whitelist -> Register -> Login integration', () => {
       .expect(201);
 
     expect(registerRes.body.success).toBe(true);
+    expect(registerRes.body.token).toBeUndefined(); // Should NOT issue token
+    expect(registerRes.body.message).toMatch(/pending/i); // Should return pending message
 
-    // login as the newly registered faculty
-    const facultyLogin = await request(server)
+    // attempt login as the newly registered faculty (should fail because pending)
+    const facultyLoginFail = await request(server)
+      .post('/api/auth/login')
+      .send({ email: newEmail, password: 'FacultyPass@123', role: 'faculty' })
+      .expect(403);
+      
+    expect(facultyLoginFail.body.success).toBe(false);
+
+    // Get the newly registered user's ID
+    const pendingUser = await User.findOne({ email: newEmail });
+    expect(pendingUser.isPending).toBe(true);
+
+    // Admin approves the user
+    const approveRes = await request(server)
+      .patch(`/api/v1/admin/users/${pendingUser._id}/approve`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    expect(approveRes.body.success).toBe(true);
+
+    // attempt login again (should succeed)
+    const facultyLoginSuccess = await request(server)
       .post('/api/auth/login')
       .send({ email: newEmail, password: 'FacultyPass@123', role: 'faculty' })
       .expect(200);
 
-    const facultyToken = facultyLogin.body?.data?.token || facultyLogin.body?.token;
+    const facultyToken = facultyLoginSuccess.body?.data?.token || facultyLoginSuccess.body?.token;
     expect(facultyToken).toBeTruthy();
   }, 30000);
 });
