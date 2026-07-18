@@ -4032,6 +4032,12 @@
 
     if (page === 'login') {
       initLoginPage();
+    } else if (page === 'faculty-dashboard') {
+      await initFacultyDashboard();
+    } else if (page === 'faculty-profile') {
+      await initFacultyProfile();
+    } else if (page === 'faculty-assignments') {
+      await initFacultyAssignments();
     } else if (page === 'admin-dashboard') {
       await initAdminDashboardPage();
     } else if (page === 'admin-profile') {

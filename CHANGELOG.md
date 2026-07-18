@@ -55,3 +55,11 @@
 - Updated `frontend/admin/dashboard.html` to populate 13 summary stats cards dynamically from MongoDB and render 4 customized analytics charts with CSS progress ratios.
 - Added comprehensive integration test suite `reportAnalytics.test.js`, bringing the total system passing tests to 138.
 
+## v2.0.0-alpha.8 — Faculty Portal (Sprint 2.1)
+- Implemented `/api/v1/faculty/dashboard` endpoint to aggregate stats (assigned subjects, active assignments, lecture counts) and fetch faculty information.
+- Built `/api/v1/faculty/profile` and `/api/v1/faculty/password` endpoints for updating profile information (e.g., phone number) and securely updating passwords.
+- Implemented `/api/v1/faculty/assignments` endpoint for fetching and filtering active and inactive teaching assignments.
+- Updated `dashboard.html` and `profile.html` interfaces to dynamically load data using `attendx-prototype.js`.
+- Created `assignments.html` with sorting, filtering, and pagination for teaching assignments.
+- Created `schedule.html` as a placeholder for the interactive calendar feature planned for Sprint 3.
+- Created robust integration test suites for Faculty endpoints (`facultyDashboard.test.js`, `facultyProfile.test.js`, `facultyAssignments.test.js`), handling test state setup and resolving async timeouts across the suite.

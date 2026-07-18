@@ -6,14 +6,14 @@ const Subject = require('../models/Subject');
 const FacultySubject = require('../models/FacultySubject');
 const QRCodeModel = require('../models/QRCode');
 const mongoose = require('mongoose');
+const AuditLog = require('../models/AuditLog');
+const TeachingAssignment = require('../models/TeachingAssignment');
 
 // ==================== DASHBOARD & PROFILE ====================
 
 exports.getDashboardData = async (req, res) => {
   try {
     const facultyId = req.user.id;
-    const { period = 'week' } = req.query;
-
     console.log('📊 Fetching faculty dashboard for:', facultyId);
 
     // Get faculty details
@@ -27,77 +27,20 @@ exports.getDashboardData = async (req, res) => {
       });
     }
 
-    // Get assigned subjects
-    const assignedSubjects = await FacultySubject.find({
+    // Get assigned subjects (using TeachingAssignment)
+    const activeAssignments = await TeachingAssignment.find({
       faculty: facultyId,
       isActive: true
-    })
-    .populate('subject', 'name code credits')
-    .sort({ year: 1, semester: 1 });
+    });
 
-    // Get today's classes
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
+    // Count unique subjects
+    const uniqueSubjects = new Set(activeAssignments.map(a => a.subject.toString())).size;
 
-    const todaySessions = await QRCodeModel.find({
-      faculty: facultyId,
-      createdAt: { $gte: today, $lt: tomorrow }
-    }).sort({ createdAt: -1 });
-
-    // Get attendance statistics
-    const attendanceStats = await Attendance.aggregate([
-      {
-        $match: {
-          markedBy: facultyId,
-          date: { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) }
-        }
-      },
-      {
-        $group: {
-          _id: '$status',
-          count: { $sum: 1 }
-        }
-      }
-    ]);
-
-    const presentCount = attendanceStats.find(stat => stat._id === 'present')?.count || 0;
-    const absentCount = attendanceStats.find(stat => stat._id === 'absent')?.count || 0;
-    const totalRecords = presentCount + absentCount;
-    const attendanceRate = totalRecords > 0 ? Math.round((presentCount / totalRecords) * 100) : 0;
-
-    // Get recent activities
-    const recentAttendance = await Attendance.find({ markedBy: facultyId })
-      .populate('student', 'profile.fullName studentId profile.rollNumber')
-      .populate('subject', 'name code')
-      .sort({ date: -1 })
-      .limit(5);
-
-    // Mock data for frontend compatibility
-    const upcomingClasses = [
-      {
-        id: 1,
-        subject: 'Data Structures',
-        time: '10:00 AM - 11:00 AM',
-        room: 'Lab-101',
-        branch: 'Computer Science'
-      },
-      {
-        id: 2,
-        subject: 'Algorithms',
-        time: '02:00 PM - 03:00 PM',
-        room: 'Room-201',
-        branch: 'Computer Science'
-      }
-    ];
-
-    const quickStats = {
-      totalSubjects: assignedSubjects.length,
-      todaySessions: todaySessions.length,
-      attendanceRate,
-      pendingApprovals: 2
-    };
+    // Placeholder data for Sprint 3 compatibility
+    const todaysLectures = 0;
+    const upcomingLectures = 0;
+    const attendancePercentage = 0;
+    const qrSessions = 0;
 
     res.json({
       success: true,
@@ -108,23 +51,14 @@ exports.getDashboardData = async (req, res) => {
           department: faculty.profile.department,
           facultyId: faculty.facultyId
         },
-        overview: {
-          totalSubjects: assignedSubjects.length,
-          todayClasses: todaySessions.length,
-          attendanceRate,
-          totalStudents: 45 // Mock data
-        },
-        assignedSubjects,
-        todaySessions,
-        upcomingClasses,
-        quickStats,
-        recentActivities: recentAttendance.map(record => ({
-          id: record._id,
-          type: 'attendance',
-          message: `${record.student.profile.fullName} marked ${record.status} for ${record.subject.name}`,
-          time: record.date,
-          status: record.status
-        }))
+        statistics: {
+          assignedSubjects: uniqueSubjects,
+          activeAssignments: activeAssignments.length,
+          todaysLectures,
+          upcomingLectures,
+          attendancePercentage,
+          qrSessions
+        }
       }
     });
 
@@ -142,7 +76,8 @@ exports.getProfile = async (req, res) => {
     const facultyId = req.user.id;
 
     const faculty = await User.findById(facultyId)
-      .select('-password -faceDescriptor');
+      .populate('profile.department', 'name')
+      .select('profile.fullName email profile.phoneNumber profile.department facultyId profile.designation profile.profileImage createdAt lastLogin');
 
     if (!faculty) {
       return res.status(404).json({
@@ -153,7 +88,17 @@ exports.getProfile = async (req, res) => {
 
     res.json({
       success: true,
-      data: faculty
+      data: {
+        name: faculty.profile.fullName,
+        email: faculty.email,
+        phone: faculty.profile.phoneNumber,
+        department: faculty.profile.department,
+        employeeId: faculty.facultyId,
+        designation: faculty.profile.designation,
+        profileImage: faculty.profile.profileImage,
+        createdDate: faculty.createdAt,
+        lastLogin: faculty.lastLogin
+      }
     });
 
   } catch (error) {
@@ -168,7 +113,7 @@ exports.getProfile = async (req, res) => {
 exports.updateProfile = async (req, res) => {
   try {
     const facultyId = req.user.id;
-    const { fullName, phoneNumber, department } = req.body;
+    const { name, phone, profileImage, address } = req.body;
 
     const faculty = await User.findById(facultyId);
     
@@ -179,21 +124,32 @@ exports.updateProfile = async (req, res) => {
       });
     }
 
-    // Update profile fields
-    if (fullName) faculty.profile.fullName = fullName;
-    if (phoneNumber) faculty.profile.phoneNumber = phoneNumber;
-    if (department) faculty.profile.department = department;
+    // Update only allowed fields
+    if (name) faculty.profile.fullName = name;
+    if (phone) faculty.profile.phoneNumber = phone;
+    if (profileImage) faculty.profile.profileImage = profileImage;
+    if (address) faculty.profile.address = address;
 
     await faculty.save();
 
-    const facultyResponse = faculty.toObject();
-    delete facultyResponse.password;
-    delete facultyResponse.faceDescriptor;
+    await AuditLog.create({
+      action: 'update',
+      performedBy: req.user.id,
+      targetUser: req.user.id,
+      reason: 'Faculty updated their own profile',
+      ipAddress: req.ip,
+      userAgent: req.get('user-agent')
+    });
 
     res.json({
       success: true,
       message: 'Profile updated successfully',
-      data: facultyResponse
+      data: {
+        name: faculty.profile.fullName,
+        phone: faculty.profile.phoneNumber,
+        profileImage: faculty.profile.profileImage,
+        address: faculty.profile.address
+      }
     });
 
   } catch (error) {
@@ -201,6 +157,144 @@ exports.updateProfile = async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Error updating faculty profile'
+    });
+  }
+};
+
+exports.updatePassword = async (req, res) => {
+  try {
+    const facultyId = req.user.id;
+    const { currentPassword, newPassword, confirmPassword } = req.body;
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      return res.status(400).json({ success: false, message: 'All password fields are required' });
+    }
+
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({ success: false, message: 'New password and confirm password do not match' });
+    }
+
+    const faculty = await User.findById(facultyId).select('+password');
+    if (!faculty) {
+      return res.status(404).json({ success: false, message: 'Faculty not found' });
+    }
+
+    const isMatch = await faculty.comparePassword(currentPassword);
+    if (!isMatch) {
+      return res.status(401).json({ success: false, message: 'Incorrect current password' });
+    }
+
+    faculty.password = newPassword;
+    await faculty.save();
+
+    await AuditLog.create({
+      action: 'update',
+      performedBy: req.user.id,
+      targetUser: req.user.id,
+      reason: 'Faculty changed password',
+      ipAddress: req.ip,
+      userAgent: req.get('user-agent')
+    });
+
+    res.json({
+      success: true,
+      message: 'Password updated successfully'
+    });
+
+  } catch (error) {
+    console.error('❌ Update password error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error updating password'
+    });
+  }
+};
+
+exports.getAssignments = async (req, res) => {
+  try {
+    const facultyId = req.user.id;
+    const { 
+      page = 1, 
+      limit = 10, 
+      search = '', 
+      status, 
+      academicYear, 
+      semester,
+      sortBy = 'createdAt',
+      sortOrder = 'desc'
+    } = req.query;
+
+    const query = { faculty: facultyId };
+    
+    if (status) {
+      query.isActive = status === 'active';
+    }
+    
+    if (academicYear) {
+      query.academicYear = academicYear;
+    }
+    
+    if (semester) {
+      query.semester = Number(semester);
+    }
+
+    const pageNumber = parseInt(page, 10) || 1;
+    const limitNumber = parseInt(limit, 10) || 10;
+    const skip = (pageNumber - 1) * limitNumber;
+
+    const sortObj = {};
+    sortObj[sortBy] = sortOrder === 'asc' ? 1 : -1;
+
+    let totalAssignments = await TeachingAssignment.countDocuments(query);
+    let assignments = await TeachingAssignment.find(query)
+      .populate('department', 'name code')
+      .populate('branch', 'name code')
+      .populate('subject', 'name code credits')
+      .sort(sortObj)
+      .skip(skip)
+      .limit(limitNumber);
+
+    // Manual search filtering if required
+    if (search) {
+      const searchRegex = new RegExp(search, 'i');
+      assignments = assignments.filter(a => {
+        return (a.subject && a.subject.name.match(searchRegex)) || 
+               (a.department && a.department.name.match(searchRegex)) ||
+               (a.branch && a.branch.name.match(searchRegex));
+      });
+      totalAssignments = assignments.length;
+    }
+
+    const formattedAssignments = assignments.map(a => ({
+      id: a._id,
+      department: a.department,
+      branch: a.branch,
+      subject: a.subject,
+      semester: a.semester,
+      division: a.division,
+      batch: a.batch,
+      room: a.room,
+      academicSession: a.academicYear,
+      status: a.isActive ? 'active' : 'inactive',
+      createdAt: a.createdAt
+    }));
+
+    res.json({
+      success: true,
+      data: formattedAssignments,
+      pagination: {
+        total: totalAssignments,
+        page: pageNumber,
+        pages: Math.ceil(totalAssignments / limitNumber),
+        limit: limitNumber
+      }
+    });
+
+  } catch (error) {
+    console.error('❌ Get assignments error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching assignments'
     });
   }
 };

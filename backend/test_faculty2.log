@@ -1,0 +1,320 @@
+
+> smart-attendance-system-server@1.0.0 test
+> jest tests/integration/facultyDashboard.test.js tests/integration/facultyProfile.test.js tests/integration/facultyAssignments.test.js --runInBand
+
+FAIL tests/integration/facultyProfile.test.js (40.255 s)
+  ● Console
+
+    console.log
+      ✅ Face recognition service initialized (simulation mode)
+
+      at new log (controllers/faceController.js:9:13)
+
+    console.log
+      ✅ Face routes loaded
+
+      at Object.log (app.js:180:11)
+
+    console.log
+      🔄 Loading routes...
+
+      at Object.log (app.js:233:9)
+
+    console.log
+      ✅ Auth routes loaded
+
+      at Object.log (app.js:238:11)
+
+    console.log
+      ✅ Admin routes loaded
+
+      at Object.log (app.js:249:11)
+
+    console.log
+      ✅ Faculty routes loaded
+
+      at Object.log (app.js:257:11)
+
+    console.log
+      ✅ Student routes loaded
+
+      at Object.log (app.js:265:11)
+
+    console.log
+      ✅ Attendance routes loaded
+
+      at Object.log (app.js:273:11)
+
+  ● Faculty Profile Integration › should fetch profile with correct fields
+
+    thrown: "Exceeded timeout of 20000 ms for a hook.
+    Add a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout."
+
+      11 |   let facultyId;
+      12 |
+    > 13 |   beforeAll(async () => {
+         |   ^
+      14 |     const uri = getMongoUri('mongodb://127.0.0.1:27017/smart-attendance-test-profile');
+      15 |     await mongoose.connect(uri, { useNewUrlParser: true, useUnifiedTopology: true }, 20000);
+      16 |
+
+      at beforeAll (tests/integration/facultyProfile.test.js:13:3)
+      at Object.describe (tests/integration/facultyProfile.test.js:8:1)
+
+  ● Faculty Profile Integration › should update allowed profile fields and create AuditLog
+
+    thrown: "Exceeded timeout of 20000 ms for a hook.
+    Add a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout."
+
+      11 |   let facultyId;
+      12 |
+    > 13 |   beforeAll(async () => {
+         |   ^
+      14 |     const uri = getMongoUri('mongodb://127.0.0.1:27017/smart-attendance-test-profile');
+      15 |     await mongoose.connect(uri, { useNewUrlParser: true, useUnifiedTopology: true }, 20000);
+      16 |
+
+      at beforeAll (tests/integration/facultyProfile.test.js:13:3)
+      at Object.describe (tests/integration/facultyProfile.test.js:8:1)
+
+  ● Faculty Profile Integration › should allow password update and create AuditLog
+
+    thrown: "Exceeded timeout of 20000 ms for a hook.
+    Add a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout."
+
+      11 |   let facultyId;
+      12 |
+    > 13 |   beforeAll(async () => {
+         |   ^
+      14 |     const uri = getMongoUri('mongodb://127.0.0.1:27017/smart-attendance-test-profile');
+      15 |     await mongoose.connect(uri, { useNewUrlParser: true, useUnifiedTopology: true }, 20000);
+      16 |
+
+      at beforeAll (tests/integration/facultyProfile.test.js:13:3)
+      at Object.describe (tests/integration/facultyProfile.test.js:8:1)
+
+  ● Faculty Profile Integration › should fail password update on mismatched confirmation
+
+    thrown: "Exceeded timeout of 20000 ms for a hook.
+    Add a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout."
+
+      11 |   let facultyId;
+      12 |
+    > 13 |   beforeAll(async () => {
+         |   ^
+      14 |     const uri = getMongoUri('mongodb://127.0.0.1:27017/smart-attendance-test-profile');
+      15 |     await mongoose.connect(uri, { useNewUrlParser: true, useUnifiedTopology: true }, 20000);
+      16 |
+
+      at beforeAll (tests/integration/facultyProfile.test.js:13:3)
+      at Object.describe (tests/integration/facultyProfile.test.js:8:1)
+
+
+  ● Test suite failed to run
+
+    thrown: "Exceeded timeout of 20000 ms for a hook.
+    Add a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout."
+
+      37 |   }, 20000);
+      38 |
+    > 39 |   afterAll(async () => {
+         |   ^
+      40 |     await mongoose.connection.dropDatabase();
+      41 |     await mongoose.connection.close();
+      42 |     
+
+      at afterAll (tests/integration/facultyProfile.test.js:39:3)
+      at Object.describe (tests/integration/facultyProfile.test.js:8:1)
+
+FAIL tests/integration/facultyAssignments.test.js (40.151 s)
+  ● Console
+
+    console.log
+      ✅ Face recognition service initialized (simulation mode)
+
+      at new log (controllers/faceController.js:9:13)
+
+    console.log
+      ✅ Face routes loaded
+
+      at Object.log (app.js:180:11)
+
+    console.log
+      🔄 Loading routes...
+
+      at Object.log (app.js:233:9)
+
+    console.log
+      ✅ Auth routes loaded
+
+      at Object.log (app.js:238:11)
+
+    console.log
+      ✅ Admin routes loaded
+
+      at Object.log (app.js:249:11)
+
+    console.log
+      ✅ Faculty routes loaded
+
+      at Object.log (app.js:257:11)
+
+    console.log
+      ✅ Student routes loaded
+
+      at Object.log (app.js:265:11)
+
+    console.log
+      ✅ Attendance routes loaded
+
+      at Object.log (app.js:273:11)
+
+  ● Faculty Assignments Integration › should fetch only assignments belonging to the logged-in faculty
+
+    thrown: "Exceeded timeout of 20000 ms for a hook.
+    Add a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout."
+
+      15 |   let otherFacultyId;
+      16 |
+    > 17 |   beforeAll(async () => {
+         |   ^
+      18 |     const uri = getMongoUri('mongodb://127.0.0.1:27017/smart-attendance-test-assignments');
+      19 |     await mongoose.connect(uri, { useNewUrlParser: true, useUnifiedTopology: true }, 20000);
+      20 |
+
+      at beforeAll (tests/integration/facultyAssignments.test.js:17:3)
+      at Object.describe (tests/integration/facultyAssignments.test.js:11:1)
+
+  ● Faculty Assignments Integration › should filter assignments by status
+
+    thrown: "Exceeded timeout of 20000 ms for a hook.
+    Add a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout."
+
+      15 |   let otherFacultyId;
+      16 |
+    > 17 |   beforeAll(async () => {
+         |   ^
+      18 |     const uri = getMongoUri('mongodb://127.0.0.1:27017/smart-attendance-test-assignments');
+      19 |     await mongoose.connect(uri, { useNewUrlParser: true, useUnifiedTopology: true }, 20000);
+      20 |
+
+      at beforeAll (tests/integration/facultyAssignments.test.js:17:3)
+      at Object.describe (tests/integration/facultyAssignments.test.js:11:1)
+
+  ● Faculty Assignments Integration › should search assignments by subject name
+
+    thrown: "Exceeded timeout of 20000 ms for a hook.
+    Add a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout."
+
+      15 |   let otherFacultyId;
+      16 |
+    > 17 |   beforeAll(async () => {
+         |   ^
+      18 |     const uri = getMongoUri('mongodb://127.0.0.1:27017/smart-attendance-test-assignments');
+      19 |     await mongoose.connect(uri, { useNewUrlParser: true, useUnifiedTopology: true }, 20000);
+      20 |
+
+      at beforeAll (tests/integration/facultyAssignments.test.js:17:3)
+      at Object.describe (tests/integration/facultyAssignments.test.js:11:1)
+
+
+  ● Test suite failed to run
+
+    thrown: "Exceeded timeout of 20000 ms for a hook.
+    Add a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout."
+
+      73 |   }, 20000);
+      74 |
+    > 75 |   afterAll(async () => {
+         |   ^
+      76 |     await mongoose.connection.dropDatabase();
+      77 |     await mongoose.connection.close();
+      78 |     
+
+      at afterAll (tests/integration/facultyAssignments.test.js:75:3)
+      at Object.describe (tests/integration/facultyAssignments.test.js:11:1)
+
+FAIL tests/integration/facultyDashboard.test.js (40.122 s)
+  ● Console
+
+    console.log
+      ✅ Face recognition service initialized (simulation mode)
+
+      at new log (controllers/faceController.js:9:13)
+
+    console.log
+      ✅ Face routes loaded
+
+      at Object.log (app.js:180:11)
+
+    console.log
+      🔄 Loading routes...
+
+      at Object.log (app.js:233:9)
+
+    console.log
+      ✅ Auth routes loaded
+
+      at Object.log (app.js:238:11)
+
+    console.log
+      ✅ Admin routes loaded
+
+      at Object.log (app.js:249:11)
+
+    console.log
+      ✅ Faculty routes loaded
+
+      at Object.log (app.js:257:11)
+
+    console.log
+      ✅ Student routes loaded
+
+      at Object.log (app.js:265:11)
+
+    console.log
+      ✅ Attendance routes loaded
+
+      at Object.log (app.js:273:11)
+
+  ● Faculty Dashboard Integration › should fetch dashboard data with correct schema and placeholders
+
+    thrown: "Exceeded timeout of 20000 ms for a hook.
+    Add a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout."
+
+      15 |   let adminToken;
+      16 |
+    > 17 |   beforeAll(async () => {
+         |   ^
+      18 |     const uri = getMongoUri('mongodb://127.0.0.1:27017/smart-attendance-test-dashboard');
+      19 |     await mongoose.connect(uri, { useNewUrlParser: true, useUnifiedTopology: true }, 20000);
+      20 |
+
+      at beforeAll (tests/integration/facultyDashboard.test.js:17:3)
+      at Object.describe (tests/integration/facultyDashboard.test.js:11:1)
+
+
+  ● Test suite failed to run
+
+    thrown: "Exceeded timeout of 20000 ms for a hook.
+    Add a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout."
+
+      69 |   }, 20000);
+      70 |
+    > 71 |   afterAll(async () => {
+         |   ^
+      72 |     await mongoose.connection.dropDatabase();
+      73 |     await mongoose.connection.close();
+      74 |     
+
+      at afterAll (tests/integration/facultyDashboard.test.js:71:3)
+      at Object.describe (tests/integration/facultyDashboard.test.js:11:1)
+
+Test Suites: 3 failed, 3 total
+Tests:       8 failed, 8 total
+Snapshots:   0 total
+Time:        120.562 s
+Ran all test suites matching /tests\/integration\/facultyDashboard.test.js|tests\/integration\/facultyProfile.test.js|tests\/integration\/facultyAssignments.test.js/i.
+Jest did not exit one second after the test run has completed.
+
+'This usually means that there are asynchronous operations that weren't stopped in your tests. Consider running Jest with `--detectOpenHandles` to troubleshoot this issue.

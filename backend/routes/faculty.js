@@ -12,8 +12,10 @@ router.use(requireRole('faculty'));
 router.get('/dashboard', facultyController.getDashboardData);
 router.get('/profile', facultyController.getProfile);
 router.put('/profile', facultyController.updateProfile);
+router.put('/password', facultyController.updatePassword);
 
-// Subjects
+// Assignments & Subjects
+router.get('/assignments', facultyController.getAssignments);
 router.get('/subjects', facultyController.getSubjects);
 router.get('/subjects/available', facultyController.getAvailableSubjects);
 
