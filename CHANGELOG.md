@@ -142,3 +142,13 @@
   - Wired `frontend/student/scan-attendance.html` to automatically submit to `/api/v1/student/attendance/mark` on successful QR verification.
   - Updated Student Dashboard to display real-time daily metrics ("Last Attendance Timestamp", "Expected", "Present", "Absent") pulled from actual attendance data.
   - Enhanced Faculty `attendance-session.html` with real-time UI that dynamically polls and displays expected vs. present student counts and individual status pills (Present/Absent/Pending).
+
+## [v2.0.0-alpha.16] - Sprint 3.4 Complete
+
+### Added
+- **Real-Time Attendance Monitoring Engine**:
+  - Implemented `attendanceMonitoringService.js` to process real-time session metrics using MongoDB `$lookup` and `$addFields` to correctly assess present and absent status based on active enrollments.
+  - Resolved tricky `Mongoose ValidationError` related to nested subdocument paths (`branch`, `academicYear`, `semester`) on the `AttendanceSession` models.
+  - Implemented `attendanceMonitoringController.js` and securely wired REST routes (`/monitor`, `/students`, `/feed`) restricted to faculty/admin roles via `.requireRole()`.
+  - Built out complete Integration Test coverage in `attendanceMonitoring.test.js` successfully passing all scenarios.
+  - Created a beautiful, glassmorphic UI (`frontend/faculty/live-monitor.html`) to display a live dashboard of expected, present, and absent students, including a paginated list with real-time filtering, and a live activity feed updated every 5 seconds.

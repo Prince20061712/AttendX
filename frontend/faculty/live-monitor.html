@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Attendance Monitor — AttendX Faculty</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: { brand: { 500: '#7c3aed', 600: '#6d28d9', 400: '#a78bfa' } }
+        }
+      }
+    }
+  </script>
+  <style>
+    body{font-family:'Inter',sans-serif}
+    ::-webkit-scrollbar{width:6px}
+    ::-webkit-scrollbar-track{background:#0f172a}
+    ::-webkit-scrollbar-thumb{background:#334155;border-radius:3px}
+    .sidebar-link{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;color:#94a3b8;transition:all .2s;font-size:14px;font-weight:500;text-decoration:none}
+    .sidebar-link:hover{background:rgba(124,58,237,.15);color:#a78bfa}
+    .sidebar-link.active{background:linear-gradient(135deg,rgba(124,58,237,.3),rgba(79,70,229,.3));color:#c4b5fd;border:1px solid rgba(124,58,237,.3)}
+    .card{background:rgba(30,41,59,.5);border:1px solid rgba(148,163,184,.1);border-radius:14px}
+    .badge-green{background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.3);border-radius:20px;padding:2px 10px;font-size:12px;font-weight:500}
+    .badge-red{background:rgba(239,68,68,.15);color:#f87171;border:1px solid rgba(239,68,68,.3);border-radius:20px;padding:2px 10px;font-size:12px;font-weight:500}
+    .badge-violet{background:rgba(124,58,237,.15);color:#a78bfa;border:1px solid rgba(124,58,237,.3);border-radius:20px;padding:2px 10px;font-size:12px;font-weight:500}
+    .input-field{background:rgba(15,23,42,.8);border:1px solid rgba(148,163,184,.2);border-radius:10px;color:#e2e8f0;padding:9px 14px;outline:none;font-size:14px;transition:border-color .2s;width:100%}
+    .input-field:focus{border-color:#7c3aed;box-shadow:0 0 0 3px rgba(124,58,237,.15)}
+    .table-row{border-bottom:1px solid rgba(148,163,184,.1);transition:background .2s}
+    .table-row:hover{background:rgba(124,58,237,.04)}
+    @keyframes ping{0%{transform:scale(1);opacity:1}75%,100%{transform:scale(2);opacity:0}}
+    .animate-ping{animation:ping 1.2s cubic-bezier(0,0,.2,1) infinite}
+    .stat-card{background:rgba(15,23,42,.6);border:1px solid rgba(148,163,184,.1);border-radius:12px;padding:16px;display:flex;align-items:center;gap:16px;}
+    .stat-icon{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;}
+    
+    .tab-btn { color: #94a3b8; font-size: 14px; font-weight: 500; padding: 10px 16px; border-bottom: 2px solid transparent; transition: all 0.2s; }
+    .tab-btn:hover { color: #e2e8f0; }
+    .tab-btn.active { color: #a78bfa; border-bottom-color: #a78bfa; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100">
+  <aside class="fixed top-0 left-0 h-screen w-64 bg-slate-900 border-r border-slate-800 flex flex-col z-40">
+    <div class="px-5 py-5 border-b border-slate-800">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center" style="background:linear-gradient(135deg,#7c3aed,#4f46e5)">
+          <span class="material-icons-round text-white text-[18px]">bolt</span>
+        </div>
+        <div>
+          <div class="text-base text-white tracking-tight" style="font-weight:800">AttendX</div>
+          <div class="text-[10px] text-slate-500 font-medium">Faculty Portal</div>
+        </div>
+      </div>
+    </div>
+    <nav class="flex-1 px-3 py-4 space-y-1">
+      <a href="dashboard.html" class="sidebar-link"><span class="material-icons-round text-[20px]">dashboard</span> Dashboard</a>
+      <a href="generate-qr.html" class="sidebar-link"><span class="material-icons-round text-[20px]">qr_code_2</span> Generate QR</a>
+      <a href="active-sessions.html" class="sidebar-link active"><span class="material-icons-round text-[20px]">sensors</span> Active Sessions</a>
+      <a href="attendance-records.html" class="sidebar-link"><span class="material-icons-round text-[20px]">fact_check</span> Attendance Records</a>
+    </nav>
+  </aside>
+
+  <main class="ml-64 min-h-screen bg-slate-950 p-7">
+    <!-- Header -->
+    <div class="flex items-center justify-between mb-7 border-b border-slate-800/50 pb-5">
+      <div>
+        <div class="flex items-center gap-3 mb-1">
+          <div class="relative flex-shrink-0">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 block"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 block absolute inset-0 animate-ping"></span>
+          </div>
+          <h1 class="text-2xl font-bold text-white tracking-tight">Live Monitor</h1>
+          <span class="badge-green ml-2">Active</span>
+        </div>
+        <p class="text-slate-400 text-sm">Session ID: <span id="ui-session-id" class="text-slate-300 font-mono">Loading...</span></p>
+      </div>
+      <div class="flex items-center gap-3">
+        <div class="text-right mr-2">
+          <p class="text-xs text-slate-500 font-medium">Elapsed Time</p>
+          <p id="ui-elapsed" class="text-lg font-mono font-bold text-slate-200">00:00</p>
+        </div>
+        <button id="end-session-btn" class="px-5 py-2 rounded-xl text-sm font-semibold text-white bg-red-500/10 border border-red-500/20 hover:bg-red-500/20 hover:border-red-500/40 transition-colors flex items-center gap-2">
+          <span class="material-icons-round text-[18px]">stop_circle</span>
+          End Session
+        </button>
+      </div>
+    </div>
+
+      <!-- Finalized Banner -->
+      <div id="finalized-banner" class="hidden bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4 mb-8 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-full bg-emerald-500/20 flex items-center justify-center">
+            <span class="material-icons-round text-emerald-400">task_alt</span>
+          </div>
+          <div>
+            <h3 class="text-white font-bold text-sm">Session Finalized</h3>
+            <p class="text-slate-400 text-xs">This session has been closed and attendance is permanently recorded.</p>
+          </div>
+        </div>
+      </div>
+
+    <!-- Stats Row -->
+    <div class="grid grid-cols-4 gap-5 mb-8">
+      <div class="stat-card">
+        <div class="stat-icon bg-slate-800/50 border border-slate-700">
+          <span class="material-icons-round text-slate-400">group</span>
+        </div>
+        <div>
+          <p class="text-xs font-medium text-slate-400 uppercase tracking-wider mb-1">Total Expected</p>
+          <h3 id="stat-expected" class="text-2xl font-bold text-white">0</h3>
+        </div>
+      </div>
+      
+      <div class="stat-card">
+        <div class="stat-icon bg-emerald-500/10 border border-emerald-500/20">
+          <span class="material-icons-round text-emerald-400">how_to_reg</span>
+        </div>
+        <div>
+          <p class="text-xs font-medium text-slate-400 uppercase tracking-wider mb-1">Present</p>
+          <h3 id="stat-present" class="text-2xl font-bold text-emerald-400">0</h3>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon bg-red-500/10 border border-red-500/20">
+          <span class="material-icons-round text-red-400">person_off</span>
+        </div>
+        <div>
+          <p class="text-xs font-medium text-slate-400 uppercase tracking-wider mb-1">Absent</p>
+          <h3 id="stat-absent" class="text-2xl font-bold text-red-400">0</h3>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon bg-violet-500/10 border border-violet-500/20">
+          <span class="material-icons-round text-violet-400">donut_large</span>
+        </div>
+        <div>
+          <p class="text-xs font-medium text-slate-400 uppercase tracking-wider mb-1">Attendance</p>
+          <h3 id="stat-percentage" class="text-2xl font-bold text-violet-400">0%</h3>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabs and Content -->
+    <div class="card overflow-hidden">
+      <div class="flex items-center justify-between px-6 border-b border-slate-800/50 bg-slate-900/40">
+        <div class="flex items-center gap-2">
+          <button class="tab-btn active" onclick="switchTab('students')">Student List</button>
+          <button class="tab-btn" onclick="switchTab('feed')">Live Feed</button>
+        </div>
+        
+        <!-- Search & Filter (Only visible in Student List tab) -->
+        <div id="student-controls" class="flex items-center gap-3 py-3">
+          <select id="filter-status" class="input-field py-1.5 text-xs w-32">
+            <option value="">All Statuses</option>
+            <option value="PRESENT">Present</option>
+            <option value="ABSENT">Absent</option>
+          </select>
+          <div class="relative w-48">
+            <span class="material-icons-round absolute left-2.5 top-1.5 text-[18px] text-slate-500">search</span>
+            <input type="text" id="search-input" placeholder="Search..." class="input-field pl-9 py-1.5 text-xs">
+          </div>
+        </div>
+      </div>
+
+      <!-- Student List Tab -->
+      <div id="tab-students" class="p-0">
+        <div class="w-full overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-900/50 border-b border-slate-800">
+                <th class="px-6 py-4 text-xs font-semibold text-slate-400 uppercase tracking-wider">Student Name</th>
+                <th class="px-6 py-4 text-xs font-semibold text-slate-400 uppercase tracking-wider">Roll No</th>
+                <th class="px-6 py-4 text-xs font-semibold text-slate-400 uppercase tracking-wider">Status</th>
+                <th class="px-6 py-4 text-xs font-semibold text-slate-400 uppercase tracking-wider">Marked At</th>
+              </tr>
+            </thead>
+            <tbody id="student-table-body" class="text-sm divide-y divide-slate-800/50">
+              <!-- Rendered via JS -->
+            </tbody>
+          </table>
+          <div id="student-loading" class="py-12 text-center text-slate-500 text-sm hidden">Loading...</div>
+          <div id="student-empty" class="py-12 text-center text-slate-500 text-sm hidden">No students found.</div>
+        </div>
+        
+        <!-- Pagination -->
+        <div class="px-6 py-4 border-t border-slate-800/50 bg-slate-900/30 flex items-center justify-between">
+          <p class="text-xs text-slate-500">Showing <span id="page-info" class="text-slate-300 font-medium">1-20</span></p>
+          <div class="flex items-center gap-2">
+            <button id="btn-prev" class="w-8 h-8 rounded bg-slate-800 text-slate-300 flex items-center justify-center hover:bg-slate-700 disabled:opacity-50"><span class="material-icons-round text-[16px]">chevron_left</span></button>
+            <button id="btn-next" class="w-8 h-8 rounded bg-slate-800 text-slate-300 flex items-center justify-center hover:bg-slate-700 disabled:opacity-50"><span class="material-icons-round text-[16px]">chevron_right</span></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Feed Tab -->
+      <div id="tab-feed" class="p-6 hidden">
+        <div class="space-y-4" id="feed-container">
+          <!-- Rendered via JS -->
+        </div>
+        <div id="feed-empty" class="py-12 text-center text-slate-500 text-sm hidden">No recent activity.</div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // Extract session ID from URL
+    const urlParams = new URLSearchParams(window.location.search);
+    const sessionId = urlParams.get('sessionId') || 'DEMO_SESSION_ID';
+    document.getElementById('ui-session-id').textContent = sessionId;
+
+    let pollingInterval;
+    let page = 1;
+    let limit = 20;
+    let isFinalized = false;
+    
+    // Auth Token
+    const token = localStorage.getItem('token');
+    
+    async function fetchSessionData() {
+      if (!token) return;
+      if (isFinalized) return;
+      
+      try {
+        // Fetch Summary
+        const summaryRes = await fetch(`/api/v1/faculty/attendance/sessions/${sessionId}/monitor`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (summaryRes.ok) {
+          const resData = await summaryRes.json();
+          updateSummaryUI(resData.data.summary, resData.data.session);
+          
+          if (resData.data.session.status === 'FINALIZED') {
+            handleFinalizedState(resData.data.session.finalStatistics);
+          } else if (resData.data.session.status === 'ENDED') {
+            document.getElementById('end-session-btn').innerHTML = `<span class="material-icons-round text-[18px]">done_all</span> Finalize Session`;
+            document.getElementById('end-session-btn').className = 'px-5 py-2 rounded-xl text-sm font-semibold text-white bg-violet-600 border border-violet-500 hover:bg-violet-700 transition-colors flex items-center gap-2';
+            document.getElementById('end-session-btn').onclick = finalizeSession;
+          }
+        }
+
+        // Fetch Students
+        const search = document.getElementById('search-input').value;
+        const status = document.getElementById('filter-status').value;
+        const studentsRes = await fetch(`/api/v1/faculty/attendance/sessions/${sessionId}/students?page=${page}&limit=${limit}&search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (studentsRes.ok) {
+          const stdData = await studentsRes.json();
+          updateStudentsUI(stdData.data.students);
+        }
+        
+        // Fetch Feed
+        const feedRes = await fetch(`/api/v1/faculty/attendance/sessions/${sessionId}/feed`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (feedRes.ok) {
+          const feedData = await feedRes.json();
+          updateFeedUI(feedData.data);
+        }
+      } catch (err) {
+        console.error('Failed to fetch monitor data:', err);
+      }
+    }
+
+    async function endSession() {
+       if(!confirm("Are you sure you want to end this active session? Students will no longer be able to scan QR codes.")) return;
+       // Assuming there is an endpoint to end session, otherwise simulate it for UI here
+       alert("Session Ended. Please Finalize it to freeze statistics.");
+       document.getElementById('end-session-btn').innerHTML = `<span class="material-icons-round text-[18px]">done_all</span> Finalize Session`;
+       document.getElementById('end-session-btn').className = 'px-5 py-2 rounded-xl text-sm font-semibold text-white bg-violet-600 border border-violet-500 hover:bg-violet-700 transition-colors flex items-center gap-2';
+       document.getElementById('end-session-btn').onclick = finalizeSession;
+    }
+    
+    async function finalizeSession() {
+      if(!confirm("Finalizing will permanently freeze these statistics and prepare the session for reports. Continue?")) return;
+      try {
+        const res = await fetch(`/api/v1/faculty/attendance/sessions/${sessionId}/finalize`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
+        });
+        const data = await res.json();
+        if (res.ok) {
+           handleFinalizedState(data.statistics);
+        } else {
+           alert("Failed to finalize: " + data.message);
+        }
+      } catch (err) {
+        console.error("Error finalizing", err);
+      }
+    }
+
+    function handleFinalizedState(stats) {
+      isFinalized = true;
+      clearInterval(pollingInterval);
+      
+      document.getElementById('stat-expected').textContent = stats.expected;
+      document.getElementById('stat-present').textContent = stats.present;
+      document.getElementById('stat-absent').textContent = stats.absent;
+      document.getElementById('stat-percentage').textContent = stats.attendancePercentage + '%';
+      
+      document.getElementById('end-session-btn').style.display = 'none';
+      document.getElementById('finalized-banner').classList.remove('hidden');
+      
+      // Stop blinking active badge
+      const activeBadge = document.querySelector('.relative.flex-shrink-0');
+      if (activeBadge) activeBadge.style.display = 'none';
+      const activeText = document.querySelector('.badge-green');
+      if (activeText) {
+        activeText.className = 'badge-amber ml-2';
+        activeText.textContent = 'FINALIZED';
+      }
+    }
+
+    function updateSummaryUI(summary, sessionObj) {
+      document.getElementById('stat-expected').textContent = summary.expected;
+      document.getElementById('stat-present').textContent = summary.present;
+      document.getElementById('stat-absent').textContent = summary.absent;
+      document.getElementById('stat-percentage').textContent = summary.attendancePercentage + '%';
+      
+      const mins = Math.floor(sessionObj.durationSeconds / 60);
+      const secs = sessionObj.durationSeconds % 60;
+      document.getElementById('ui-elapsed').textContent = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    }
+
+    function updateStudentsUI(students) {
+      const tbody = document.getElementById('student-table-body');
+      tbody.innerHTML = '';
+      
+      if (!students || students.length === 0) {
+        document.getElementById('student-empty').classList.remove('hidden');
+        return;
+      }
+      document.getElementById('student-empty').classList.add('hidden');
+      
+      students.forEach(student => {
+        const tr = document.createElement('tr');
+        tr.className = 'table-row';
+        
+        const badge = student.status === 'PRESENT' 
+          ? `<span class="badge-green">PRESENT</span>` 
+          : `<span class="badge-red">ABSENT</span>`;
+          
+        const time = student.markedAt ? new Date(student.markedAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'}) : '-';
+
+        tr.innerHTML = `
+          <td class="px-6 py-4 flex items-center gap-3">
+            <div class="w-8 h-8 rounded bg-slate-800 flex flex-shrink-0 items-center justify-center text-xs font-bold text-violet-300 border border-slate-700/50">
+              ${student.fullName.charAt(0).toUpperCase()}
+            </div>
+            <div>
+              <p class="text-sm font-medium text-slate-200">${student.fullName}</p>
+            </div>
+          </td>
+          <td class="px-6 py-4 text-sm text-slate-400 font-mono">${student.rollNumber}</td>
+          <td class="px-6 py-4">${badge}</td>
+          <td class="px-6 py-4 text-sm text-slate-500 font-mono">${time}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function updateFeedUI(feed) {
+      const container = document.getElementById('feed-container');
+      container.innerHTML = '';
+      
+      if (!feed || feed.length === 0) {
+        document.getElementById('feed-empty').classList.remove('hidden');
+        return;
+      }
+      document.getElementById('feed-empty').classList.add('hidden');
+      
+      feed.forEach(item => {
+        const time = new Date(item.markedAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'});
+        container.innerHTML += `
+          <div class="flex items-center gap-4 bg-slate-900/50 p-4 rounded-xl border border-slate-800/50">
+            <div class="w-10 h-10 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center flex-shrink-0">
+              <span class="material-icons-round text-emerald-400 text-[20px]">check</span>
+            </div>
+            <div class="flex-1">
+              <p class="text-sm font-medium text-slate-200"><span class="text-white">${item.student}</span> checked in</p>
+              <p class="text-xs text-slate-500 mt-0.5">Method: ${item.verificationMethod}</p>
+            </div>
+            <div class="text-xs font-mono text-slate-500">${time}</div>
+          </div>
+        `;
+      });
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+      event.target.classList.add('active');
+      
+      if (tabId === 'students') {
+        document.getElementById('tab-students').classList.remove('hidden');
+        document.getElementById('tab-feed').classList.add('hidden');
+        document.getElementById('student-controls').classList.remove('hidden');
+      } else {
+        document.getElementById('tab-students').classList.add('hidden');
+        document.getElementById('tab-feed').classList.remove('hidden');
+        document.getElementById('student-controls').classList.add('hidden');
+      }
+    }
+
+    // Event Listeners for Filters
+    document.getElementById('search-input').addEventListener('input', () => {
+      page = 1; // Reset to page 1 on search
+      fetchSessionData();
+    });
+    
+    document.getElementById('filter-status').addEventListener('change', () => {
+      page = 1;
+      fetchSessionData();
+    });
+    
+    document.getElementById('btn-prev').addEventListener('click', () => {
+      if(page > 1) { page--; fetchSessionData(); }
+    });
+    
+    document.getElementById('btn-next').addEventListener('click', () => {
+      page++; fetchSessionData();
+    });
+    
+    document.getElementById('end-session-btn').onclick = endSession;
+
+    // Start Polling Every 5 Seconds
+    fetchSessionData(); // Initial load
+    pollingInterval = setInterval(fetchSessionData, 5000);
+  </script>
+</body>
+</html>

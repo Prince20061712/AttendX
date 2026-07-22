@@ -60,9 +60,26 @@ const attendanceSessionSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['ACTIVE', 'ENDED'],
+    enum: ['ACTIVE', 'ENDED', 'FINALIZED'],
     default: 'ACTIVE',
     index: true
+  },
+  finalized: {
+    type: Boolean,
+    default: false
+  },
+  finalizedAt: {
+    type: Date
+  },
+  finalizedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  },
+  finalStatistics: {
+    expected: { type: Number, default: 0 },
+    present: { type: Number, default: 0 },
+    absent: { type: Number, default: 0 },
+    attendancePercentage: { type: Number, default: 0 }
   },
   createdBy: {
     type: mongoose.Schema.Types.ObjectId,

@@ -4399,9 +4399,14 @@
 
   async function initFacultyAttendanceSession() {
     if (!getToken()) return redirectToLogin();
-    
+
     let sessionId = null;
     let startedAt = null;
+    let pollingInterval = null;
+    let timerInterval = null;
+
+    // UI element references
+    const $ = (id) => document.getElementById(id);
 
     try {
       const response = await apiFetch('/faculty/attendance/sessions/current');
@@ -4411,14 +4416,14 @@
         setTimeout(() => { window.location.href = resolvePath('attendance.html'); }, 1500);
         return;
       }
-      
+
       sessionId = session._id;
       startedAt = new Date(session.startedAt).getTime();
-      
-      setText('session-subject-name', session.subject?.name || 'Unknown Subject');
-      setText('session-meta', `${session.branch?.code || 'General'} • Semester ${session.semester}`);
+
+      setText('session-title', session.subject?.name || 'Unknown Subject');
+      setText('session-meta', `${session.branch?.code || 'General'} • Semester ${session.semester} ${session.division ? `• Div ${session.division}` : ''}`);
       setText('session-started-at', formatDate(session.startedAt, { timeStyle: 'short' }));
-      
+
     } catch (error) {
       showToast(error.message || 'Failed to load session details', 'error');
       setTimeout(() => { window.location.href = resolvePath('attendance.html'); }, 1500);
@@ -4427,7 +4432,6 @@
 
     // QR Generation Logic
     let qrPollingInterval = null;
-    let qrCountdownInterval = null;
 
     async function initQRRotation() {
       try {
@@ -4481,34 +4485,192 @@
     // Start the QR engine
     initQRRotation();
 
-    // Timer logic
-    const timerEl = byId('session-timer');
-    const updateTimer = () => {
+    // ---------- Monitoring Functions ----------
+    let currentPage = 1;
+    let currentSearch = '';
+    let currentFilter = 'ALL';
+    let totalPages = 1;
+
+    async function fetchSummary() {
+      try {
+        const res = await apiFetch(`/faculty/attendance/sessions/${sessionId}/monitor`);
+        if (res.success && res.data) {
+          const { summary, session } = res.data;
+          setText('stat-expected', summary.expected);
+          setText('stat-present', summary.present);
+          setText('stat-absent', summary.absent);
+          setText('stat-percentage', summary.attendancePercentage + '%');
+          setText('progress-label', `${summary.present} / ${summary.expected}`);
+          document.getElementById('progress-bar').style.width = `${summary.attendancePercentage}%`;
+          // Update session status badge
+          const badge = document.getElementById('session-status-badge');
+          if (session.status === 'ACTIVE') {
+            badge.textContent = 'ACTIVE';
+            badge.className = 'badge-amber';
+          } else {
+            badge.textContent = 'ENDED';
+            badge.className = 'badge-red';
+          }
+        }
+      } catch (err) {
+        console.error('Summary fetch error:', err);
+      }
+    }
+
+    async function fetchStudents(page = 1) {
+      const params = new URLSearchParams({
+        page,
+        limit: 20,
+        search: currentSearch,
+        status: currentFilter,
+        sortBy: 'rollNumber',
+        sortOrder: 'asc',
+      });
+      try {
+        const res = await apiFetch(`/faculty/attendance/sessions/${sessionId}/students?${params.toString()}`);
+        if (res.success && res.data) {
+          const { students, pagination } = res.data;
+          const tbody = document.getElementById('student-table-body');
+          if (!students || students.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-slate-500">No students found</td></tr>';
+          } else {
+            tbody.innerHTML = students.map(s => `
+              <tr class="border-b border-slate-800/40 hover:bg-slate-800/20 transition-colors">
+                <td class="py-2.5 text-slate-300">${escapeHtml(s.rollNumber || '--')}</td>
+                <td class="py-2.5 text-slate-200 font-medium">${escapeHtml(s.fullName)}</td>
+                <td class="py-2.5 text-center">
+                  ${s.status === 'PRESENT'
+                    ? `<span class="badge-green">Present</span>`
+                    : `<span class="badge-red">Absent</span>`}
+                </td>
+                <td class="py-2.5 text-right text-xs text-slate-500">
+                  ${s.markedAt ? formatRelative(s.markedAt) : '—'}
+                </td>
+              </tr>
+            `).join('');
+          }
+          // Update pagination info
+          document.getElementById('student-pagination-info').textContent =
+            `Page ${pagination.page} of ${pagination.pages || 1}`;
+          document.getElementById('student-prev-btn').disabled = pagination.page <= 1;
+          document.getElementById('student-next-btn').disabled = pagination.page >= pagination.pages;
+          totalPages = pagination.pages;
+          currentPage = pagination.page;
+        }
+      } catch (err) {
+        console.error('Student list fetch error:', err);
+      }
+    }
+
+    async function fetchFeed() {
+      try {
+        const res = await apiFetch(`/faculty/attendance/sessions/${sessionId}/feed`);
+        if (res.success && res.data) {
+          const feed = res.data;
+          const container = document.getElementById('recent-feed');
+          if (!feed || feed.length === 0) {
+            container.innerHTML = '<p class="text-xs text-slate-500 text-center">No recent activity</p>';
+            return;
+          }
+          container.innerHTML = feed.map(ev => `
+            <div class="flex items-center justify-between text-xs border-b border-slate-800/40 py-2 last:border-0">
+              <div>
+                <span class="font-medium text-slate-200">${escapeHtml(ev.student)}</span>
+                <span class="text-slate-500 block">${escapeHtml(ev.rollNumber)}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="badge-green">Present</span>
+                <span class="text-slate-500">${formatRelative(ev.markedAt)}</span>
+              </div>
+            </div>
+          `).join('');
+        }
+      } catch (err) {
+        console.error('Feed fetch error:', err);
+      }
+    }
+
+    // Polling function: fetch all three in parallel
+    async function pollMonitoring() {
+      await Promise.all([fetchSummary(), fetchStudents(currentPage), fetchFeed()]);
+    }
+
+    // Debounced search/filter to avoid flooding API
+    let searchTimeout = null;
+    function onSearchOrFilterChange() {
+      clearTimeout(searchTimeout);
+      searchTimeout = setTimeout(() => {
+        currentPage = 1;
+        fetchStudents(currentPage);
+      }, 300);
+    }
+
+    // Set up event listeners for search and filter
+    const searchInput = document.getElementById('student-search');
+    const filterSelect = document.getElementById('status-filter');
+    if (searchInput) {
+      searchInput.addEventListener('input', (e) => {
+        currentSearch = e.target.value.trim();
+        onSearchOrFilterChange();
+      });
+    }
+    if (filterSelect) {
+      filterSelect.addEventListener('change', (e) => {
+        currentFilter = e.target.value;
+        onSearchOrFilterChange();
+      });
+    }
+
+    // Pagination buttons
+    const prevBtn = document.getElementById('student-prev-btn');
+    if (prevBtn) {
+      prevBtn.addEventListener('click', () => {
+        if (currentPage > 1) {
+          currentPage--;
+          fetchStudents(currentPage);
+        }
+      });
+    }
+    const nextBtn = document.getElementById('student-next-btn');
+    if (nextBtn) {
+      nextBtn.addEventListener('click', () => {
+        if (currentPage < totalPages) {
+          currentPage++;
+          fetchStudents(currentPage);
+        }
+      });
+    }
+
+    // Start polling every 5 seconds
+    await pollMonitoring(); // initial load
+    pollingInterval = setInterval(pollMonitoring, 5000);
+
+    // Session timer (local)
+    const timerEl = document.getElementById('session-timer');
+    function updateTimer() {
       if (!startedAt) return;
       const diff = Math.floor((Date.now() - startedAt) / 1000);
       const h = String(Math.floor(diff / 3600)).padStart(2, '0');
       const m = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
       const s = String(diff % 60).padStart(2, '0');
       if (timerEl) timerEl.textContent = `${h}:${m}:${s}`;
-    };
-    
+    }
     updateTimer();
-    const timerInterval = setInterval(updateTimer, 1000);
+    timerInterval = setInterval(updateTimer, 1000);
 
-    const endBtn = byId('btn-end-session');
+    // ---------- End Session ----------
+    const endBtn = document.getElementById('btn-end-session');
     if (endBtn) {
       endBtn.addEventListener('click', async () => {
         if (!confirm('Are you sure you want to end this attendance session?')) return;
         endBtn.disabled = true;
-        endBtn.classList.add('opacity-50');
-        endBtn.innerHTML = '<span class="material-icons-round text-[18px] animate-spin">refresh</span> Ending...';
-        
+        endBtn.innerHTML = '<span class="material-icons-round animate-spin">refresh</span> Ending...';
+
         try {
-          await apiFetch(`/faculty/attendance/sessions/${sessionId}/end`, {
-            method: 'PATCH'
-          });
-          
-          // Stop QR rotation
+          await apiFetch(`/faculty/attendance/sessions/${sessionId}/end`, { method: 'PATCH' });
+          // Stop polling and timer
+          clearInterval(pollingInterval);
+          clearInterval(timerInterval);
           if (qrPollingInterval) clearInterval(qrPollingInterval);
           await apiFetch(`/faculty/attendance/sessions/${sessionId}/qr/stop`, { method: 'POST' }).catch(() => {});
           
@@ -4516,82 +4678,24 @@
           byId('qr-active').classList.remove('flex');
           byId('qr-stopped').classList.remove('hidden');
 
-          clearInterval(timerInterval);
+          // Force one final summary fetch
+          await fetchSummary();
           showToast('Session ended successfully', 'success');
-          setTimeout(() => { window.location.href = resolvePath('attendance-history.html'); }, 1500);
+          setTimeout(() => { window.location.href = resolvePath('attendance-history.html'); }, 2000);
         } catch (err) {
           showToast(err.message || 'Failed to end session', 'error');
           endBtn.disabled = false;
-          endBtn.classList.remove('opacity-50');
-          endBtn.innerHTML = '<span class="material-icons-round text-[18px]">stop_circle</span> End Session';
+          endBtn.innerHTML = '<span class="material-icons-round">stop_circle</span> End Session';
         }
       });
     }
 
-    // Fetch and render expected students
-    async function fetchExpectedStudents() {
-      const tbody = byId('expected-students-list');
-      if (!tbody) return;
-
-      try {
-        const res = await apiFetch(`/faculty/attendance/sessions/${sessionId}/students`);
-        if (res.success && res.data) {
-          // Update Stats
-          if (res.stats) {
-             const statExpected = byId('stat-expected-count');
-             const statPresent = byId('stat-present-count');
-             const statAbsent = byId('stat-absent-count');
-             if (statExpected) statExpected.textContent = res.stats.expectedCount;
-             if (statPresent) statPresent.textContent = res.stats.presentCount;
-             if (statAbsent) statAbsent.textContent = res.stats.absentCount;
-          }
-
-          if (res.data.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-slate-500">No eligible students found for this session.</td></tr>';
-            return;
-          }
-
-          tbody.innerHTML = res.data.map(s => {
-            let statusBadge = '<span class="text-slate-500 text-xs font-medium px-2 py-1 bg-slate-800 rounded-full">Pending</span>';
-            if (s.attendanceStatus === 'PRESENT') {
-               statusBadge = `<span class="text-emerald-400 text-xs font-medium px-2 py-1 bg-emerald-400/10 rounded-full">Present ${s.markedAt ? `(${new Date(s.markedAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})})` : ''}</span>`;
-            } else if (s.attendanceStatus === 'ABSENT') {
-               statusBadge = '<span class="text-red-400 text-xs font-medium px-2 py-1 bg-red-400/10 rounded-full">Absent</span>';
-            }
-
-            return `
-            <tr class="hover:bg-slate-800/30 transition-colors">
-              <td class="px-4 py-3 text-slate-300 font-medium">${escapeHtml(s.rollNumber || '--')}</td>
-              <td class="px-4 py-3">
-                <div class="font-medium text-slate-200">${escapeHtml(s.fullName || '--')}</div>
-                <div class="text-xs text-slate-500">${escapeHtml(s.email || '--')}</div>
-              </td>
-              <td class="px-4 py-3 text-slate-300">${escapeHtml(s.division || '--')} / ${escapeHtml(s.batch || '--')}</td>
-              <td class="px-4 py-3 text-center">
-                ${statusBadge}
-              </td>
-            </tr>
-          `}).join('');
-        } else {
-          tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-red-400">Failed to load expected students.</td></tr>';
-        }
-      } catch (err) {
-        console.error(err);
-        tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-red-400">Error loading students.</td></tr>';
-      }
-    }
-
-    await fetchExpectedStudents();
-    
-    // Poll for live attendance updates every 5 seconds if session is active
-    const studentPollingInterval = setInterval(() => {
-        // Only poll if not stopped
-        if (!byId('qr-stopped').classList.contains('hidden')) {
-            clearInterval(studentPollingInterval);
-            return;
-        }
-        fetchExpectedStudents();
-    }, 5000);
+    // Cleanup on page unload
+    window.addEventListener('beforeunload', () => {
+      if (pollingInterval) clearInterval(pollingInterval);
+      if (timerInterval) clearInterval(timerInterval);
+      if (qrPollingInterval) clearInterval(qrPollingInterval);
+    });
   }
 
   async function initFacultyAttendanceHistory() {

@@ -65,10 +65,10 @@
   </aside>
 
   <main class="ml-64 min-h-screen p-7 flex items-center justify-center">
-    <div class="w-full max-w-2xl">
-      <div class="card p-8 border-emerald-500/30">
-        
-        <div class="flex items-start justify-between mb-8">
+    <div class="w-full max-w-5xl">
+      <!-- Session Header -->
+      <div class="session-header bg-slate-900/60 rounded-2xl p-6 mb-6 border border-slate-800/50">
+        <div class="flex flex-wrap items-center justify-between gap-4">
           <div>
             <div class="flex items-center gap-2 mb-2">
               <div class="relative">
@@ -77,95 +77,135 @@
               </div>
               <span class="text-emerald-400 font-bold tracking-widest text-xs uppercase">Session Active</span>
             </div>
-            <h1 class="text-3xl font-bold text-white" id="session-subject-name">Subject Name</h1>
-            <p class="text-slate-400 text-sm mt-1" id="session-meta">Branch • Semester</p>
+            <h1 class="text-3xl font-bold text-white" id="session-title">Subject Name</h1>
+            <p class="text-slate-400 text-sm mt-1" id="session-meta">Branch • Semester • Division</p>
           </div>
-          <div class="text-right">
-            <div class="text-xs text-slate-500 font-medium mb-1">Started At</div>
-            <div class="text-sm font-semibold text-white" id="session-started-at">--:-- --</div>
+          <div class="flex items-center gap-4">
+            <div class="flex items-center gap-2 text-slate-300">
+              <span class="material-icons-round text-slate-500">timer</span>
+              <span id="session-timer" class="font-mono text-lg">00:00:00</span>
+            </div>
+            <span id="session-status-badge" class="badge-amber">ACTIVE</span>
+            <button id="btn-end-session" class="btn-primary bg-red-500/10 text-red-400 hover:bg-red-500/20 border-red-500/30">
+              <span class="material-icons-round">stop_circle</span> End Session
+            </button>
           </div>
         </div>
-
-        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-6 flex flex-col items-center justify-center mb-8 relative overflow-hidden min-h-[300px]">
-          <div class="absolute inset-0 flex items-center justify-center opacity-[0.03]">
-            <span class="material-icons-round text-[300px]">qr_code_2</span>
-          </div>
-          
-          <div id="qr-container" class="z-10 flex flex-col items-center w-full">
-            <div id="qr-loading" class="text-center">
-              <span class="material-icons-round text-violet-400 text-5xl mb-2 animate-spin">autorenew</span>
-              <h3 class="text-lg font-bold text-slate-200">Generating Secure QR...</h3>
-            </div>
-            
-            <div id="qr-active" class="hidden flex-col items-center w-full">
-              <div class="bg-white p-4 rounded-xl shadow-xl shadow-violet-500/20 mb-4 transition-all duration-300 transform" id="qr-image-wrapper">
-                <img id="qr-code-image" src="" alt="Attendance QR Code" class="w-48 h-48 sm:w-56 sm:h-56 object-contain" />
-              </div>
-              <div class="flex items-center gap-2 bg-slate-800/80 px-4 py-2 rounded-full border border-slate-700">
-                <span class="material-icons-round text-violet-400 text-sm">timer</span>
-                <span class="text-sm font-semibold text-slate-300">Refreshing in <span id="qr-countdown" class="text-violet-400 font-mono w-4 inline-block text-center">--</span>s</span>
-              </div>
-            </div>
-            
-            <div id="qr-stopped" class="hidden text-center">
-              <span class="material-icons-round text-red-400 text-5xl mb-2">cancel</span>
-              <h3 class="text-lg font-bold text-slate-200">Session Ended</h3>
-              <p class="text-sm text-slate-500 max-w-xs mt-2">QR generation has stopped. Attendance can no longer be marked.</p>
-            </div>
-          </div>
-        </div>
-
-        <div class="flex flex-col sm:flex-row items-center justify-between gap-6">
-          <div class="text-center sm:text-left">
-            <div class="text-xs text-slate-500 font-medium mb-1">Session Timer</div>
-            <div class="text-2xl font-mono font-bold text-violet-400" id="session-timer">00:00:00</div>
-          </div>
-          
-          <div class="flex gap-8">
-             <div class="text-center">
-               <div class="text-xs text-slate-500 font-medium mb-1">Expected</div>
-               <div class="text-2xl font-bold text-blue-400" id="stat-expected-count">0</div>
-             </div>
-             <div class="text-center">
-               <div class="text-xs text-slate-500 font-medium mb-1">Present</div>
-               <div class="text-2xl font-bold text-emerald-400" id="stat-present-count">0</div>
-             </div>
-             <div class="text-center">
-               <div class="text-xs text-slate-500 font-medium mb-1">Absent</div>
-               <div class="text-2xl font-bold text-red-400" id="stat-absent-count">0</div>
-             </div>
-          </div>
-
-          <button id="btn-end-session" class="bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/30 px-6 py-3 rounded-xl font-bold transition-colors flex items-center gap-2">
-            <span class="material-icons-round text-[18px]">stop_circle</span> End Session
-          </button>
-        </div>
-
       </div>
 
-      <!-- Expected Students List (Sprint 2.4) -->
-      <div class="mt-8 card p-6">
-        <h3 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
-          <span class="material-icons-round text-violet-400 text-[20px]">people</span> 
-          Expected Students
-        </h3>
-        <div class="overflow-x-auto max-h-96 overflow-y-auto pr-2 custom-scrollbar">
-          <table class="w-full text-left">
-            <thead class="sticky top-0 bg-slate-900/90 backdrop-blur z-10 text-xs font-semibold text-slate-400 uppercase">
-              <tr>
-                <th class="px-4 py-3 border-b border-slate-800">Roll No</th>
-                <th class="px-4 py-3 border-b border-slate-800">Name</th>
-                <th class="px-4 py-3 border-b border-slate-800">Div/Batch</th>
-                <th class="px-4 py-3 border-b border-slate-800 text-center">Status</th>
-              </tr>
-            </thead>
-            <tbody id="expected-students-list" class="divide-y divide-slate-800/40 text-sm">
-              <tr><td colspan="4" class="px-4 py-8 text-center text-slate-500">Loading students...</td></tr>
-            </tbody>
-          </table>
+      <!-- QR Container -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-6 flex flex-col items-center justify-center mb-8 relative overflow-hidden min-h-[300px]">
+        <div class="absolute inset-0 flex items-center justify-center opacity-[0.03]">
+          <span class="material-icons-round text-[300px]">qr_code_2</span>
+        </div>
+        
+        <div id="qr-container" class="z-10 flex flex-col items-center w-full">
+          <div id="qr-loading" class="text-center">
+            <span class="material-icons-round text-violet-400 text-5xl mb-2 animate-spin">autorenew</span>
+            <h3 class="text-lg font-bold text-slate-200">Generating Secure QR...</h3>
+          </div>
+          
+          <div id="qr-active" class="hidden flex-col items-center w-full">
+            <div class="bg-white p-4 rounded-xl shadow-xl shadow-violet-500/20 mb-4 transition-all duration-300 transform" id="qr-image-wrapper">
+              <img id="qr-code-image" src="" alt="Attendance QR Code" class="w-48 h-48 sm:w-56 sm:h-56 object-contain" />
+            </div>
+            <div class="flex items-center gap-2 bg-slate-800/80 px-4 py-2 rounded-full border border-slate-700">
+              <span class="material-icons-round text-violet-400 text-sm">timer</span>
+              <span class="text-sm font-semibold text-slate-300">Refreshing in <span id="qr-countdown" class="text-violet-400 font-mono w-4 inline-block text-center">--</span>s</span>
+            </div>
+          </div>
+          
+          <div id="qr-stopped" class="hidden text-center">
+            <span class="material-icons-round text-red-400 text-5xl mb-2">cancel</span>
+            <h3 class="text-lg font-bold text-slate-200">Session Ended</h3>
+            <p class="text-sm text-slate-500 max-w-xs mt-2">QR generation has stopped. Attendance can no longer be marked.</p>
+          </div>
         </div>
       </div>
-      
+
+      <!-- Live Summary Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+        <div class="card p-4">
+          <p class="text-xs text-slate-500 uppercase tracking-wider">Expected</p>
+          <p class="text-2xl font-bold text-slate-100 mt-1" id="stat-expected">0</p>
+        </div>
+        <div class="card p-4 border-emerald-500/20">
+          <p class="text-xs text-slate-500 uppercase tracking-wider">Present</p>
+          <p class="text-2xl font-bold text-emerald-400 mt-1" id="stat-present">0</p>
+        </div>
+        <div class="card p-4 border-red-500/20">
+          <p class="text-xs text-slate-500 uppercase tracking-wider">Absent</p>
+          <p class="text-2xl font-bold text-red-400 mt-1" id="stat-absent">0</p>
+        </div>
+        <div class="card p-4 border-violet-500/20">
+          <p class="text-xs text-slate-500 uppercase tracking-wider">Attendance</p>
+          <p class="text-2xl font-bold text-violet-400 mt-1" id="stat-percentage">0%</p>
+        </div>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="mb-6">
+        <div class="flex justify-between text-sm text-slate-400 mb-1">
+          <span>Progress</span>
+          <span id="progress-label">0 / 0</span>
+        </div>
+        <div class="progress-bar-track bg-slate-800 rounded-full h-2">
+          <div id="progress-bar" class="h-full rounded-full transition-all duration-500" style="width:0%; background: linear-gradient(90deg,#7c3aed,#4f46e5)"></div>
+        </div>
+      </div>
+
+      <!-- Two-column layout: Table + Recent Feed -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Student Table (2/3 width) -->
+        <div class="lg:col-span-2">
+          <div class="card p-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <h2 class="text-lg font-semibold text-slate-100">Students</h2>
+              <div class="flex flex-wrap items-center gap-3">
+                <input type="text" id="student-search" placeholder="Search by name or roll..." class="input-field w-48 text-sm bg-slate-800 border-slate-700 rounded px-3 py-1.5 text-slate-200">
+                <select id="status-filter" class="input-field w-32 text-sm bg-slate-800 border-slate-700 rounded px-3 py-1.5 text-slate-200">
+                  <option value="ALL">All</option>
+                  <option value="PRESENT">Present</option>
+                  <option value="ABSENT">Absent</option>
+                </select>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead>
+                  <tr class="text-left text-slate-500 border-b border-slate-800">
+                    <th class="pb-2 font-semibold">Roll</th>
+                    <th class="pb-2 font-semibold">Name</th>
+                    <th class="pb-2 font-semibold text-center">Status</th>
+                    <th class="pb-2 font-semibold text-right">Marked At</th>
+                  </tr>
+                </thead>
+                <tbody id="student-table-body">
+                  <tr><td colspan="4" class="py-6 text-center text-slate-500">Loading...</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <!-- Pagination controls -->
+            <div class="flex justify-between items-center mt-4 text-xs text-slate-500">
+              <span id="student-pagination-info">Page 1 of 1</span>
+              <div class="flex gap-2">
+                <button id="student-prev-btn" class="px-3 py-1 rounded border border-slate-700 hover:bg-slate-800 disabled:opacity-50" disabled>Prev</button>
+                <button id="student-next-btn" class="px-3 py-1 rounded border border-slate-700 hover:bg-slate-800 disabled:opacity-50" disabled>Next</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Recent Feed (1/3 width) -->
+        <div class="lg:col-span-1">
+          <div class="card p-4 h-full">
+            <h2 class="text-lg font-semibold text-slate-100 mb-4">Recent Activity</h2>
+            <div id="recent-feed" class="space-y-2 max-h-96 overflow-y-auto custom-scrollbar">
+              <p class="text-xs text-slate-500 text-center">No recent activity</p>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </main>
 

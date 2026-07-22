@@ -286,6 +286,15 @@ try {
   console.log('⚠️ Attendance routes not found, skipping...');
 }
 
+// Attendance Monitoring routes
+try {
+  app.use('/api/v1/faculty/attendance/sessions', require('./routes/attendanceMonitoring'));
+  app.use('/api/v1/faculty/attendance/sessions', require('./routes/attendanceFinalization'));
+  console.log('✅ Attendance monitoring and finalization routes loaded');
+} catch (error) {
+  console.log('⚠️ Attendance monitoring routes not loaded:', error.message);
+}
+
 // ==================== STATIC UI ====================
 const legacyUiRoot = path.resolve(__dirname, '../../frontend pages');
 app.use('/ui', express.static(legacyUiRoot));
