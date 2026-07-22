@@ -31,11 +31,26 @@ exports.getDashboardData = async (req, res) => {
     const uniqueSubjects = new Set(activeAssignments.map(a => a.subject?._id?.toString())).size;
     const uniqueFaculty = new Set(activeAssignments.map(a => a.faculty?._id?.toString())).size;
 
-    // Placeholder data for Sprint 3 compatibility
-    const todaysLectures = 0;
-    const upcomingLectures = 0;
-    const attendancePercentage = 0;
-    const qrSessions = 0;
+    // Fetch today's boundaries
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date();
+    endOfDay.setHours(23, 59, 59, 999);
+
+    const Attendance = require('../models/Attendance');
+
+    // Real data for Sprint 3.3
+    const todaysLectures = await Attendance.countDocuments({
+      student: studentId,
+      markedAt: { $gte: startOfDay, $lte: endOfDay }
+    });
+
+    const totalAttendance = await Attendance.countDocuments({ student: studentId });
+    // Assuming 100% for now if they have attendance, but this will require total session count for accurate percentage later.
+    const attendancePercentage = totalAttendance > 0 ? 100 : 0; 
+    const qrSessions = totalAttendance; // Temporarily map to total attendance
+
+    const lastAttendance = await Attendance.findOne({ student: studentId }).sort({ markedAt: -1 }).select('markedAt status');
 
     res.json({
       success: true,
@@ -53,9 +68,11 @@ exports.getDashboardData = async (req, res) => {
           enrolledSubjects: uniqueSubjects,
           assignedFaculty: uniqueFaculty,
           todaysLectures,
-          upcomingLectures,
+          upcomingLectures: 0,
           attendancePercentage,
-          qrSessions
+          qrSessions,
+          lastAttendance: lastAttendance ? lastAttendance.markedAt : null,
+          lastAttendanceStatus: lastAttendance ? lastAttendance.status : null
         }
       }
     });

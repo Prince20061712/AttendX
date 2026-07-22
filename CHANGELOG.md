@@ -65,18 +65,6 @@
 - Created robust integration test suites for Faculty endpoints (`facultyDashboard.test.js`, `facultyProfile.test.js`, `facultyAssignments.test.js`), handling test state setup and resolving async timeouts across the suite.
 
 
-
-## [v2.0.0-alpha.13] - Sprint 3.1 Complete
-
-### Added
-- **Secure Dynamic QR Generation Engine**:
-  - Implemented `QRChallenge` model to track and cryptographically verify active QR codes.
-  - Implemented `qrGenerationService.js` and `qrRotationService.js` to handle token generation and lazy rotation.
-  - Configurable rotation interval set in `config/index.js` (defaulting to 10 seconds).
-  - Added faculty endpoints for QR management (`POST /qr/start`, `GET /qr/current`, `POST /qr/stop`).
-  - Added UI in `attendance-session.html` that automatically fetches and refreshes the QR code using `api.qrserver.com`, with visual countdown timers and scale animations.
-  - Fully decoupled QR rendering from backend data generation to ensure security.
-
 ## v2.0.0-alpha.9 — Student Portal (Sprint 2.2)
 - Re-architected `routes/student.js` and `controllers/studentController.js` for production readiness following the Faculty Portal architecture.
 - Implemented `/api/v1/student/dashboard` aggregating enrolled subjects and assigned faculty stats based on student branch and semester via the `TeachingAssignment` collection.
@@ -119,3 +107,38 @@
   - Added temporary `POST /api/v1/attendance/validate` endpoint for QA and testing.
   - This validation layer acts as the single source of truth for all future QR, face, and manual attendance marking logic.
 
+
+
+
+## [v2.0.0-alpha.13] - Sprint 3.1 Complete
+
+### Added
+- **Secure Dynamic QR Generation Engine**:
+  - Implemented `QRChallenge` model to track and cryptographically verify active QR codes.
+  - Implemented `qrGenerationService.js` and `qrRotationService.js` to handle token generation and lazy rotation.
+  - Configurable rotation interval set in `config/index.js` (defaulting to 10 seconds).
+  - Added faculty endpoints for QR management (`POST /qr/start`, `GET /qr/current`, `POST /qr/stop`).
+  - Added UI in `attendance-session.html` that automatically fetches and refreshes the QR code using `api.qrserver.com`, with visual countdown timers and scale animations.
+  - Fully decoupled QR rendering from backend data generation to ensure security.
+
+## [v2.0.0-alpha.14] - Sprint 3.2 Complete
+
+### Added
+- **Secure QR Verification Engine**:
+  - Modified `QRChallenge` model to include a TTL index (`expires: 0`) for automatic pruning of expired tokens.
+  - Implemented `qrVerificationService.js` to handle a strict 10-step validation process including JWT verification, challenge freshness, and session ownership.
+  - Integrated `AttendanceValidationService` seamlessly into the QR verification flow to enforce student eligibility without persisting attendance records prematurely.
+  - Created `qrVerificationController.js` and `routes/qrVerification.js` to expose `POST /api/v1/student/attendance/verify-qr`.
+  - Built `frontend/student/scan-attendance.html` featuring `html5-qrcode` integration, camera permissions handling, auto-retries, and visual success/failure states.
+  - Developed comprehensive integration tests (`qrVerification.test.js`) covering all edge cases (expired QR, stale QR, tampered JWT, enrollment mismatch, etc.).
+
+## [v2.0.0-alpha.15] - Sprint 3.3 Complete
+
+### Added
+- **Attendance Recording Engine**:
+  - Restructured `Attendance` model with a unique compound index (`attendanceSession`, `student`) and fields for multi-verification methods.
+  - Implemented `attendanceRecordingService.js` to securely persist immutable attendance records and generate extensive `AuditLog` entries (`attendance_marked`, `attendance_duplicate_attempt`).
+  - Added duplicate handling via database constraints with proper controller translation (400 Bad Request).
+  - Wired `frontend/student/scan-attendance.html` to automatically submit to `/api/v1/student/attendance/mark` on successful QR verification.
+  - Updated Student Dashboard to display real-time daily metrics ("Last Attendance Timestamp", "Expected", "Present", "Absent") pulled from actual attendance data.
+  - Enhanced Faculty `attendance-session.html` with real-time UI that dynamically polls and displays expected vs. present student counts and individual status pills (Present/Absent/Pending).

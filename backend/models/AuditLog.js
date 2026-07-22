@@ -4,7 +4,7 @@ const auditLogSchema = new mongoose.Schema({
   action: {
     type: String,
     required: true,
-    enum: ['approve', 'reject', 'deactivate', 'reactivate', 'lock', 'unlock', 'create', 'update', 'session_started', 'session_ended', 'enrollment_created', 'enrollment_updated', 'enrollment_deactivated', 'enrollment_reactivated'],
+    enum: ['approve', 'reject', 'deactivate', 'reactivate', 'lock', 'unlock', 'create', 'update', 'session_started', 'session_ended', 'enrollment_created', 'enrollment_updated', 'enrollment_deactivated', 'enrollment_reactivated', 'attendance_marked', 'attendance_duplicate_attempt'],
     index: true
   },
   performedBy: {

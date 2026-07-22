@@ -262,9 +262,19 @@ try {
 // Student routes
 try {
   app.use('/api/student', require('./routes/student'));
+  app.use('/api/v1/student', require('./routes/student')); // Adding v1 just in case
   console.log('✅ Student routes loaded');
 } catch (error) {
   console.log('⚠️ Student routes not loaded:', error.message);
+}
+
+// QR Verification routes
+try {
+  app.use('/api/student/attendance', require('./routes/qrVerification'));
+  app.use('/api/v1/student/attendance', require('./routes/qrVerification'));
+  console.log('✅ QR Verification routes loaded');
+} catch (error) {
+  console.log('⚠️ QR Verification routes not loaded:', error.message);
 }
 
 // Attendance routes

@@ -21,7 +21,7 @@ const qrChallengeSchema = new mongoose.Schema({
   expiresAt: {
     type: Date,
     required: true,
-    index: true // Useful for TTL or cleanup jobs later
+    expires: 0 // TTL index to automatically drop expired challenges
   }
 }, {
   timestamps: true

@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scan Attendance QR - AttendX</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <style>
+        .loader {
+            border-top-color: #4f46e5;
+            -webkit-animation: spinner 1.5s linear infinite;
+            animation: spinner 1.5s linear infinite;
+        }
+        @keyframes spinner {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen flex flex-col font-sans">
+    <nav class="bg-indigo-600 text-white p-4 shadow-md flex justify-between items-center">
+        <h1 class="text-xl font-bold">AttendX</h1>
+        <a href="dashboard.html" class="text-sm hover:underline">Back to Dashboard</a>
+    </nav>
+
+    <main class="flex-grow flex flex-col items-center justify-center p-4">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-md p-6">
+            <h2 class="text-2xl font-bold text-center mb-6 text-gray-800">Scan Attendance QR</h2>
+
+            <!-- Status Container -->
+            <div id="status-container" class="mb-4 hidden text-center p-3 rounded font-medium transition-all duration-300"></div>
+
+            <!-- Loading Indicator -->
+            <div id="loading-indicator" class="hidden flex flex-col items-center justify-center my-8">
+                <div class="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-12 w-12 mb-4"></div>
+                <p class="text-gray-600 font-medium">Verifying QR Code...</p>
+            </div>
+
+            <!-- Scanner Container -->
+            <div id="reader-container" class="w-full overflow-hidden rounded-lg bg-black relative">
+                <div id="reader" class="w-full"></div>
+            </div>
+
+            <div class="mt-6 flex flex-col gap-3">
+                <button id="restart-btn" class="hidden w-full bg-indigo-600 text-white py-2 rounded-md font-semibold hover:bg-indigo-700 transition">
+                    Restart Scanner
+                </button>
+                <button id="permission-btn" class="hidden w-full bg-gray-200 text-gray-800 py-2 rounded-md font-semibold hover:bg-gray-300 transition">
+                    Request Camera Permission
+                </button>
+            </div>
+            
+            <p class="text-sm text-gray-500 text-center mt-4">Make sure the QR code is well-lit and in focus.</p>
+        </div>
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const html5QrcodeScanner = new Html5Qrcode("reader");
+            const readerContainer = document.getElementById('reader-container');
+            const loadingIndicator = document.getElementById('loading-indicator');
+            const statusContainer = document.getElementById('status-container');
+            const restartBtn = document.getElementById('restart-btn');
+            const permissionBtn = document.getElementById('permission-btn');
+
+            let isProcessing = false;
+
+            const authToken = localStorage.getItem('token');
+            if (!authToken) {
+                showError("Authentication required. Please login.");
+                setTimeout(() => window.location.href = '../auth/login.html', 2000);
+                return;
+            }
+
+            function showSuccess(message) {
+                statusContainer.className = 'mb-4 text-center p-3 rounded font-medium bg-green-100 text-green-800 border border-green-200';
+                statusContainer.textContent = message;
+                statusContainer.classList.remove('hidden');
+            }
+
+            function showError(message) {
+                statusContainer.className = 'mb-4 text-center p-3 rounded font-medium bg-red-100 text-red-800 border border-red-200';
+                statusContainer.textContent = message;
+                statusContainer.classList.remove('hidden');
+            }
+
+            function hideStatus() {
+                statusContainer.classList.add('hidden');
+            }
+
+            async function verifyQR(token) {
+                if (isProcessing) return;
+                isProcessing = true;
+                
+                // Stop scanner temporarily
+                try { 
+                    if (html5QrcodeScanner.isScanning) {
+                        await html5QrcodeScanner.stop(); 
+                    }
+                } catch (e) { 
+                    console.error("Failed to stop scanner:", e); 
+                }
+                
+                readerContainer.classList.add('hidden');
+                loadingIndicator.classList.remove('hidden');
+                hideStatus();
+
+                try {
+                    const response = await fetch('/api/v1/student/attendance/verify-qr', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${authToken}`
+                        },
+                        body: JSON.stringify({ token })
+                    });
+
+                    const data = await response.json();
+
+                    if (data.valid) {
+                        showSuccess(`QR Verified! Subject: ${data.session?.subject || 'Unknown'}. Recording...`);
+                        
+                        if (data.nextStep === 'ATTENDANCE_RECORDING') {
+                            const markResponse = await fetch('/api/v1/student/attendance/mark', {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'Authorization': `Bearer ${authToken}`
+                                },
+                                body: JSON.stringify({ token })
+                            });
+
+                            const markData = await markResponse.json();
+                            if (markData.success) {
+                                // Success Screen
+                                readerContainer.classList.add('hidden');
+                                loadingIndicator.classList.add('hidden');
+                                statusContainer.innerHTML = `
+                                    <div class="flex flex-col items-center justify-center p-4">
+                                        <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mb-4">
+                                            <span class="text-green-600 text-3xl font-bold">✓</span>
+                                        </div>
+                                        <h3 class="text-xl font-bold text-gray-800 mb-2">Attendance Recorded</h3>
+                                        <p class="text-sm text-gray-600">Status: <span class="font-bold text-green-600">${markData.status}</span></p>
+                                        <p class="text-sm text-gray-600">Time: ${new Date(markData.markedAt).toLocaleTimeString()}</p>
+                                        <a href="dashboard.html" class="mt-6 bg-indigo-600 text-white px-6 py-2 rounded-md font-semibold hover:bg-indigo-700 transition">Go to Dashboard</a>
+                                    </div>
+                                `;
+                                statusContainer.className = 'mt-4 text-center rounded bg-white shadow-md border border-gray-100';
+                                statusContainer.classList.remove('hidden');
+                            } else {
+                                showError(markData.message || 'Failed to record attendance.');
+                                setTimeout(() => {
+                                    isProcessing = false;
+                                    restartScanner();
+                                }, 3000);
+                            }
+                        } else if (data.nextStep === 'FACE_VERIFICATION') {
+                            setTimeout(() => {
+                                window.location.href = `face-verification.html?session=${data.session?.id || ''}`;
+                            }, 2000);
+                        }
+                    } else {
+                        showError(data.message || `Verification failed (${data.code})`);
+                        // Auto-retry setup
+                        setTimeout(() => {
+                            isProcessing = false;
+                            restartScanner();
+                        }, 3000);
+                    }
+                } catch (error) {
+                    console.error("Verification error:", error);
+                    showError("Network error. Please try again.");
+                    setTimeout(() => {
+                        isProcessing = false;
+                        restartScanner();
+                    }, 3000);
+                } finally {
+                    loadingIndicator.classList.add('hidden');
+                }
+            }
+
+            const qrCodeSuccessCallback = (decodedText, decodedResult) => {
+                verifyQR(decodedText);
+            };
+
+            const config = { fps: 10, qrbox: { width: 250, height: 250 }, aspectRatio: 1.0 };
+
+            function startScanner() {
+                readerContainer.classList.remove('hidden');
+                restartBtn.classList.add('hidden');
+                permissionBtn.classList.add('hidden');
+                
+                html5QrcodeScanner.start({ facingMode: "environment" }, config, qrCodeSuccessCallback)
+                    .catch((err) => {
+                        console.error("Camera start error:", err);
+                        readerContainer.classList.add('hidden');
+                        showError("Camera access denied or unavailable.");
+                        permissionBtn.classList.remove('hidden');
+                    });
+            }
+
+            function restartScanner() {
+                hideStatus();
+                startScanner();
+            }
+
+            restartBtn.addEventListener('click', restartScanner);
+            permissionBtn.addEventListener('click', () => {
+                hideStatus();
+                startScanner();
+            });
+
+            // Initial start
+            startScanner();
+        });
+    </script>
+</body>
+</html>

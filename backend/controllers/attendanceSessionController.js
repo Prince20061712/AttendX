@@ -294,9 +294,37 @@ exports.getExpectedStudents = async (req, res) => {
         enrollmentId: e._id
       }));
 
+    // 3. Fetch current attendance records for this session
+    const Attendance = require('../models/Attendance');
+    const attendanceRecords = await Attendance.find({ attendanceSession: sessionId }).select('student status markedAt');
+    const attendanceMap = {};
+    attendanceRecords.forEach(record => {
+       attendanceMap[record.student.toString()] = {
+          status: record.status,
+          markedAt: record.markedAt
+       };
+    });
+
+    // 4. Merge attendance status into eligible students list
+    let presentCount = 0;
+    const finalStudents = eligibleStudents.map(student => {
+       const record = attendanceMap[student._id.toString()];
+       if (record && record.status === 'PRESENT') presentCount++;
+       return {
+          ...student,
+          attendanceStatus: record ? record.status : 'PENDING',
+          markedAt: record ? record.markedAt : null
+       };
+    });
+
     res.json({
       success: true,
-      data: eligibleStudents
+      data: finalStudents,
+      stats: {
+         expectedCount: finalStudents.length,
+         presentCount: presentCount,
+         absentCount: finalStudents.length - presentCount
+      }
     });
 
   } catch (error) {

@@ -4034,6 +4034,14 @@
       setText('stat-subjects', statistics.enrolledSubjects);
       setText('stat-faculty', statistics.assignedFaculty);
       setText('stat-attendance', `${statistics.attendancePercentage}%`);
+      
+      const lastAtt = statistics.lastAttendance ? new Date(statistics.lastAttendance) : null;
+      if (lastAtt) {
+         setText('stat-last-attendance', `Last: ${lastAtt.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})} (${statistics.lastAttendanceStatus})`);
+      } else {
+         setText('stat-last-attendance', 'No records yet');
+      }
+
       setText('stat-lectures', statistics.todaysLectures);
 
       setText('info-department', student.department || '-');
@@ -4528,12 +4536,30 @@
       try {
         const res = await apiFetch(`/faculty/attendance/sessions/${sessionId}/students`);
         if (res.success && res.data) {
+          // Update Stats
+          if (res.stats) {
+             const statExpected = byId('stat-expected-count');
+             const statPresent = byId('stat-present-count');
+             const statAbsent = byId('stat-absent-count');
+             if (statExpected) statExpected.textContent = res.stats.expectedCount;
+             if (statPresent) statPresent.textContent = res.stats.presentCount;
+             if (statAbsent) statAbsent.textContent = res.stats.absentCount;
+          }
+
           if (res.data.length === 0) {
             tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-slate-500">No eligible students found for this session.</td></tr>';
             return;
           }
 
-          tbody.innerHTML = res.data.map(s => `
+          tbody.innerHTML = res.data.map(s => {
+            let statusBadge = '<span class="text-slate-500 text-xs font-medium px-2 py-1 bg-slate-800 rounded-full">Pending</span>';
+            if (s.attendanceStatus === 'PRESENT') {
+               statusBadge = `<span class="text-emerald-400 text-xs font-medium px-2 py-1 bg-emerald-400/10 rounded-full">Present ${s.markedAt ? `(${new Date(s.markedAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})})` : ''}</span>`;
+            } else if (s.attendanceStatus === 'ABSENT') {
+               statusBadge = '<span class="text-red-400 text-xs font-medium px-2 py-1 bg-red-400/10 rounded-full">Absent</span>';
+            }
+
+            return `
             <tr class="hover:bg-slate-800/30 transition-colors">
               <td class="px-4 py-3 text-slate-300 font-medium">${escapeHtml(s.rollNumber || '--')}</td>
               <td class="px-4 py-3">
@@ -4542,10 +4568,10 @@
               </td>
               <td class="px-4 py-3 text-slate-300">${escapeHtml(s.division || '--')} / ${escapeHtml(s.batch || '--')}</td>
               <td class="px-4 py-3 text-center">
-                <span class="text-slate-500 text-xs font-medium px-2 py-1 bg-slate-800 rounded-full">Pending</span>
+                ${statusBadge}
               </td>
             </tr>
-          `).join('');
+          `}).join('');
         } else {
           tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-red-400">Failed to load expected students.</td></tr>';
         }
@@ -4556,6 +4582,16 @@
     }
 
     await fetchExpectedStudents();
+    
+    // Poll for live attendance updates every 5 seconds if session is active
+    const studentPollingInterval = setInterval(() => {
+        // Only poll if not stopped
+        if (!byId('qr-stopped').classList.contains('hidden')) {
+            clearInterval(studentPollingInterval);
+            return;
+        }
+        fetchExpectedStudents();
+    }, 5000);
   }
 
   async function initFacultyAttendanceHistory() {

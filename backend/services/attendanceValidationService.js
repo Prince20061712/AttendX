@@ -149,9 +149,13 @@ class AttendanceValidationService {
   }
 
   static async checkDuplicateAttendance(studentId, sessionId) {
-    // For Sprint 2.5, we just return true. In Sprint 3, this will check the AttendanceRecord collection.
-    // e.g. const existing = await AttendanceRecord.findOne({ student: studentId, session: sessionId });
-    // if (existing) return { valid: false, code: 'DUPLICATE_ATTENDANCE', message: 'Attendance already recorded.' };
+    const Attendance = require('../models/Attendance');
+    const existing = await Attendance.findOne({ student: studentId, attendanceSession: sessionId });
+    
+    if (existing) {
+      return { valid: false, code: 'DUPLICATE_ATTENDANCE', message: 'Attendance already recorded.' };
+    }
+    
     return { valid: true, duplicateAttendance: false };
   }
 }
