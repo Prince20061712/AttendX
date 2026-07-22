@@ -152,3 +152,14 @@
   - Implemented `attendanceMonitoringController.js` and securely wired REST routes (`/monitor`, `/students`, `/feed`) restricted to faculty/admin roles via `.requireRole()`.
   - Built out complete Integration Test coverage in `attendanceMonitoring.test.js` successfully passing all scenarios.
   - Created a beautiful, glassmorphic UI (`frontend/faculty/live-monitor.html`) to display a live dashboard of expected, present, and absent students, including a paginated list with real-time filtering, and a live activity feed updated every 5 seconds.
+
+## [v2.0.0-alpha.17] - Sprint 3.5 Complete
+
+### Added
+- **Attendance Session Finalization Engine**:
+  - Implemented `attendanceFinalizationService.js` to idempotently finalize `ENDED` attendance sessions, rendering them immutable and securely caching the final calculated statistics (`expected`, `present`, `absent`, `attendancePercentage`).
+  - Added `FINALIZED` to the `status` enum on `AttendanceSession` models, alongside dedicated logging properties.
+  - Added a formal `session_finalized` event to the `AuditLog` enum for accurate tracking.
+  - Wired `POST /api/v1/faculty/attendance/sessions/:id/finalize` and `GET /api/v1/faculty/attendance/sessions/:id/final-summary` strictly to session owners.
+  - Validated that `FINALIZED` sessions correctly reject any lingering QR interactions organically through the QR verification pipeline.
+  - Wired the "Finalize Session" workflow natively into the `live-monitor.html` UI, ensuring real-time polling stops and final states visually surface.
