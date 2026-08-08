@@ -1,6 +1,6 @@
 # AttendX – Smart Attendance Management System
 
-AttendX is a secure, modern, and anti-proxy attendance tracking system designed for educational institutions. It utilizes dynamically-generated, geofenced QR codes coupled with dual-phase facial recognition to verify and record student attendance in real time.
+AttendX is a secure, modern, and anti-proxy attendance tracking system designed for educational institutions. It utilizes dynamically-generated, geofenced QR codes coupled with dual-phase facial recognition to verify and record student attendance in real time..
 
 ---
 
