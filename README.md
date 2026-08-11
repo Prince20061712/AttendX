@@ -128,9 +128,10 @@ FACE_API_URL=https://your-face-api.com
 FACE_API_KEY=your-face-api-key
 ```
 
-Make sure MongoDB is running on your machine:
-* **macOS (Homebrew):** `brew services start mongodb-community`
-* **macOS (Community Service Manual):** `launchctl kickstart -k gui/$(id -u)/com.mongodb.community`
+Make sure MongoDB and Redis (if enabled) are running on your machine:
+* **MongoDB (macOS Homebrew):** `brew services start mongodb-community`
+* **MongoDB (Manual launchctl):** `launchctl kickstart -k gui/$(id -u)/com.mongodb.community`
+* **Redis (macOS Homebrew):** `brew services start redis` or run `redis-server` directly
 
 ---
 
