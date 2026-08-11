@@ -81,7 +81,11 @@ Check the output for the default admin credentials (usually `admin@attendx.com` 
 
 ## 7. Cleaning the Environment
 
-If you want to clear out installed packages, build folders, and coverage reports to start fresh:
+If you want to clear out installed packages, build folders, and coverage reports to start fresh, run:
+
+```bash
+./scripts/clean.sh
+```
 
 ## 8. API Routing during Development
 
