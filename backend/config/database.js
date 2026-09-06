@@ -3,10 +3,29 @@ const { getMongoUri } = require('../utils/mongoUri');
 
 const connectDB = async () => {
   try {
-    const conn = await mongoose.connect(getMongoUri(), {
-      useNewUrlParser: true,
-      useUnifiedTopology: true,
-    });
+    let conn;
+    try {
+      conn = await mongoose.connect(getMongoUri(), {
+        useNewUrlParser: true,
+        useUnifiedTopology: true,
+        serverSelectionTimeoutMS: 5000,
+      });
+    } catch (dbError) {
+      if (process.env.NODE_ENV !== 'production') {
+        console.warn(`⚠️ Could not connect to primary MongoDB (${dbError.message}).`);
+        console.log('🔄 Starting in-memory MongoDB server for local development...');
+        const { MongoMemoryServer } = require('mongodb-memory-server');
+        const mongod = await MongoMemoryServer.create();
+        const memUri = mongod.getUri();
+        conn = await mongoose.connect(memUri, {
+          useNewUrlParser: true,
+          useUnifiedTopology: true,
+        });
+        console.log(`🔌 Connected to MongoMemoryServer at ${memUri}`);
+      } else {
+        throw dbError;
+      }
+    }
     
     console.log(`MongoDB Connected: ${conn.connection.host}`);
     

@@ -12,14 +12,32 @@ const MONGODB_URI = getMongoUri();
 
 const connectDatabase = async () => {
   try {
-    const conn = await mongoose.connect(MONGODB_URI, {
-      useNewUrlParser: true,
-      useUnifiedTopology: true,
-      serverSelectionTimeoutMS: 10000,
-      socketTimeoutMS: 45000,
-      bufferCommands: false,
-      maxPoolSize: 10,
-    });
+    let conn;
+    try {
+      conn = await mongoose.connect(MONGODB_URI, {
+        useNewUrlParser: true,
+        useUnifiedTopology: true,
+        serverSelectionTimeoutMS: 5000,
+        socketTimeoutMS: 45000,
+        bufferCommands: false,
+        maxPoolSize: 10,
+      });
+    } catch (dbError) {
+      if (process.env.NODE_ENV !== 'production') {
+        console.warn(`⚠️ Could not connect to primary MongoDB (${dbError.message}).`);
+        console.log('🔄 Starting in-memory MongoDB server for local development...');
+        const { MongoMemoryServer } = require('mongodb-memory-server');
+        const mongod = await MongoMemoryServer.create();
+        const memUri = mongod.getUri();
+        conn = await mongoose.connect(memUri, {
+          useNewUrlParser: true,
+          useUnifiedTopology: true,
+        });
+        console.log(`🔌 Connected to MongoMemoryServer at ${memUri}`);
+      } else {
+        throw dbError;
+      }
+    }
 
     console.log('✅ Connected to MongoDB');
     console.log(`📊 Database: ${conn.connection.name}`);

@@ -1,0 +1,21 @@
+{
+  "name": "attendx",
+  "version": "2.0.0",
+  "description": "AttendX - Smart Attendance System with Face Recognition & Dynamic QR",
+  "scripts": {
+    "dev": "./scripts/run_dev.sh",
+    "start": "./scripts/run_dev.sh",
+    "dev:backend": "./scripts/run_backend.sh",
+    "dev:frontend": "./scripts/run_frontend.sh",
+    "install:all": "./scripts/install_deps.sh",
+    "test": "./scripts/test.sh",
+    "clean": "./scripts/clean.sh"
+  },
+  "keywords": [
+    "attendance",
+    "face-recognition",
+    "qr-code"
+  ],
+  "author": "Prince Gupta",
+  "license": "MIT"
+}
