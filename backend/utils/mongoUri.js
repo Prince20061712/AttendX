@@ -9,6 +9,9 @@ const normalizeMongoUri = (uri) => {
 };
 
 const getMongoUri = (fallback = DEFAULT_LOCAL_MONGO_URI) => {
+  if (process.env.NODE_ENV === 'test') {
+    return normalizeMongoUri(process.env.MONGODB_TEST_URI || fallback);
+  }
   return normalizeMongoUri(process.env.MONGODB_URI || process.env.MONGODB_LOCAL_URI || fallback);
 };
 

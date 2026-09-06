@@ -37,9 +37,10 @@ const authenticate = async (req, res, next) => {
     }
 
     const decoded = jwt.verify(token, config.jwt.secret);
+    const userId = decoded.userId || decoded.id || decoded.sub;
     
     // Verify user exists and is active
-    const user = await User.findById(decoded.userId).select('-password -faceDescriptor -temporaryPassword');
+    const user = await User.findById(userId).select('-password -faceDescriptor -temporaryPassword');
     if (!user) {
       return res.status(401).json({
         success: false,

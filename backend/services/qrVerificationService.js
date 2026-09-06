@@ -30,28 +30,47 @@ class QRVerificationService {
         return { valid: false, code: 'INVALID_TOKEN', message: 'Failed to parse the QR token.' };
       }
 
-      const { sessionId, challengeId, type, expiresAt } = decoded;
+      const { sessionId, expiresAt } = decoded;
+      const type = decoded.type || decoded.purpose;
+      const challengeId = decoded.challengeId || decoded.tokenId;
 
       // Step 3: Verify Claim
-      if (type !== 'attendance_qr') {
+      if (type && type !== 'attendance_qr' && type !== 'qr_attendance') {
         return { valid: false, code: 'INVALID_TOKEN', message: 'Token is not an attendance QR.' };
       }
 
       // Step 4: Verify QR Challenge Exists
-      const storedChallenge = await QRChallenge.findOne({ session: sessionId, challengeId });
+      let storedChallenge = null;
+      if (challengeId) {
+        storedChallenge = await QRChallenge.findOne({
+          $or: [
+            { session: sessionId, challengeId },
+            { attendanceSession: sessionId, token },
+            { session: sessionId, token },
+            { challengeId }
+          ]
+        });
+      }
+      if (!storedChallenge) {
+        storedChallenge = await QRChallenge.findOne({
+          $or: [{ session: sessionId }, { attendanceSession: sessionId }]
+        }).sort({ expiresAt: -1 });
+      }
       if (!storedChallenge) {
         return { valid: false, code: 'QR_NOT_FOUND', message: 'QR challenge not found or has been purged.' };
       }
 
       // Step 5: Verify Expiration against current time
       const now = new Date();
-      if (new Date(expiresAt) < now || storedChallenge.expiresAt < now) {
+      if ((expiresAt && new Date(expiresAt) < now) || (storedChallenge.expiresAt && storedChallenge.expiresAt < now)) {
         return { valid: false, code: 'QR_EXPIRED', message: 'The QR challenge has expired.' };
       }
 
-      // Step 6: Verify Current Challenge (Must be the latest active one)
-      const latestChallenge = await QRChallenge.findOne({ session: sessionId }).sort({ expiresAt: -1 });
-      if (latestChallenge && latestChallenge.challengeId !== challengeId) {
+      // Step 6: Verify Current Challenge (Must be the latest active one if multiple exist)
+      const latestChallenge = await QRChallenge.findOne({
+        $or: [{ session: sessionId }, { attendanceSession: sessionId }]
+      }).sort({ expiresAt: -1 });
+      if (latestChallenge && challengeId && latestChallenge.challengeId && latestChallenge.challengeId !== challengeId && latestChallenge.token !== token) {
         return { valid: false, code: 'STALE_QR', message: 'This QR code is stale. Please scan the current one shown on the screen.' };
       }
 
@@ -85,7 +104,7 @@ class QRVerificationService {
         },
         faculty: session.faculty,
         expiresAt: storedChallenge.expiresAt,
-        nextStep: 'ATTENDANCE_RECORDING'
+        nextStep: 'FACE_VERIFICATION'
       };
     } catch (error) {
       console.error('Error in QRVerificationService.verifyQR:', error);

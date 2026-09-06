@@ -4,7 +4,6 @@ const auditLogSchema = new mongoose.Schema({
   action: {
     type: String,
     required: true,
-    enum: ['approve', 'reject', 'deactivate', 'reactivate', 'lock', 'unlock', 'create', 'update', 'session_started', 'session_ended', 'session_finalized', 'enrollment_created', 'enrollment_updated', 'enrollment_deactivated', 'enrollment_reactivated', 'attendance_marked', 'attendance_duplicate_attempt'],
     index: true
   },
   performedBy: {
@@ -16,9 +15,11 @@ const auditLogSchema = new mongoose.Schema({
   targetUser: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
-    required: true,
     index: true
   },
+  entityType: String,
+  entityId: mongoose.Schema.Types.Mixed,
+  details: mongoose.Schema.Types.Mixed,
   reason: {
     type: String,
     trim: true
@@ -30,7 +31,8 @@ const auditLogSchema = new mongoose.Schema({
   ipAddress: String,
   userAgent: String
 }, {
-  timestamps: true
+  timestamps: true,
+  strict: false
 });
 
 module.exports = mongoose.model('AuditLog', auditLogSchema);

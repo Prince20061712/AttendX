@@ -99,7 +99,8 @@ class AttendanceValidationService {
       return { valid: false, code: 'ASSIGNMENT_NOT_FOUND', message: 'Teaching assignment not found.' };
     }
 
-    if (assignment.status !== 'ACTIVE') {
+    const isAssignmentActive = (assignment.isActive !== false) && (!assignment.status || assignment.status === 'ACTIVE');
+    if (!isAssignmentActive) {
       return { valid: false, code: 'ASSIGNMENT_INACTIVE', message: 'Teaching assignment is inactive.' };
     }
 

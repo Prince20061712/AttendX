@@ -567,6 +567,16 @@ exports.login = async (req, res) => {
         message: 'Login successful',
         token,
         refreshToken,
+        data: {
+          token,
+          refreshToken,
+          user: {
+            id: user._id,
+            email: user.email,
+            role: user.role,
+            profile: user.profile
+          }
+        },
         user: {
           id: user._id,
           email: user.email,
@@ -759,7 +769,7 @@ exports.register = async (req, res) => {
       });
     }
 
-    if (whitelistedUser.password && !whitelistedUser.isPending) {
+    if (whitelistedUser.metadata?.registrationCompleted || (whitelistedUser.password && !whitelistedUser.isPending)) {
       return res.status(400).json({
         success: false,
         message: 'User already registered. Please login instead.'
@@ -771,8 +781,8 @@ exports.register = async (req, res) => {
 
     // Update User
     whitelistedUser.password = hashedPassword;
-    // We intentionally DO NOT set isActive to true or isPending to false here.
-    // The account remains pending until an admin approves it via the admin panel.
+    whitelistedUser.isPending = true;
+    whitelistedUser.isActive = true;
 
     // Update Profile safely (avoid Mongoose spread bug)
     whitelistedUser.profile = whitelistedUser.profile || {};
@@ -1460,6 +1470,9 @@ exports.resetPassword = async (req, res) => {
     user.passwordResetExpires = undefined;
     user.failedLoginAttempts = 0;
     user.accountLockedUntil = null;
+    user.isActive = true;
+    user.isPending = false;
+    user.isRejected = false;
     if (!user.metadata) user.metadata = {};
     user.metadata.lastPasswordChange = new Date();
 

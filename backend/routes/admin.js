@@ -1797,7 +1797,10 @@ router.put('/branches/:id', async (req, res) => {
     
     if (isActive !== undefined) {
       if (isActive === false && branch.isActive === true) {
-        const activeSubjects = await Subject.countDocuments({ branch: id, isActive: true });
+        const activeSubjects = await Subject.countDocuments({
+          branch: { $in: [id, new mongoose.Types.ObjectId(id)] },
+          isActive: true
+        });
         if (activeSubjects > 0) {
           return res.status(400).json({ success: false, message: 'Cannot deactivate branch. Active subjects are assigned to it.' });
         }
@@ -1831,7 +1834,10 @@ router.patch('/branches/:id/deactivate', async (req, res) => {
       return res.status(400).json({ success: false, message: 'Branch is already deactivated.' });
     }
     
-    const activeSubjects = await Subject.countDocuments({ branch: id, isActive: true });
+    const activeSubjects = await Subject.countDocuments({
+      branch: { $in: [id, new mongoose.Types.ObjectId(id)] },
+      isActive: true
+    });
     if (activeSubjects > 0) {
       return res.status(400).json({ success: false, message: 'Cannot deactivate branch. Active subjects are assigned to it.' });
     }
@@ -1895,6 +1901,8 @@ router.get('/subjects', async (req, res) => {
     
     if (req.query.branch) {
       if (mongoose.Types.ObjectId.isValid(req.query.branch)) {
+        query.branch = { $in: [req.query.branch, new mongoose.Types.ObjectId(req.query.branch)] };
+      } else {
         query.branch = req.query.branch;
       }
     }

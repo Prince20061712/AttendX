@@ -27,21 +27,15 @@ class AttendanceRecordingService {
              ])
            });
         }
-        return verification;
+        return { success: false, ...verification };
       }
 
       // At this point, we know the session is active, the token is valid, and the student is eligible.
-      // Wait, verifyQR doesn't return the full eligibility object. Let's look up the missing fields or update verifyQR.
-      // Since we updated checkDuplicateAttendance, we don't need to manually check again here, but we should wrap creation in a try-catch for the unique index.
-      // But verifyQR returns ONLY valid, session, faculty, expiresAt, nextStep.
-      // We need teachingAssignment, enrollment, subject, branch, department, semester, academicYear for the Attendance model.
-      // We can just call AttendanceValidationService.validateAttendance directly to get these!
-      
       const AttendanceValidationService = require('./attendanceValidationService');
       const eligibility = await AttendanceValidationService.validateAttendance(studentId, verification.session.id);
       
       if (!eligibility.valid) {
-          return eligibility; // Duplicate will be caught here too!
+          return { success: false, ...eligibility };
       }
 
       // 2. Persist the immutable record

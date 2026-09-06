@@ -10,7 +10,6 @@ exports.getDashboardData = async (req, res) => {
     console.log('📊 Fetching student dashboard for:', studentId);
 
     const student = await User.findById(studentId)
-      .populate('profile.branch', 'name')
       .select('email profile academicInfo createdAt');
 
     if (!student) {
@@ -21,11 +20,35 @@ exports.getDashboardData = async (req, res) => {
     }
 
     // Find enrolled subjects through TeachingAssignments mapping to student's branch and semester
-    const activeAssignments = await TeachingAssignment.find({
-      branch: student.profile.branch?._id,
-      semester: student.profile.semester,
+    let studentBranchId;
+    let branchDisplayName = '';
+    if (student.profile?.branch) {
+      let bVal = student.profile.branch?._id || student.profile.branch;
+      const Branch = require('../models/Branch');
+      if (typeof bVal === 'string' && !mongoose.Types.ObjectId.isValid(bVal)) {
+        const bDoc = await Branch.findOne({ $or: [{ code: bVal }, { name: bVal }] });
+        if (bDoc) {
+          studentBranchId = bDoc._id;
+          branchDisplayName = bDoc.name || bDoc.code;
+        } else {
+          branchDisplayName = bVal;
+        }
+      } else if (mongoose.Types.ObjectId.isValid(bVal)) {
+        studentBranchId = new mongoose.Types.ObjectId(bVal);
+        const bDoc = await Branch.findById(studentBranchId);
+        if (bDoc) branchDisplayName = bDoc.name || bDoc.code;
+      }
+    }
+
+    const assignmentFilter = {
       isActive: true
-    }).populate('subject', 'name code').populate('faculty', 'profile.fullName');
+    };
+    if (studentBranchId) assignmentFilter.branch = studentBranchId;
+    if (student.profile?.semester) assignmentFilter.semester = student.profile.semester;
+
+    const activeAssignments = await TeachingAssignment.find(assignmentFilter)
+      .populate('subject', 'name code')
+      .populate('faculty', 'profile.fullName');
 
     // Count unique subjects and unique faculty members
     const uniqueSubjects = new Set(activeAssignments.map(a => a.subject?._id?.toString())).size;
@@ -59,7 +82,7 @@ exports.getDashboardData = async (req, res) => {
           name: student.profile?.fullName,
           email: student.email,
           department: student.profile?.department,
-          branch: student.profile?.branch?.name,
+          branch: branchDisplayName || student.profile?.branch?.name || student.profile?.branch,
           semester: student.profile?.semester,
           division: student.academicInfo?.section,
           batch: student.academicInfo?.batch
@@ -88,11 +111,11 @@ exports.getDashboardData = async (req, res) => {
 
 exports.getProfile = async (req, res) => {
   try {
-    const studentId = req.user.id;
+    const studentId = req.user.id || req.user._id;
 
     const student = await User.findById(studentId)
       .populate('profile.branch', 'name')
-      .select('profile.fullName email profile.phoneNumber profile.rollNumber profile.department profile.branch profile.semester academicInfo.section academicInfo.batch profile.profileImage createdAt lastLogin');
+      .select('profile email academicInfo createdAt lastLogin');
 
     if (!student) {
       return res.status(404).json({
@@ -101,12 +124,15 @@ exports.getProfile = async (req, res) => {
       });
     }
 
+    const phone = student.profile?.phone || student.profile?.phoneNumber || '';
+    const name = student.profile?.fullName || student.profile?.name || '';
+
     res.json({
       success: true,
       data: {
-        name: student.profile?.fullName,
+        name,
         email: student.email,
-        phone: student.profile?.phoneNumber,
+        phone,
         department: student.profile?.department,
         branch: student.profile?.branch?.name,
         semester: student.profile?.semester,
@@ -130,12 +156,18 @@ exports.getProfile = async (req, res) => {
 
 exports.updateProfile = async (req, res) => {
   try {
-    const studentId = req.user.id;
+    const studentId = req.user.id || req.user._id;
     const { name, phone, profileImage } = req.body;
 
     const updateFields = {};
-    if (name) updateFields['profile.fullName'] = name;
-    if (phone) updateFields['profile.phoneNumber'] = phone;
+    if (name) {
+      updateFields['profile.fullName'] = name;
+      updateFields['profile.name'] = name;
+    }
+    if (phone) {
+      updateFields['profile.phoneNumber'] = phone;
+      updateFields['profile.phone'] = phone;
+    }
     if (profileImage) updateFields['profile.profileImage'] = profileImage;
 
     if (Object.keys(updateFields).length === 0) {
@@ -148,7 +180,7 @@ exports.updateProfile = async (req, res) => {
     const updatedStudent = await User.findByIdAndUpdate(
       studentId,
       { $set: updateFields },
-      { new: true, runValidators: true }
+      { new: true, runValidators: false }
     ).select('profile');
 
     if (!updatedStudent) {
@@ -158,24 +190,29 @@ exports.updateProfile = async (req, res) => {
       });
     }
 
-    await AuditLog.create({
-      action: 'UPDATE',
-      entityType: 'USER',
-      entityId: studentId,
-      performedBy: studentId,
-      details: {
-        message: 'Student updated their profile',
-        updatedFields: Object.keys(updateFields)
-      }
-    });
+    try {
+      await AuditLog.create({
+        action: 'update',
+        entityType: 'USER',
+        entityId: studentId,
+        performedBy: studentId,
+        targetUser: studentId,
+        details: {
+          message: 'Student updated their profile',
+          updatedFields: Object.keys(updateFields)
+        }
+      });
+    } catch (auditErr) {
+      console.warn('AuditLog warning on profile update:', auditErr.message);
+    }
 
     res.json({
       success: true,
       message: 'Profile updated successfully',
       data: {
-        name: updatedStudent.profile.fullName,
-        phone: updatedStudent.profile.phoneNumber,
-        profileImage: updatedStudent.profile.profileImage
+        name: updatedStudent.profile?.fullName || updatedStudent.profile?.name,
+        phone: updatedStudent.profile?.phone || updatedStudent.profile?.phoneNumber,
+        profileImage: updatedStudent.profile?.profileImage
       }
     });
 
@@ -191,7 +228,7 @@ exports.updateProfile = async (req, res) => {
 
 exports.updatePassword = async (req, res) => {
   try {
-    const studentId = req.user.id;
+    const studentId = req.user.id || req.user._id;
     const { currentPassword, newPassword, confirmPassword } = req.body;
 
     if (!currentPassword || !newPassword || !confirmPassword) {
@@ -227,17 +264,22 @@ exports.updatePassword = async (req, res) => {
 
     const salt = await bcrypt.genSalt(10);
     student.password = await bcrypt.hash(newPassword, salt);
-    await student.save();
+    await student.save({ validateBeforeSave: false });
 
-    await AuditLog.create({
-      action: 'UPDATE',
-      entityType: 'USER',
-      entityId: studentId,
-      performedBy: studentId,
-      details: {
-        message: 'Student changed their password'
-      }
-    });
+    try {
+      await AuditLog.create({
+        action: 'update',
+        entityType: 'USER',
+        entityId: studentId,
+        performedBy: studentId,
+        targetUser: studentId,
+        details: {
+          message: 'Student changed their password'
+        }
+      });
+    } catch (auditErr) {
+      console.warn('AuditLog warning on password update:', auditErr.message);
+    }
 
     res.json({
       success: true,
@@ -255,7 +297,7 @@ exports.updatePassword = async (req, res) => {
 
 exports.getSubjects = async (req, res) => {
   try {
-    const studentId = req.user.id;
+    const studentId = req.user.id || req.user._id;
     const { 
       page = 1, 
       limit = 10, 
@@ -265,22 +307,34 @@ exports.getSubjects = async (req, res) => {
     } = req.query;
 
     const student = await User.findById(studentId).select('profile.branch profile.semester');
-    if (!student || !student.profile || !student.profile.branch) {
+    if (!student || !student.profile) {
       return res.status(404).json({
         success: false,
-        message: 'Student profile or branch not found'
+        message: 'Student profile not found'
       });
     }
 
-    const query = {
-      branch: student.profile.branch,
-      semester: semester ? Number(semester) : student.profile.semester
-    };
+    let branchFilter;
+    if (student.profile?.branch) {
+      let bVal = student.profile.branch?._id || student.profile.branch;
+      const Branch = require('../models/Branch');
+      if (typeof bVal === 'string' && !mongoose.Types.ObjectId.isValid(bVal)) {
+        const bDoc = await Branch.findOne({ $or: [{ code: bVal }, { name: bVal }] });
+        if (bDoc) bVal = bDoc._id;
+      }
+      if (mongoose.Types.ObjectId.isValid(bVal)) {
+        branchFilter = new mongoose.Types.ObjectId(bVal);
+      }
+    }
+
+    const query = {};
+    if (branchFilter) query.branch = branchFilter;
+    if (semester || student.profile?.semester) {
+      query.semester = semester ? Number(semester) : student.profile.semester;
+    }
 
     if (status) {
       query.isActive = status === 'active';
-    } else {
-      query.isActive = true; // default to active
     }
 
     const totalDocs = await TeachingAssignment.countDocuments(query);
@@ -344,7 +398,7 @@ exports.getSubjects = async (req, res) => {
 
 exports.getFaculty = async (req, res) => {
   try {
-    const studentId = req.user.id;
+    const studentId = req.user.id || req.user._id;
     const { 
       page = 1, 
       limit = 10, 
@@ -353,22 +407,37 @@ exports.getFaculty = async (req, res) => {
     } = req.query;
 
     const student = await User.findById(studentId).select('profile.branch profile.semester');
-    if (!student || !student.profile || !student.profile.branch) {
+    if (!student || !student.profile) {
       return res.status(404).json({
         success: false,
-        message: 'Student profile or branch not found'
+        message: 'Student profile not found'
       });
     }
 
+    let branchFilter;
+    if (student.profile?.branch) {
+      let bVal = student.profile.branch?._id || student.profile.branch;
+      const Branch = require('../models/Branch');
+      if (typeof bVal === 'string' && !mongoose.Types.ObjectId.isValid(bVal)) {
+        const bDoc = await Branch.findOne({ $or: [{ code: bVal }, { name: bVal }] });
+        if (bDoc) bVal = bDoc._id;
+      }
+      if (mongoose.Types.ObjectId.isValid(bVal)) {
+        branchFilter = new mongoose.Types.ObjectId(bVal);
+      }
+    }
+
+    const query = { isActive: true };
+    if (branchFilter) query.branch = branchFilter;
+    if (student.profile?.semester) query.semester = student.profile.semester;
+
     // Find teaching assignments for this student
-    const assignments = await TeachingAssignment.find({
-      branch: student.profile.branch,
-      semester: student.profile.semester,
-      isActive: true
-    }).populate('subject', 'name').populate({
-      path: 'faculty',
-      select: 'profile.fullName profile.department profile.designation profile.profileImage email'
-    });
+    const assignments = await TeachingAssignment.find(query)
+      .populate('subject', 'name')
+      .populate({
+        path: 'faculty',
+        select: 'profile.fullName profile.department profile.designation profile.profileImage email'
+      });
 
     // Group subjects by faculty
     const facultyMap = new Map();

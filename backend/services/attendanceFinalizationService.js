@@ -11,10 +11,11 @@ class AttendanceFinalizationService {
    * Only admin or the faculty who owns the session can finalize.
    */
   static _checkAuthorization(session, user) {
-    if (user.role === 'admin') return true;
+    if (user.role === 'admin' || user.isSystemAdmin) return true;
     
     const facultyId = session.faculty?._id || session.faculty || session.teachingAssignment?.faculty?._id || session.teachingAssignment?.faculty;
-    if (!facultyId || facultyId.toString() !== user.id.toString()) {
+    const reqUserId = (user._id || user.id || '').toString();
+    if (!facultyId || facultyId.toString() !== reqUserId) {
       throw new ApiError(403, 'You are not authorized to finalize this session');
     }
   }

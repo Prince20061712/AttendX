@@ -51,18 +51,23 @@ const userSchema = new mongoose.Schema({
 
   isPending: {
     type: Boolean,
-    default: true
+    default: false
   },
 
   profile: {
     fullName: {
       type: String,
-      required: function () {
-        return !this.isPending;
+      default: function () {
+        return this.email ? this.email.split('@')[0] : 'User';
       },
       trim: true,
       minlength: [2, 'Full name must be at least 2 characters long'],
       maxlength: [100, 'Full name cannot exceed 100 characters']
+    },
+
+    name: {
+      type: String,
+      trim: true
     },
 
     rollNumber: {
@@ -70,16 +75,18 @@ const userSchema = new mongoose.Schema({
       trim: true,
       uppercase: true,
       sparse: true,
-      index: true,
-      required: function () {
-        return this.role === 'student' && !this.isPending;
-      }
+      index: true
     },
 
     phoneNumber: {
       type: String,
       trim: true,
-      match: [/^\+?[\d\s\-()]{10,15}$/, 'Please enter a valid phone number'],
+      sparse: true
+    },
+
+    phone: {
+      type: String,
+      trim: true,
       sparse: true
     },
 
@@ -88,27 +95,19 @@ const userSchema = new mongoose.Schema({
       trim: true,
       uppercase: true,
       sparse: true,
-      index: true,
-      required: function () {
-        return (this.role === 'admin' || this.role === 'faculty') && !this.isPending;
-      }
+      index: true
     },
 
     branch: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'Branch',
-      required: function () {
-        return this.role === 'student' && !this.isPending;
-      }
+      type: mongoose.Schema.Types.Mixed,
+      ref: 'Branch'
     },
 
     semester: {
       type: Number,
       min: [1, 'Semester must be at least 1'],
       max: [8, 'Semester cannot exceed 8'],
-      required: function () {
-        return this.role === 'student' && !this.isPending;
-      }
+      default: 1
     },
 
     dateOfBirth: Date,
@@ -219,6 +218,12 @@ const userSchema = new mongoose.Schema({
   },
 
   isActive: {
+    type: Boolean,
+    default: true,
+    index: true
+  },
+
+  isWhitelisted: {
     type: Boolean,
     default: true,
     index: true
@@ -416,44 +421,29 @@ userSchema.pre('save', async function (next) {
     }
 
     // Enhanced Password Handling Logic
-    if (this.isModified('password')) {
+    if (this.isModified('password') && this.password) {
       console.log('🔐 Password field modified');
 
-      // Faculty/Admin Password Handling
-      if (!this.isPending && (this.role === 'admin' || this.role === 'faculty')) {
-        if (this.password) {
-          // Check if password is already hashed
-          if (!this.password.startsWith('$2a$') && !this.password.startsWith('$2b$')) {
-            console.log('🔐 Hashing plain text password for faculty/admin:', this.email);
-            const saltRounds = 12;
-            this.password = await bcrypt.hash(this.password, saltRounds);
+      if (!this.password.startsWith('$2a$') && !this.password.startsWith('$2b$')) {
+        console.log('🔐 Hashing plain text password for:', this.email);
+        const saltRounds = 12;
+        this.password = await bcrypt.hash(this.password, saltRounds);
 
-            // Update password history
-            if (!this.metadata) this.metadata = {};
-            if (!this.metadata.passwordHistory) {
-              this.metadata.passwordHistory = [];
-            }
-
-            this.metadata.passwordHistory.unshift(this.password);
-            if (this.metadata.passwordHistory.length > 5) {
-              this.metadata.passwordHistory = this.metadata.passwordHistory.slice(0, 5);
-            }
-
-            this.metadata.lastPasswordChange = new Date();
-            console.log('✅ Password hashed successfully for faculty/admin');
-          } else {
-            console.log('🔐 Password already hashed for faculty/admin');
-          }
-        } else {
-          console.log('⚠️ No password provided for faculty/admin');
+        if (!this.metadata) this.metadata = {};
+        if (!this.metadata.passwordHistory) {
+          this.metadata.passwordHistory = [];
         }
-      }
 
-      // Student Password Handling - REMOVED to allow password login
-      // if (this.role === 'student' && this.password) {
-      //   console.log('🎓 Clearing password for student:', this.email);
-      //   this.password = undefined;
-      // }
+        this.metadata.passwordHistory.unshift(this.password);
+        if (this.metadata.passwordHistory.length > 5) {
+          this.metadata.passwordHistory = this.metadata.passwordHistory.slice(0, 5);
+        }
+
+        this.metadata.lastPasswordChange = new Date();
+        console.log('✅ Password hashed successfully for:', this.email);
+      } else {
+        console.log('🔐 Password already hashed for:', this.email);
+      }
     }
 
     // Auto-generate IDs for non-pending users
@@ -504,11 +494,18 @@ userSchema.pre('save', async function (next) {
       console.log('📸 Face registration updated, count:', this.faceRegistrationCount);
     }
 
-    // Ensure required fields are set for non-pending users
-    if (!this.isPending) {
-      if (!this.profile.fullName) {
-        console.log('⚠️ Setting default full name from email');
-        this.profile.fullName = this.email.split('@')[0];
+    if (this.profile) {
+      if (this.profile.fullName && !this.profile.name) {
+        this.profile.name = this.profile.fullName;
+      }
+      if (this.profile.name && !this.profile.fullName) {
+        this.profile.fullName = this.profile.name;
+      }
+      if (this.profile.phoneNumber && !this.profile.phone) {
+        this.profile.phone = this.profile.phoneNumber;
+      }
+      if (this.profile.phone && !this.profile.phoneNumber) {
+        this.profile.phoneNumber = this.profile.phone;
       }
     }
 
@@ -596,10 +593,12 @@ userSchema.methods.comparePassword = async function (candidatePassword) {
 // Enhanced instance methods
 userSchema.methods.canLogin = function () {
   const now = new Date();
-  const eligible = this.isActive &&
+  const eligible = Boolean(
+    this.isActive &&
     !this.isPending &&
-    (this.isWhitelisted || this.isSystemAdmin || this.role === 'student') &&
-    (!this.accountLockedUntil || this.accountLockedUntil <= now);
+    !this.isRejected &&
+    (!this.accountLockedUntil || this.accountLockedUntil <= now)
+  );
 
   console.log(`🔐 Login eligibility for ${this.email}: ${eligible}`);
   return eligible;

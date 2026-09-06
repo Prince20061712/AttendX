@@ -21,20 +21,22 @@ const subjectSchema = new mongoose.Schema({
   },
   year: {
     type: Number,
-    required: true,
     min: 1,
-    max: 4
+    max: 4,
+    default: function() {
+      if (this.semester) return Math.ceil(this.semester / 2);
+      return 1;
+    }
   },
   semester: {
     type: Number,
-    required: true,
     min: 1,
-    max: 8
+    max: 8,
+    default: 1
   },
   branch: {
-    type: mongoose.Schema.Types.ObjectId, // ✅ CHANGED to ObjectId for consistency
-    ref: 'Branch',
-    required: true
+    type: mongoose.Schema.Types.Mixed,
+    ref: 'Branch'
   },
   credits: {
     type: Number,
@@ -95,7 +97,10 @@ const subjectSchema = new mongoose.Schema({
   // ✅ ADDED: Academic session
   academicYear: {
     type: String, // e.g., "2024-2025"
-    required: true
+    default: function() {
+      const currentYear = new Date().getFullYear();
+      return `${currentYear}-${currentYear + 1}`;
+    }
   },
   // ✅ ADDED: Syllabus and resources
   syllabus: {
@@ -116,8 +121,7 @@ const subjectSchema = new mongoose.Schema({
   },
   createdBy: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
-    required: true
+    ref: 'User'
   },
   // ✅ ADDED: For tracking modifications
   lastModified: {

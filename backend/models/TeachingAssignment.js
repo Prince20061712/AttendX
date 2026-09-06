@@ -21,9 +21,11 @@ const teachingAssignmentSchema = new mongoose.Schema({
   },
   year: {
     type: Number,
-    required: [true, 'Academic year index (1-4) is required.'],
     min: 1,
-    max: 4
+    max: 4,
+    default: function() {
+      return this.semester ? Math.ceil(this.semester / 2) : 1;
+    }
   },
   semester: {
     type: Number,
@@ -39,7 +41,10 @@ const teachingAssignmentSchema = new mongoose.Schema({
   },
   academicYear: {
     type: String, // e.g. "2025-2026"
-    required: [true, 'Academic session year is required.'],
+    default: function() {
+      const currentYear = new Date().getFullYear();
+      return `${currentYear}-${currentYear + 1}`;
+    },
     index: true
   },
   isActive: {
@@ -64,7 +69,9 @@ const teachingAssignmentSchema = new mongoose.Schema({
   createdBy: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
-    required: true
+    default: function() {
+      return this.faculty || this.assignedBy;
+    }
   },
   updatedBy: {
     type: mongoose.Schema.Types.ObjectId,

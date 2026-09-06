@@ -92,7 +92,7 @@ exports.createEnrollment = async (req, res) => {
     });
 
     if (existing) {
-      return res.status(400).json({ success: false, message: 'Student already has an active enrollment for this academic year' });
+      return res.status(400).json({ success: false, message: 'Duplicate active enrollment: Student already has an active enrollment for this academic year' });
     }
 
     const enrollment = new StudentEnrollment({

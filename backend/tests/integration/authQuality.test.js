@@ -274,6 +274,8 @@ describe('AttendX Authentication Quality & Robustness Suite', () => {
           profile: { fullName: 'Login Faculty Test', employeeId: 'FACLOGIN1' }
         })
         .expect(201);
+
+      await User.findOneAndUpdate({ email: loginUserEmail }, { isPending: false, isActive: true });
     });
 
     test('should login successfully with correct password', async () => {
@@ -396,6 +398,8 @@ describe('AttendX Authentication Quality & Robustness Suite', () => {
 
       if (stuReg.status !== 201) console.log('DEBUG Student Auth Reg fail:', stuReg.body);
 
+      await User.findOneAndUpdate({ email: stuEmail }, { isPending: false, isActive: true });
+
       const stuLogin = await request(server)
         .post('/api/auth/login')
         .send({ email: stuEmail, password: 'Password@123', role: 'student' })
@@ -423,6 +427,8 @@ describe('AttendX Authentication Quality & Robustness Suite', () => {
           profile: { fullName: 'Faculty Auth Test', employeeId: 'FAC111' }
         })
         .expect(201);
+
+      await User.findOneAndUpdate({ email: facEmail }, { isPending: false, isActive: true });
 
       const facLogin = await request(server)
         .post('/api/auth/login')

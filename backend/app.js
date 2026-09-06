@@ -235,6 +235,7 @@ console.log('🔄 Loading routes...');
 // Authentication routes
 try {
   app.use('/api/auth', require('./routes/auth'));
+  app.use('/api/v1/auth', require('./routes/auth'));
   console.log('✅ Auth routes loaded');
 } catch (error) {
   console.error('❌ Failed to load auth routes:', error.message);
@@ -246,14 +247,26 @@ try {
   app.use('/api/v1/admin', require('./routes/admin'));
   app.use('/api/admin/reports', require('./routes/reports'));
   app.use('/api/v1/admin/reports', require('./routes/reports'));
+  app.use('/api/reports', require('./routes/reports'));
+  app.use('/api/v1/reports', require('./routes/reports'));
   console.log('✅ Admin routes loaded');
 } catch (error) {
   console.log('⚠️ Admin routes not found, skipping...', error);
 }
 
+// Attendance Monitoring & Finalization routes
+try {
+  app.use('/api/v1/faculty/attendance/sessions', require('./routes/attendanceMonitoring'));
+  app.use('/api/v1/faculty/attendance/sessions', require('./routes/attendanceFinalization'));
+  console.log('✅ Attendance monitoring and finalization routes loaded');
+} catch (error) {
+  console.log('⚠️ Attendance monitoring routes not loaded:', error.message);
+}
+
 // Faculty routes
 try {
   app.use('/api/faculty', require('./routes/faculty'));
+  app.use('/api/v1/faculty', require('./routes/faculty'));
   console.log('✅ Faculty routes loaded');
 } catch (error) {
   console.log('⚠️ Faculty routes not found, skipping...');
@@ -284,15 +297,6 @@ try {
   console.log('✅ Attendance routes loaded');
 } catch (error) {
   console.log('⚠️ Attendance routes not found, skipping...');
-}
-
-// Attendance Monitoring routes
-try {
-  app.use('/api/v1/faculty/attendance/sessions', require('./routes/attendanceMonitoring'));
-  app.use('/api/v1/faculty/attendance/sessions', require('./routes/attendanceFinalization'));
-  console.log('✅ Attendance monitoring and finalization routes loaded');
-} catch (error) {
-  console.log('⚠️ Attendance monitoring routes not loaded:', error.message);
 }
 
 // ==================== STATIC UI ====================

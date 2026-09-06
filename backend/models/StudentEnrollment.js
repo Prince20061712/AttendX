@@ -30,7 +30,10 @@ const studentEnrollmentSchema = new mongoose.Schema({
   },
   academicYear: {
     type: String,
-    required: true,
+    default: function() {
+      const currentYear = new Date().getFullYear();
+      return `${currentYear}-${currentYear + 1}`;
+    },
     trim: true
   },
   status: {
@@ -45,7 +48,9 @@ const studentEnrollmentSchema = new mongoose.Schema({
   createdBy: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
-    required: true
+    default: function() {
+      return this.student;
+    }
   },
   updatedBy: {
     type: mongoose.Schema.Types.ObjectId,

@@ -7,7 +7,7 @@ const { authenticate, requireRole } = require('../middleware/auth');
 
 // Apply authentication and role check to all faculty routes
 router.use(authenticate);
-router.use(requireRole('faculty'));
+router.use(requireRole('faculty', 'admin'));
 
 // Dashboard & Profile
 router.get('/dashboard', facultyController.getDashboardData);
