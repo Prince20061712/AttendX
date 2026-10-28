@@ -20,7 +20,7 @@ AttendX is a secure, modern, and anti-proxy attendance tracking system designed 
 ### 📸 Anti-Proxy Attendance Verification
 * **Geofencing Verification:** Calculated using the Haversine formula on the backend. The student's device location must match the faculty's location within the session's radius (e.g. 50 meters).
 * **Biometric Face Verification:** Powered by `face-api.js` on the frontend and TensorFlow-backed `@vladmandic/face-api` on the backend. Compares a 128-float facial vector against the registered student model.
-* **One-Time Expiry QRs:** QR codes expire after a faculty-defined duration (e.g., 15 minutes) and are encrypted with a signed session payload to prevent code-sharing or reuse..
+* **One-Time Expiry QRs:** QR codes expire after a faculty-defined duration (e.g., 15 minutes) and are encrypted with a signed session payload to prevent code-sharing or reuse.
 
 ---
 
