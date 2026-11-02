@@ -1,10 +1,18 @@
 const express = require('express');
 const router = express.Router();
 const reportsController = require('../controllers/reportsController');
-const { authenticate, requireAdmin } = require('../middleware/auth');
+const defaulterController = require('../controllers/defaulterController');
+const { authenticate, requireAdmin, requireRole } = require('../middleware/auth');
 
-// Protect all reports & charts endpoints with admin authority verification
-router.use(authenticate, requireAdmin);
+// Protect all reports & charts endpoints with admin / faculty authority verification
+router.use(authenticate);
+
+// Defaulters endpoints (accessible to faculty and admin)
+router.get('/defaulters', requireRole('admin', 'faculty'), defaulterController.getDefaulters);
+router.post('/defaulters/send-warnings', requireAdmin, defaulterController.sendDefaulterWarnings);
+
+// Admin-only detailed report tables
+router.use(requireAdmin);
 
 // Detailed report tables
 router.get('/overview', reportsController.getOverviewReport);

@@ -150,6 +150,63 @@ const sendPasswordResetEmail = async (to, name, token) => {
   });
 };
 
+// ── Send Defaulter Low Attendance Warning Email ──────────────────────────
+const sendDefaulterWarningEmail = async ({ to, studentName, subjectName, percentage, level = 'WARNING', guardianEmail }) => {
+  const isCritical = level === 'CRITICAL' || percentage < 60;
+  const badgeColor = isCritical ? '#ef4444' : '#f59e0b';
+  const alertTitle = isCritical ? 'CRITICAL LOW ATTENDANCE ALERT' : 'ATTENDANCE DEFICIT WARNING';
+
+  const html = baseTemplate(`
+    <div class="body">
+      <div style="background:${badgeColor}20;border:1px solid ${badgeColor};border-radius:8px;padding:12px;margin-bottom:20px;text-align:center;">
+        <strong style="color:${badgeColor};font-size:14px;letter-spacing:1px;text-transform:uppercase;">
+          ⚠️ ${alertTitle}
+        </strong>
+      </div>
+      <h2>Attendance Threshold Notice</h2>
+      <p>Dear <strong>${studentName || 'Student'}</strong>,</p>
+      <p>This automated advisory notifies you that your cumulative attendance for <strong>${subjectName || 'your enrolled courses'}</strong> has fallen below the statutory institutional requirement of <strong>75%</strong>.</p>
+      
+      <div class="info-box" style="background:#1e293b;border-left:4px solid ${badgeColor};padding:16px;">
+        <p style="margin:4px 0;"><strong>Course:</strong> ${subjectName || 'Aggregate'}</p>
+        <p style="margin:4px 0;"><strong>Current Attendance:</strong> <span style="font-size:18px;font-weight:bold;color:${badgeColor};">${percentage}%</span></p>
+        <p style="margin:4px 0;"><strong>Severity Level:</strong> ${level}</p>
+        <p style="margin:4px 0;"><strong>Required Minimum:</strong> 75.0%</p>
+      </div>
+
+      <p>${isCritical 
+        ? 'Your attendance is critically low. Immediate intervention and submission of justified medical/official excuses to the Academic Dean are mandatory to prevent semester debarment.'
+        : 'Please ensure regular attendance in upcoming sessions to recover your standing above the mandatory 75% threshold.'}
+      </p>
+
+      <center>
+        <a href="${CLIENT_URL}/student" class="btn">View Attendance Ledger</a>
+      </center>
+    </div>
+    <div class="footer">
+      <p>© ${new Date().getFullYear()} AttendX Smart Attendance System. Statutory Academic Telemetry.</p>
+    </div>
+  `);
+
+  const recipients = [to];
+  if (isCritical && guardianEmail) {
+    recipients.push(guardianEmail);
+  }
+
+  // Attempt to send email; if transporter auth is not configured in test/dev, log warning safely
+  try {
+    return await getTransporter().sendMail({
+      from: FROM_EMAIL,
+      to: recipients.join(', '),
+      subject: `⚠️ [${level}] Attendance Deficit Warning: ${subjectName || 'Academic Course'} (${percentage}%)`,
+      html
+    });
+  } catch (err) {
+    console.warn(`[EmailService] Defaulter alert dispatch to ${recipients.join(', ')} bypassed:`, err.message);
+    return { mockSent: true, recipients, percentage };
+  }
+};
+
 // ── Verify transporter connection ─────────────────────────────────────────
 const verifyConnection = async () => {
   try {
@@ -162,4 +219,9 @@ const verifyConnection = async () => {
   }
 };
 
-module.exports = { sendVerificationEmail, sendPasswordResetEmail, verifyConnection };
+module.exports = { 
+  sendVerificationEmail, 
+  sendPasswordResetEmail, 
+  sendDefaulterWarningEmail, 
+  verifyConnection 
+};
