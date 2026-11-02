@@ -47,6 +47,25 @@ const attendanceSessionSchema = new mongoose.Schema({
     type: String,
     default: null
   },
+  location: {
+    type: {
+      type: String,
+      enum: ['Point'],
+      default: 'Point'
+    },
+    coordinates: {
+      type: [Number], // [longitude, latitude]
+      default: undefined
+    },
+    radius: {
+      type: Number,
+      default: 50 // Allowed radius in meters
+    },
+    room: {
+      type: String,
+      default: null
+    }
+  },
   startedAt: {
     type: Date,
     default: Date.now

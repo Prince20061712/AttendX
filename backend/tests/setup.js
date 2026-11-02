@@ -1,11 +1,26 @@
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
 
 let mongoServer;
 
 beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  const uri = mongoServer.getUri();
+  let uri = process.env.MONGODB_TEST_URI;
+
+  if (!uri) {
+    try {
+      // Check if local mongod is actively running
+      const testConn = await mongoose.createConnection('mongodb://127.0.0.1:27017/smart-attendance-test', {
+        serverSelectionTimeoutMS: 1500
+      }).asPromise();
+      await testConn.close();
+      uri = 'mongodb://127.0.0.1:27017/smart-attendance-test';
+    } catch (e) {
+      // Fallback to in-memory server
+      const { MongoMemoryServer } = require('mongodb-memory-server');
+      mongoServer = await MongoMemoryServer.create();
+      uri = mongoServer.getUri();
+    }
+  }
+
   process.env.MONGODB_TEST_URI = uri;
   process.env.MONGODB_URI = uri;
   process.env.MONGODB_LOCAL_URI = uri;

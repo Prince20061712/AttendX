@@ -184,5 +184,129 @@ describe('Attendance Recording API', () => {
       expect(res.statusCode).toEqual(400);
       expect(res.body.success).toBe(false);
     });
+
+    it('should enforce geofencing boundary when session has location coordinates', async () => {
+      // Set session anchor coordinates: Room 101 at [77.2090, 28.6139] with 50m radius
+      await AttendanceSession.findByIdAndUpdate(sessionId, {
+        location: {
+          type: 'Point',
+          coordinates: [77.2090, 28.6139], // [lon, lat]
+          radius: 50,
+          room: 'Room 101'
+        }
+      });
+
+      // 1. Student inside classroom (approx 10 meters away)
+      const insideRes = await request(app)
+        .post('/api/v1/student/attendance/mark')
+        .set('Authorization', `Bearer ${studentToken}`)
+        .send({
+          token: qrToken,
+          location: { latitude: 28.61395, longitude: 77.20905 }
+        });
+
+      expect(insideRes.statusCode).toEqual(201);
+      expect(insideRes.body.success).toBe(true);
+
+      const attendance = await Attendance.findById(insideRes.body.attendanceId);
+      expect(attendance.verificationMethod.gps).toBe(true);
+    });
+
+    it('should reject attendance if student is outside geofencing perimeter', async () => {
+      // Set session anchor coordinates: Room 101 with 50m radius
+      await AttendanceSession.findByIdAndUpdate(sessionId, {
+        location: {
+          type: 'Point',
+          coordinates: [77.2090, 28.6139],
+          radius: 50
+        }
+      });
+
+      // Student is 500 meters away
+      const outsideRes = await request(app)
+        .post('/api/v1/student/attendance/mark')
+        .set('Authorization', `Bearer ${studentToken}`)
+        .send({
+          token: qrToken,
+          location: { latitude: 28.6180, longitude: 77.2150 }
+        });
+
+      expect(outsideRes.statusCode).toEqual(400);
+      expect(outsideRes.body.success).toBe(false);
+      expect(outsideRes.body.code).toEqual('LOCATION_OUT_OF_BOUNDS');
+    });
+
+    it('should verify facial biometrics if student has enrolled face descriptor', async () => {
+      const enrolledDescriptor = Array(128).fill(0.25);
+      const matchingDescriptor = Array(128).fill(0.26); // Close Euclidean distance
+      const mismatchDescriptor = Array(128).fill(-0.80); // Far Euclidean distance
+
+      await User.findByIdAndUpdate(studentUser._id, {
+        faceDescriptor: enrolledDescriptor,
+        faceRegistered: true
+      });
+
+      // 1. Mismatch should fail
+      const failRes = await request(app)
+        .post('/api/v1/student/attendance/mark')
+        .set('Authorization', `Bearer ${studentToken}`)
+        .send({
+          token: qrToken,
+          faceDescriptor: mismatchDescriptor
+        });
+
+      expect(failRes.statusCode).toEqual(400);
+      expect(failRes.body.success).toBe(false);
+      expect(failRes.body.code).toEqual('FACE_VERIFICATION_FAILED');
+
+      // 2. Matching face should succeed
+      const passRes = await request(app)
+        .post('/api/v1/student/attendance/mark')
+        .set('Authorization', `Bearer ${studentToken}`)
+        .send({
+          token: qrToken,
+          faceDescriptor: matchingDescriptor,
+          livenessVerified: true
+        });
+
+      expect(passRes.statusCode).toEqual(201);
+      expect(passRes.body.success).toBe(true);
+
+      const attendance = await Attendance.findById(passRes.body.attendanceId);
+      expect(attendance.verificationMethod.face).toBe(true);
+      expect(attendance.verificationMethod.liveness).toBe(true);
+    });
+
+    it('should enforce trusted device hardware binding for students', async () => {
+      // Register an authorized device for studentUser
+      await User.findByIdAndUpdate(studentUser._id, {
+        trustedDevices: [{
+          fingerprint: 'device_iphone_15_pro_abc123',
+          deviceName: 'Personal iPhone',
+          isApproved: true
+        }]
+      });
+
+      // 1. Attempt from unauthorized device should fail
+      const untrustedRes = await request(app)
+        .post('/api/v1/student/attendance/mark')
+        .set('Authorization', `Bearer ${studentToken}`)
+        .set('X-Device-Fingerprint', 'device_rogue_laptop_xyz789')
+        .send({ token: qrToken });
+
+      expect([400, 403]).toContain(untrustedRes.statusCode);
+      expect(untrustedRes.body.success).toBe(false);
+      expect(untrustedRes.body.code).toEqual('UNAUTHORIZED_DEVICE');
+
+      // 2. Attempt from registered trusted device should succeed
+      const trustedRes = await request(app)
+        .post('/api/v1/student/attendance/mark')
+        .set('Authorization', `Bearer ${studentToken}`)
+        .set('X-Device-Fingerprint', 'device_iphone_15_pro_abc123')
+        .send({ token: qrToken });
+
+      expect(trustedRes.statusCode).toEqual(201);
+      expect(trustedRes.body.success).toBe(true);
+    });
   });
 });

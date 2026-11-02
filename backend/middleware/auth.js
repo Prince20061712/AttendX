@@ -1,8 +1,9 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const config = require('../config');
+const { cacheStore } = require('../config/redis');
 
-// Token blacklist (use Redis in production)
+// Token blacklist (in-memory + Redis distributed)
 const tokenBlacklist = new Set();
 
 // Rate limiting storage (use Redis in production)
@@ -21,8 +22,9 @@ const authenticate = async (req, res, next) => {
       });
     }
 
-    // Check if token is blacklisted
-    if (tokenBlacklist.has(token)) {
+    // Check if token is blacklisted (in-memory or distributed Redis)
+    const isRevoked = tokenBlacklist.has(token) || await cacheStore.isBlacklisted(token);
+    if (isRevoked) {
       return res.status(401).json({
         success: false,
         message: 'Token has been invalidated. Please login again.',
@@ -64,6 +66,20 @@ const authenticate = async (req, res, next) => {
         message: 'Account not authorized for login',
         error: 'LOGIN_UNAUTHORIZED'
       });
+    }
+
+    // Device Fingerprint verification for students (Hardware Anti-Proxy)
+    const deviceFingerprint = req.header('X-Device-Fingerprint') || req.body?.deviceFingerprint;
+    if (user.role === 'student' && deviceFingerprint && user.trustedDevices && user.trustedDevices.length > 0) {
+      const isApprovedDevice = user.trustedDevices.some(d => d.fingerprint === deviceFingerprint && d.isApproved);
+      if (!isApprovedDevice) {
+        return res.status(403).json({
+          success: false,
+          code: 'UNAUTHORIZED_DEVICE',
+          message: 'Access denied: This device is not registered or approved for this student account.',
+          error: 'UNAUTHORIZED_DEVICE'
+        });
+      }
     }
 
     // Attach user information to request (compatible with both versions)
@@ -169,12 +185,15 @@ const requireFacultyOrAdmin = authorizeRoles('faculty', 'admin');
 const blacklistToken = (token) => {
   if (!token) return;
   
-  // Add to blacklist
+  // Add to in-memory blacklist
   tokenBlacklist.add(token);
   
-  // Set timeout to remove from blacklist after token expiration (cleanup)
+  // Add to distributed Redis blacklist with TTL
   try {
     const decoded = jwt.decode(token);
+    const ttlSeconds = decoded && decoded.exp ? Math.max(1, decoded.exp - Math.floor(Date.now() / 1000)) : 86400;
+    cacheStore.blacklistToken(token, ttlSeconds).catch(() => {});
+    
     if (decoded && decoded.exp) {
       const ttl = decoded.exp * 1000 - Date.now();
       if (ttl > 0) {

@@ -239,6 +239,30 @@ const userSchema = new mongoose.Schema({
     type: Date,
     index: true
   },
+
+  // Device trust binding (Hardware anti-proxy protection)
+  trustedDevices: [{
+    fingerprint: {
+      type: String,
+      required: true
+    },
+    deviceName: {
+      type: String,
+      default: 'Authorized Device'
+    },
+    firstSeenAt: {
+      type: Date,
+      default: Date.now
+    },
+    lastUsedAt: {
+      type: Date,
+      default: Date.now
+    },
+    isApproved: {
+      type: Boolean,
+      default: true
+    }
+  }],
   lastLogout: Date,
 
   loginCount: {

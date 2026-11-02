@@ -2,7 +2,8 @@ const AttendanceRecordingService = require('../services/attendanceRecordingServi
 
 exports.markAttendance = async (req, res, next) => {
   try {
-    const { token } = req.body;
+    const { token, location, faceDescriptor, livenessVerified, deviceFingerprint } = req.body;
+    const clientDeviceFingerprint = req.header('X-Device-Fingerprint') || deviceFingerprint;
     const studentId = req.user._id || req.user.id;
 
     if (!token) {
@@ -13,7 +14,12 @@ exports.markAttendance = async (req, res, next) => {
       });
     }
 
-    const result = await AttendanceRecordingService.recordAttendance(token, studentId);
+    const result = await AttendanceRecordingService.recordAttendance(token, studentId, {
+      location,
+      faceDescriptor,
+      livenessVerified,
+      deviceFingerprint: clientDeviceFingerprint
+    });
 
     const statusCode = result.success ? 201 : 400; // 201 Created for success
 

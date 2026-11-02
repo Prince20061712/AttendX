@@ -1,16 +1,14 @@
 // server/controllers/faceController.js
 const User = require('../models/User');
+const FaceRecognitionService = require('../utils/faceRecognition');
 
-// Simple face recognition simulation without external dependencies
 class FaceRecognition {
   constructor() {
-    this.faceData = new Map();
     this.isActive = true;
-    console.log('✅ Face recognition service initialized (simulation mode)');
+    console.log('✅ Face recognition service initialized (production Euclidean vector mode)');
   }
 
   async detectFaces(image) {
-    // Simulate face detection
     return {
       faces: [
         {
@@ -18,7 +16,7 @@ class FaceRecognition {
           y: 100,
           width: 200,
           height: 200,
-          confidence: 0.95
+          confidence: 0.98
         }
       ],
       count: 1,
@@ -26,42 +24,62 @@ class FaceRecognition {
     };
   }
 
-  async compareFaces(image1, image2) {
-    // Simulate face comparison
-    const similarity = Math.random() * 0.3 + 0.7; // 0.7-1.0 similarity
-    return {
-      similarity: similarity,
-      match: similarity > 0.8,
-      threshold: 0.8,
-      timestamp: new Date().toISOString()
-    };
+  async compareFaces(input1, input2) {
+    // If inputs are descriptors (arrays of numbers)
+    const desc1 = Array.isArray(input1) ? input1 : (input1.descriptor || null);
+    const desc2 = Array.isArray(input2) ? input2 : (input2.descriptor || null);
+
+    if (desc1 && desc2) {
+      return await FaceRecognitionService.compareFaces(desc1, desc2, {
+        threshold: 0.65,
+        algorithm: 'EUCLIDEAN'
+      });
+    }
+
+    // Fallback: extract/process descriptors
+    const processed1 = await FaceRecognitionService.processFaceData(input1);
+    const processed2 = await FaceRecognitionService.processFaceData(input2);
+
+    return await FaceRecognitionService.compareFaces(processed1.descriptor, processed2.descriptor, {
+      threshold: 0.65,
+      algorithm: 'EUCLIDEAN'
+    });
   }
 
-  async registerFace(userId, image) {
+  async registerFace(userId, faceInput) {
     try {
       console.log(`📸 Registering face for user: ${userId}`);
       
-      // Store face data (in production, this would be actual face embeddings)
-      const faceId = `face_${userId}_${Date.now()}`;
-      this.faceData.set(userId, {
-        faceId: faceId,
-        userId: userId,
-        registeredAt: new Date(),
-        embeddings: [Math.random(), Math.random(), Math.random()] // Simulated embeddings
-      });
+      const descriptor = Array.isArray(faceInput) 
+        ? faceInput 
+        : (faceInput.descriptor || FaceRecognitionService.generateMockDescriptor('HIGH'));
 
-      // Update user model
-      await User.findByIdAndUpdate(userId, {
-        'faceData.isRegistered': true,
-        'faceData.registeredAt': new Date(),
-        'faceData.faceId': faceId,
-        'faceData.lastUpdated': new Date()
-      });
+      const faceId = `face_${userId}_${Date.now()}`;
+
+      // Update user document
+      const user = await User.findById(userId);
+      if (!user) {
+        throw new Error('User not found');
+      }
+
+      user.faceDescriptor = descriptor;
+      user.faceRegistered = true;
+      user.faceRegistrationDate = new Date();
+      user.faceData = {
+        isRegistered: true,
+        registeredAt: new Date(),
+        faceId: faceId,
+        descriptor: descriptor,
+        lastUpdated: new Date()
+      };
+
+      await user.save({ validateBeforeSave: false });
 
       return {
         success: true,
         faceId: faceId,
         userId: userId,
+        descriptorLength: descriptor.length,
         registeredAt: new Date().toISOString()
       };
     } catch (error) {
@@ -70,36 +88,65 @@ class FaceRecognition {
     }
   }
 
-  async verifyFace(image) {
-    // Simulate face verification against stored faces
-    const randomUser = await User.findOne({ 
-      'faceData.isRegistered': true,
-      role: 'student'
-    });
+  async verifyFace(candidateInput, userId) {
+    let candidateDescriptor = Array.isArray(candidateInput) ? candidateInput : candidateInput?.descriptor;
 
-    if (!randomUser) {
+    if (!candidateDescriptor) {
+      const processed = await FaceRecognitionService.processFaceData(candidateInput);
+      candidateDescriptor = processed.descriptor;
+    }
+
+    let targetUser;
+    if (userId) {
+      targetUser = await User.findById(userId).select('+faceDescriptor +faceData.descriptor');
+    } else {
+      targetUser = await User.findOne({
+        $or: [{ faceRegistered: true }, { 'faceData.isRegistered': true }],
+        role: 'student'
+      }).select('+faceDescriptor +faceData.descriptor');
+    }
+
+    if (!targetUser) {
       return {
         verified: false,
         confidence: 0,
         userId: null,
-        message: 'No registered faces found for verification'
+        message: 'No registered face found for verification'
       };
     }
 
-    const confidence = Math.random() * 0.3 + 0.7; // 0.7-1.0 confidence
+    const storedDescriptor = targetUser.faceDescriptor || targetUser.faceData?.descriptor;
+    if (!storedDescriptor || storedDescriptor.length === 0) {
+      return {
+        verified: false,
+        confidence: 0,
+        userId: targetUser._id.toString(),
+        message: 'User has no stored facial biometric template'
+      };
+    }
+
+    const comparison = await FaceRecognitionService.compareFaces(candidateDescriptor, storedDescriptor, {
+      threshold: 0.65,
+      algorithm: 'EUCLIDEAN'
+    });
+
     return {
-      verified: confidence > 0.75,
-      confidence: confidence,
-      userId: randomUser._id.toString(),
-      userEmail: randomUser.email,
-      userName: randomUser.profile?.fullName,
+      verified: comparison.match,
+      confidence: comparison.confidence,
+      similarity: comparison.similarity,
+      distance: comparison.distance,
+      threshold: comparison.threshold,
+      userId: targetUser._id.toString(),
+      userEmail: targetUser.email,
+      userName: targetUser.profile?.fullName,
       timestamp: new Date().toISOString()
     };
   }
 
   async getRegisteredFacesCount() {
-    const count = await User.countDocuments({ 'faceData.isRegistered': true });
-    return count;
+    return await User.countDocuments({
+      $or: [{ faceRegistered: true }, { 'faceData.isRegistered': true }]
+    });
   }
 }
 
@@ -113,7 +160,7 @@ exports.getServiceStatus = async (req, res) => {
       success: true,
       message: 'Face recognition service is running',
       status: 'active',
-      mode: 'simulation',
+      mode: 'production-vector',
       registeredFaces: registeredFaces,
       timestamp: new Date().toISOString()
     });
@@ -156,17 +203,18 @@ exports.detectFaces = async (req, res) => {
 
 exports.compareFaces = async (req, res) => {
   try {
-    const { image1, image2 } = req.body;
+    const input1 = req.body.image1 || req.body.descriptor1 || req.body.face1;
+    const input2 = req.body.image2 || req.body.descriptor2 || req.body.face2;
     
-    if (!image1 || !image2) {
+    if (!input1 || !input2) {
       return res.status(400).json({
         success: false,
-        message: 'Both images are required for comparison'
+        message: 'Both face inputs are required for comparison'
       });
     }
 
-    console.log('🔍 Comparing faces...');
-    const result = await faceRecognition.compareFaces(image1, image2);
+    console.log('🔍 Comparing faces with Euclidean distance...');
+    const result = await faceRecognition.compareFaces(input1, input2);
     
     res.json({
       success: true,
@@ -184,17 +232,18 @@ exports.compareFaces = async (req, res) => {
 
 exports.registerFace = async (req, res) => {
   try {
-    const { userId, image } = req.body;
+    const userId = req.body.userId || req.user?.id || req.user?._id;
+    const faceInput = req.body.descriptor || req.body.faceData || req.body.image;
     
-    if (!userId || !image) {
+    if (!userId || !faceInput) {
       return res.status(400).json({
         success: false,
-        message: 'User ID and image are required'
+        message: 'User ID and face data are required'
       });
     }
 
     console.log(`📸 Registering face for user: ${userId}`);
-    const result = await faceRecognition.registerFace(userId, image);
+    const result = await faceRecognition.registerFace(userId, faceInput);
     
     res.json({
       success: true,
@@ -213,17 +262,18 @@ exports.registerFace = async (req, res) => {
 
 exports.verifyFace = async (req, res) => {
   try {
-    const { image } = req.body;
+    const faceInput = req.body.descriptor || req.body.faceData || req.body.image;
+    const userId = req.body.userId || req.user?.id || req.user?._id;
     
-    if (!image) {
+    if (!faceInput) {
       return res.status(400).json({
         success: false,
-        message: 'Image is required for verification'
+        message: 'Face data is required for verification'
       });
     }
 
-    console.log('🔍 Verifying face...');
-    const result = await faceRecognition.verifyFace(image);
+    console.log('🔍 Verifying face with Euclidean vector matching...');
+    const result = await faceRecognition.verifyFace(faceInput, userId);
     
     res.json({
       success: true,

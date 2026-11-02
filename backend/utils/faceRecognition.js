@@ -548,7 +548,9 @@ const faceRecognitionService = {
   }
 };
 
-module.exports = {
-  FaceRecognitionService,
-  faceRecognitionService
-};
+// Attach class and instance so both destructuring and direct default require work
+faceRecognitionService.FaceRecognitionService = FaceRecognitionService;
+faceRecognitionService.faceRecognitionService = faceRecognitionService;
+
+module.exports = faceRecognitionService;
+module.exports.default = faceRecognitionService;

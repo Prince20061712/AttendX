@@ -4,12 +4,13 @@ const QRVerificationService = require('./qrVerificationService');
 
 class AttendanceRecordingService {
   /**
-   * Records attendance for a student after verifying the QR token
+   * Records attendance for a student after verifying the QR token, geofencing, and biometrics
    * @param {string} token - The JWT from the scanned QR
    * @param {string|ObjectId} studentId - The ID of the student attempting to record attendance
+   * @param {Object} options - Anti-proxy verification payload { location, faceDescriptor, livenessVerified }
    * @returns {Promise<Object>} The recording result
    */
-  static async recordAttendance(token, studentId) {
+  static async recordAttendance(token, studentId, options = {}) {
     try {
       // 1. Validation (re-verify the QR to ensure freshness, session state, and eligibility)
       const verification = await QRVerificationService.verifyQR(token, studentId);
@@ -38,43 +39,195 @@ class AttendanceRecordingService {
           return { success: false, ...eligibility };
       }
 
-      // 2. Persist the immutable record
-      const attendance = new Attendance({
-        attendanceSession: eligibility.session._id,
-        student: studentId,
-        faculty: eligibility.session.faculty,
-        teachingAssignment: eligibility.assignment._id,
-        enrollment: eligibility.enrollment._id,
-        subject: eligibility.assignment.subject,
-        branch: eligibility.enrollment.branch,
-        department: eligibility.enrollment.department,
-        semester: eligibility.enrollment.semester,
-        academicYear: eligibility.enrollment.academicYear,
-        markedAt: new Date(),
-        status: 'PRESENT',
-        source: 'QR',
-        verificationMethod: {
-          qr: true,
-          face: false,
-          gps: false,
-          liveness: false
+      const session = eligibility.session;
+
+      // ==================== GEOFENCING VALIDATION ====================
+      let isGpsVerified = false;
+      if (session.location && Array.isArray(session.location.coordinates) && session.location.coordinates.length === 2) {
+        const [anchorLon, anchorLat] = session.location.coordinates;
+        const maxRadius = session.location.radius || 50;
+
+        const studentLat = options.location?.latitude ?? options.location?.lat;
+        const studentLon = options.location?.longitude ?? options.location?.lng ?? options.location?.lon;
+
+        if (typeof studentLat !== 'number' || typeof studentLon !== 'number') {
+          return {
+            success: false,
+            code: 'LOCATION_REQUIRED',
+            message: 'Classroom geofencing coordinates are required to mark attendance for this session.'
+          };
         }
-      });
 
-      await attendance.save();
+        const { calculateDistance } = require('../utils/geolocation');
+        const distance = calculateDistance(studentLat, studentLon, anchorLat, anchorLon);
 
-      // 3. Audit Log
-      await AuditLog.create({
-        action: 'attendance_marked',
-        performedBy: studentId,
-        targetUser: studentId,
-        reason: 'Student marked attendance via QR scan.',
-        metadata: new Map([
-          ['attendanceId', attendance._id.toString()],
-          ['sessionId', eligibility.session._id.toString()],
-          ['subjectId', eligibility.assignment.subject.toString()]
-        ])
-      });
+        if (distance > maxRadius) {
+          await AuditLog.create({
+            action: 'attendance_out_of_bounds',
+            performedBy: studentId,
+            targetUser: studentId,
+            reason: `Student attempted to mark attendance outside allowed radius (${Math.round(distance)}m > ${maxRadius}m).`,
+            metadata: new Map([
+              ['distance', distance.toString()],
+              ['maxRadius', maxRadius.toString()],
+              ['sessionId', session._id.toString()]
+            ])
+          });
+
+          return {
+            success: false,
+            code: 'LOCATION_OUT_OF_BOUNDS',
+            message: `You are outside the classroom boundary. Distance: ${Math.round(distance)}m (allowed: ${maxRadius}m).`,
+            distance: Math.round(distance),
+            allowedRadius: maxRadius
+          };
+        }
+
+        isGpsVerified = true;
+      }
+
+      // ==================== BIOMETRIC FACE VALIDATION ====================
+      let isFaceVerified = false;
+      const User = require('../models/User');
+      const studentDoc = await User.findById(studentId).select('+faceDescriptor +faceData.descriptor');
+      const storedDescriptor = (studentDoc?.faceDescriptor && studentDoc.faceDescriptor.length > 0)
+        ? studentDoc.faceDescriptor
+        : studentDoc?.faceData?.descriptor;
+
+      if (storedDescriptor && storedDescriptor.length > 0) {
+        const candidateDescriptor = options.faceDescriptor;
+
+        if (!candidateDescriptor || !Array.isArray(candidateDescriptor) || candidateDescriptor.length === 0) {
+          return {
+            success: false,
+            code: 'FACE_VERIFICATION_REQUIRED',
+            message: 'Biometric face verification is required to record attendance.'
+          };
+        }
+
+        const FaceRecognitionService = require('../utils/faceRecognition');
+        const comparison = await FaceRecognitionService.compareFaces(candidateDescriptor, storedDescriptor, {
+          threshold: 0.65,
+          algorithm: 'EUCLIDEAN'
+        });
+
+        if (!comparison.match) {
+          await AuditLog.create({
+            action: 'face_verification_failed',
+            performedBy: studentId,
+            targetUser: studentId,
+            reason: `Facial descriptor mismatch during attendance marking (similarity: ${comparison.similarity}).`,
+            metadata: new Map([
+              ['similarity', comparison.similarity.toString()],
+              ['sessionId', session._id.toString()]
+            ])
+          });
+
+          return {
+            success: false,
+            code: 'FACE_VERIFICATION_FAILED',
+            message: 'Facial recognition failed: Candidate does not match the enrolled biometric profile.',
+            similarity: comparison.similarity
+          };
+        }
+
+        isFaceVerified = true;
+      }
+
+      // ==================== DEVICE TRUST VALIDATION ====================
+      if (studentDoc?.trustedDevices && studentDoc.trustedDevices.length > 0) {
+        const candidateFingerprint = options.deviceFingerprint;
+        if (candidateFingerprint) {
+          const isApproved = studentDoc.trustedDevices.some(d => d.fingerprint === candidateFingerprint && d.isApproved);
+          if (!isApproved) {
+            await AuditLog.create({
+              action: 'unauthorized_device_attempt',
+              performedBy: studentId,
+              targetUser: studentId,
+              reason: 'Attendance mark attempted from untrusted/unapproved hardware device.',
+              metadata: new Map([
+                ['fingerprint', candidateFingerprint],
+                ['sessionId', session._id.toString()]
+              ])
+            });
+
+            return {
+              success: false,
+              code: 'UNAUTHORIZED_DEVICE',
+              message: 'This device is not authorized to mark attendance for this student account.'
+            };
+          }
+        }
+      }
+
+      // 2. Persist the immutable record with transaction support (enabled when replica set is present)
+      const mongoose = require('mongoose');
+      const isReplicaSet = Boolean(mongoose.connection.client?.topology?.description?.setName);
+      let dbSession = null;
+      let transactionActive = false;
+
+      if (isReplicaSet) {
+        try {
+          dbSession = await mongoose.startSession();
+          dbSession.startTransaction();
+          transactionActive = true;
+        } catch (e) {
+          transactionActive = false;
+        }
+      }
+
+      let attendance;
+      try {
+        attendance = new Attendance({
+          attendanceSession: eligibility.session._id,
+          student: studentId,
+          faculty: eligibility.session.faculty,
+          teachingAssignment: eligibility.assignment._id,
+          enrollment: eligibility.enrollment._id,
+          subject: eligibility.assignment.subject,
+          branch: eligibility.enrollment.branch,
+          department: eligibility.enrollment.department,
+          semester: eligibility.enrollment.semester,
+          academicYear: eligibility.enrollment.academicYear,
+          markedAt: new Date(),
+          status: 'PRESENT',
+          source: isFaceVerified ? 'FACE' : 'QR',
+          verificationMethod: {
+            qr: true,
+            face: isFaceVerified,
+            gps: isGpsVerified,
+            liveness: !!options.livenessVerified
+          }
+        });
+
+        await attendance.save(transactionActive ? { session: dbSession } : undefined);
+
+        // 3. Audit Log
+        await AuditLog.create([{
+          action: 'attendance_marked',
+          performedBy: studentId,
+          targetUser: studentId,
+          reason: 'Student marked attendance via QR scan.',
+          metadata: new Map([
+            ['attendanceId', attendance._id.toString()],
+            ['sessionId', eligibility.session._id.toString()],
+            ['subjectId', eligibility.assignment.subject.toString()]
+          ])
+        }], transactionActive ? { session: dbSession } : undefined);
+
+        if (transactionActive && dbSession) {
+          await dbSession.commitTransaction();
+        }
+      } catch (writeError) {
+        if (transactionActive && dbSession) {
+          await dbSession.abortTransaction();
+        }
+        throw writeError;
+      } finally {
+        if (dbSession) {
+          dbSession.endSession();
+        }
+      }
 
       return {
         success: true,
