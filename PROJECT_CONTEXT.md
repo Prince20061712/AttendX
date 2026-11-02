@@ -34,7 +34,7 @@ AttendX/
 │   └── index.html         # Landing page
 ├── scripts/               # Developer Workflow Scripts (bash)
 ├── docker/                # Deployment Dockerfiles
-└── docs/                  # Technical diagrams & specs
+└── docs/                  # Technical diagrams & specs (SYSTEM_ARCHITECTURE.md, API.md, ERD.md)
 ```
 
 ## 🏃 Current Sprint
@@ -54,6 +54,11 @@ AttendX/
 - **Student Enrollment & Eligibility Engine (Sprint 2.4):** Enrollment logic and eligibility validation systems.
 - **Attendance Validation Engine (Sprint 2.5):** Centralized service providing single source of truth for attendance eligibility matching enrollments to assignments.
 - **Secure Dynamic QR Generation Engine (Sprint 3.1):** Configurable, rotating cryptographic QR token generator tied to live sessions.
+- **Attendance Recording Engine (Sprint 3.3):** Idempotent attendance persistence with audit logging and compound unique constraints.
+- **Real-Time Monitoring & Finalization (Sprint 3.4):** Live expected vs present aggregation rosters, session termination, and immutable stats freezing.
+- **Biometric Face Verification Engine (Sprint 4.2 / Phase 1):** Euclidean vector distance matching for 128-d facial embeddings; replacement of simulation mocks.
+- **Classroom Geofencing Engine (Sprint 5.1 / Phase 1):** Haversine distance verification enforcing classroom boundary perimeters ($\le 50\text{m}$).
+- **Combined Biometric & QR Verification UI:** Built `frontend/student/face-verification.html` resolving 404 redirects during scanner handoff.
 
 ## ⏳ Pending Modules
 - **React Migration:** Moving the vanilla JS/HTML prototype into a modern React/Vite SPA.

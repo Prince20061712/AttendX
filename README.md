@@ -66,11 +66,25 @@ AttendX/
 │   ├── student/               # Student portals and webcam scanner pages
 │   ├── index.html             # UI Portal landing page
 │   └── tailwind.config.js     # Tailwind CSS source mapping config
-├── docs/                      # Technical layout diagrams, API specs, and ERDs
+├── docs/                      # Technical architecture, layout diagrams, API specs, and ERDs
+│   ├── SYSTEM_ARCHITECTURE.md # Full end-to-end system architecture specification
+│   ├── API.md                 # REST API endpoints & payload specifications
+│   └── ERD.md                 # Entity-Relationship diagram & schema definitions
 ├── docker/                    # Deployment Dockerfiles
 ├── scripts/                   # Workspace-level CLI scripts (install_deps.sh, run_dev.sh)
 └── docker-compose.yml         # Container Orchestration
 ```
+
+---
+
+## Architecture & System Documentation
+
+Comprehensive architecture, schema definitions, and API specifications are maintained in the [`docs/`](file:///Users/princegupta/Desktop/AttendX/docs) directory:
+* **[System Architecture Specification](file:///Users/princegupta/Desktop/AttendX/docs/SYSTEM_ARCHITECTURE.md):** Complete end-to-end multi-tier system architecture, anti-proxy triad verification engine, dynamic QR rotation state machine, sequence diagrams, threat models, and deployment topologies.
+* **[Production Readiness Master Phases](file:///Users/princegupta/Desktop/AttendX/Phase.md):** 5-phase actionable roadmap detailing biometrics completion, geofencing, Redis distributed state, React SPA migration, and production DevOps.
+* **[Sprint Milestone Tracker](file:///Users/princegupta/Desktop/AttendX/Sprints.md):** 8-sprint module tracking document with acceptance criteria and execution flow diagrams.
+* **[Entity-Relationship Diagram (ERD)](file:///Users/princegupta/Desktop/AttendX/docs/ERD.md):** Detailed Mongoose entity relationships, foreign key mappings, and schema definitions.
+* **[REST API Documentation](file:///Users/princegupta/Desktop/AttendX/docs/API.md):** Complete endpoint specifications, headers, request/response formats, and status codes.
 
 ---
 
