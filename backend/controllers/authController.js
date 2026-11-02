@@ -86,6 +86,11 @@ class EnhancedSecurityStore {
 
   addToBlacklist(token, expiry) {
     this.tokenBlacklist.set(token, expiry);
+    try {
+      const { cacheStore } = require('../config/redis');
+      const ttl = expiry ? Math.max(1, Math.floor((expiry - Date.now()) / 1000)) : 86400;
+      cacheStore.blacklistToken(token, ttl).catch(() => {});
+    } catch (e) {}
   }
 
   isBlacklisted(token) {
@@ -555,6 +560,26 @@ exports.login = async (req, res) => {
       user.accountLockedUntil = null;
       user.lastLogin = new Date();
       user.loginCount += 1;
+
+      // Device fingerprint tracking & hardware trust binding
+      const incomingFingerprint = req.header('X-Device-Fingerprint') || req.body?.deviceFingerprint;
+      if (incomingFingerprint && user.role === 'student') {
+        user.trustedDevices = user.trustedDevices || [];
+        const existingDevice = user.trustedDevices.find(d => d.fingerprint === incomingFingerprint);
+        if (existingDevice) {
+          existingDevice.lastUsedAt = new Date();
+        } else if (user.trustedDevices.length === 0) {
+          // Auto-enroll primary device for the student
+          user.trustedDevices.push({
+            fingerprint: incomingFingerprint,
+            deviceName: req.get('user-agent') || 'Student Mobile Device',
+            firstSeenAt: new Date(),
+            lastUsedAt: new Date(),
+            isApproved: true
+          });
+        }
+      }
+
       await user.save();
 
       securityStore.clearLoginAttempts(sanitizedEmail);
@@ -1021,24 +1046,28 @@ exports.verify = async (req, res) => {
   try {
     console.log('🔐 Token verification request for:', req.user.email);
 
+    const userObj = {
+      id: req.user._id,
+      email: req.user.email,
+      role: req.user.role,
+      fullName: req.user.profile?.fullName || req.user.fullName || req.user.name,
+      name: req.user.profile?.fullName || req.user.fullName || req.user.name,
+      isActive: req.user.isActive,
+      isVerified: req.user.isVerified,
+      employeeId: req.user.employeeId,
+      rollNumber: req.user.rollNumber,
+      branch: req.user.profile?.branch?.name || req.user.branch || req.user.profile?.branch,
+      semester: req.user.profile?.semester || req.user.semester,
+      department: req.user.profile?.department?.name || req.user.department,
+      designation: req.user.designation,
+      faceRegistered: req.user.faceRegistered,
+      lastLogin: req.user.lastLogin
+    };
+
     res.json({
       success: true,
-      user: {
-        id: req.user._id,
-        email: req.user.email,
-        role: req.user.role,
-        fullName: req.user.fullName,
-        isActive: req.user.isActive,
-        isVerified: req.user.isVerified,
-        employeeId: req.user.employeeId,
-        rollNumber: req.user.rollNumber,
-        branch: req.user.branch,
-        semester: req.user.semester,
-        department: req.user.department,
-        designation: req.user.designation,
-        faceRegistered: req.user.faceRegistered,
-        lastLogin: req.user.lastLogin
-      },
+      data: userObj,
+      user: userObj,
       message: 'Token is valid'
     });
   } catch (error) {

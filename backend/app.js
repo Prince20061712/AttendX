@@ -299,6 +299,30 @@ try {
   console.log('⚠️ Attendance routes not found, skipping...');
 }
 
+// Attendance Correction routes (Phase 4)
+try {
+  const correctionsRouter = require('./routes/corrections');
+  app.use('/api/attendance/corrections', correctionsRouter);
+  app.use('/api/v1/attendance/corrections', correctionsRouter);
+  app.use('/api/v1/faculty/attendance/corrections', correctionsRouter);
+  app.use('/api/v1/admin/attendance/corrections', correctionsRouter);
+  console.log('✅ Attendance correction routes loaded');
+} catch (error) {
+  console.log('⚠️ Attendance correction routes not loaded:', error.message);
+}
+
+// Leave Management routes (Phase 4)
+try {
+  const leavesRouter = require('./routes/leaves');
+  app.use('/api/leave/requests', leavesRouter);
+  app.use('/api/v1/leave/requests', leavesRouter);
+  app.use('/api/v1/student/leave/requests', leavesRouter);
+  app.use('/api/v1/admin/leave/requests', leavesRouter);
+  console.log('✅ Leave management routes loaded');
+} catch (error) {
+  console.log('⚠️ Leave management routes not loaded:', error.message);
+}
+
 // ==================== STATIC UI ====================
 const legacyUiRoot = path.resolve(__dirname, '../../frontend pages');
 app.use('/ui', express.static(legacyUiRoot));

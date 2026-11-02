@@ -63,6 +63,7 @@ router.post('/register', authController.register);
 router.post('/register-face', authMiddleware, authController.registerFace);
 
 // Token management
+router.get('/me', authMiddleware, authController.verify);
 router.get('/verify', authMiddleware, authController.verify);
 router.post('/verify-token', authController.verifyToken);
 router.post('/refresh-token', authController.refreshToken);

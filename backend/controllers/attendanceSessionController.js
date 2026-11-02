@@ -34,21 +34,31 @@ exports.getAssignments = async (req, res) => {
 exports.createSession = async (req, res) => {
   try {
     const facultyId = req.user.id;
-    const { teachingAssignmentId } = req.body;
+    const targetAssignmentId = req.body.teachingAssignmentId || req.body.subjectId;
 
-    if (!teachingAssignmentId) {
-      return res.status(400).json({ success: false, message: 'Teaching Assignment ID is required' });
+    if (!targetAssignmentId) {
+      return res.status(400).json({ success: false, message: 'Teaching Assignment ID or Subject ID is required' });
     }
 
-    // Check if assignment exists and belongs to faculty
-    const assignment = await TeachingAssignment.findOne({
-      _id: teachingAssignmentId,
-      faculty: facultyId,
-      isActive: true
-    });
+    const mongoose = require('mongoose');
+    let assignment = null;
+    if (mongoose.Types.ObjectId.isValid(targetAssignmentId)) {
+      assignment = await TeachingAssignment.findOne({
+        _id: targetAssignmentId,
+        faculty: facultyId,
+        isActive: true
+      });
+      if (!assignment) {
+        assignment = await TeachingAssignment.findOne({
+          subject: targetAssignmentId,
+          faculty: facultyId,
+          isActive: true
+        });
+      }
+    }
 
     if (!assignment) {
-      return res.status(403).json({ success: false, message: 'You are not authorized for this teaching assignment' });
+      return res.status(403).json({ success: false, message: 'You are not authorized for this teaching assignment or course' });
     }
 
     // Check if faculty already has an active session
@@ -65,6 +75,30 @@ exports.createSession = async (req, res) => {
       });
     }
 
+    // Parse location if provided
+    let sessionLocation = undefined;
+    if (req.body.location) {
+      if (Array.isArray(req.body.location.coordinates) && req.body.location.coordinates.length === 2) {
+        sessionLocation = {
+          coordinates: req.body.location.coordinates,
+          radius: Number(req.body.location.radius) || 50,
+          room: req.body.location.room || req.body.room || null
+        };
+      } else if (typeof req.body.location.latitude === 'number' && typeof req.body.location.longitude === 'number') {
+        sessionLocation = {
+          coordinates: [req.body.location.longitude, req.body.location.latitude],
+          radius: Number(req.body.location.radius) || 50,
+          room: req.body.location.room || req.body.room || null
+        };
+      }
+    } else if (typeof req.body.latitude === 'number' && typeof req.body.longitude === 'number') {
+      sessionLocation = {
+        coordinates: [req.body.longitude, req.body.latitude],
+        radius: Number(req.body.radius) || 50,
+        room: req.body.room || null
+      };
+    }
+
     // Create session
     const session = new AttendanceSession({
       faculty: facultyId,
@@ -76,6 +110,7 @@ exports.createSession = async (req, res) => {
       semester: assignment.semester,
       division: assignment.division,
       batch: assignment.batch,
+      ...(sessionLocation && { location: sessionLocation }),
       createdBy: facultyId
     });
 
