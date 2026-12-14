@@ -3,10 +3,12 @@ require('dotenv').config();
 
 const express = require('express');
 const cors = require('cors');
-const path = require('path');
 const helmet = require('helmet');
 const mongoSanitize = require('express-mongo-sanitize');
 const hpp = require('hpp');
+const mongoose = require('mongoose');
+const config = require('./config');
+const { getRedisClient } = require('./config/redis');
 
 // Create Express app
 const app = express();
@@ -154,6 +156,29 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+app.get('/api/ready', async (req, res) => {
+  const checks = {
+    database: mongoose.connection.readyState === 1
+  };
+  const redisRequired = config.redis.enabled || config.env === 'production';
+
+  if (redisRequired) {
+    const redisClient = getRedisClient();
+    try {
+      checks.redis = Boolean(redisClient?.isReady) && (await redisClient.ping()) === 'PONG';
+    } catch {
+      checks.redis = false;
+    }
+  }
+
+  const ready = checks.database && (!redisRequired || checks.redis);
+  res.status(ready ? 200 : 503).json({
+    success: ready,
+    status: ready ? 'ready' : 'not_ready',
+    checks
+  });
+});
+
 // ==================== TEST ENDPOINTS (BEFORE ROUTES) ====================
 app.get('/api/auth/test', (req, res) => {
   res.json({
@@ -172,62 +197,9 @@ app.get('/api/test-cors', (req, res) => {
   });
 });
 
-// ==================== FACE ROUTES (ADD THIS SECTION) ====================
-// Face routes - add this before other routes
-try {
-  const faceRoutes = require('./routes/faceRoutes');
-  app.use('/api/face', faceRoutes);
-  console.log('✅ Face routes loaded');
-} catch (error) {
-  console.log('⚠️ Face routes not loaded, creating fallback...');
-  // Create fallback face routes
-  const express = require('express');
-  const faceRouter = express.Router();
-  
-  faceRouter.get('/status', (req, res) => {
-    res.json({
-      success: true,
-      message: 'Face recognition service is running (fallback)',
-      status: 'active',
-      timestamp: new Date().toISOString()
-    });
-  });
-  
-  faceRouter.post('/detect', (req, res) => {
-    res.json({
-      success: true,
-      message: 'Face detection endpoint (fallback)',
-      data: { facesDetected: 0 }
-    });
-  });
-  
-  faceRouter.post('/compare', (req, res) => {
-    res.json({
-      success: true,
-      message: 'Face comparison endpoint (fallback)',
-      data: { similarity: 0, match: false }
-    });
-  });
-  
-  faceRouter.post('/register', (req, res) => {
-    res.json({
-      success: true,
-      message: 'Face registration endpoint (fallback)',
-      data: { registered: false }
-    });
-  });
-  
-  faceRouter.post('/verify', (req, res) => {
-    res.json({
-      success: true,
-      message: 'Face verification endpoint (fallback)',
-      data: { verified: false }
-    });
-  });
-  
-  app.use('/api/face', faceRouter);
-  console.log('✅ Face routes fallback created');
-}
+const faceRoutes = require('./routes/faceRoutes');
+app.use('/api/face', faceRoutes);
+console.log('✅ Face routes loaded');
 
 // ==================== ROUTES CONFIGURATION ====================
 console.log('🔄 Loading routes...');
@@ -322,10 +294,6 @@ try {
 } catch (error) {
   console.log('⚠️ Leave management routes not loaded:', error.message);
 }
-
-// ==================== STATIC UI ====================
-const legacyUiRoot = path.resolve(__dirname, '../../frontend pages');
-app.use('/ui', express.static(legacyUiRoot));
 
 // ==================== BASIC ROUTES ====================
 // Root endpoint

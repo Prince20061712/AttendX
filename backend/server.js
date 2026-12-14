@@ -6,6 +6,7 @@ const config = require('./config');
 // Import the app from app.js
 const app = require('./app');
 const { getMongoUri } = require('./utils/mongoUri');
+const { connectRedis, closeRedis } = require('./config/redis');
 
 // ==================== DATABASE CONNECTION ====================
 const MONGODB_URI = getMongoUri();
@@ -80,8 +81,13 @@ const seedAdmin = async () => {
     const User = require('./models/User');
     const bcrypt = require('bcryptjs');
 
-    const adminEmail = process.env.ADMIN_EMAIL || config.security.defaultAdminEmail;
-    const adminPassword = process.env.ADMIN_PASSWORD || config.security.defaultAdminPassword;
+    const adminEmail = config.security.defaultAdminEmail?.trim();
+    const adminPassword = config.security.defaultAdminPassword;
+
+    if (!adminEmail || !adminPassword?.trim()) {
+      console.warn('Admin seeding skipped. Set DEFAULT_ADMIN_EMAIL and DEFAULT_ADMIN_PASSWORD to seed the system administrator.');
+      return null;
+    }
 
     // Check if admin already exists
     const existingAdmin = await User.findOne({
@@ -92,22 +98,11 @@ const seedAdmin = async () => {
 
     if (existingAdmin) {
       console.log('✅ Admin user already exists');
-      console.log('📧 Email:', adminEmail);
-      console.log('🔑 Password:', adminPassword);
-      console.log('👤 Role: Admin');
-
-      if (adminPassword === config.security.defaultAdminPassword) {
-        const isDefaultPassword = await existingAdmin.comparePassword(config.security.defaultAdminPassword);
-        if (isDefaultPassword) {
-          console.warn('⚠️  Admin is using default password. Please change it for security.');
-        }
-      }
-
       return existingAdmin;
     }
 
     // Create new admin user
-    console.log('👤 Creating default admin user...');
+    console.log('👤 Creating configured admin user...');
 
     const hashedPassword = await bcrypt.hash(adminPassword, 12);
     const adminUser = new User({
@@ -131,13 +126,7 @@ const seedAdmin = async () => {
     });
 
     await adminUser.save();
-    console.log('✅ Default admin user created successfully');
-    console.log('📋 ADMIN CREDENTIALS:');
-    console.log('   📧 Email:', adminEmail);
-    console.log('   🔑 Password:', adminPassword);
-    console.log('   👤 Role: Administrator');
-    console.log('   🆔 Employee ID: SYS-ADMIN-001');
-    console.log('⚠️  Please change the default password after first login!');
+    console.log('✅ Configured admin user created successfully');
 
     return adminUser;
 
@@ -145,24 +134,6 @@ const seedAdmin = async () => {
     console.error('❌ Error during admin seeding:', error);
     console.log('⚠️  Continuing server startup without admin seeding...');
     return null;
-  }
-};
-
-// Temporary fix for admin password
-const fixAdminPassword = async () => {
-  try {
-    const User = require('./models/User');
-    const bcrypt = require('bcryptjs');
-
-    const admin = await User.findOne({ email: config.security.defaultAdminEmail });
-    if (admin && !admin.password) {
-      console.log('🔄 Fixing admin password...');
-      admin.password = await bcrypt.hash(config.security.defaultAdminPassword, 12);
-      await admin.save();
-      console.log('✅ Admin password fixed');
-    }
-  } catch (error) {
-    console.error('❌ Error fixing admin password:', error);
   }
 };
 
@@ -369,14 +340,9 @@ const seedSampleData = async () => {
 
     console.log('✅ Sample student users seeded');
 
-    // Display all credentials in a nice summary
-    console.log('\n📋 ALL SEEDED CREDENTIALS SUMMARY:');
+    // Display sample account details
+    console.log('\n📋 SEEDED SAMPLE ACCOUNTS:');
     console.log('================================');
-    console.log('👤 ADMINISTRATOR:');
-    console.log('   📧 princegupta09372@gmail.com');
-    console.log('   🔑 Admin123@');
-    console.log('   👤 Role: Administrator');
-    console.log('   🆔 Employee ID: SYS-ADMIN-001');
 
     console.log('\n👨‍🏫 FACULTY USERS:');
     facultyUsers.forEach(faculty => {
@@ -413,19 +379,22 @@ const startServer = async () => {
     console.log('🚀 Starting Smart Attendance System Server...');
     console.log('📋 Initialization Steps:');
     console.log('   1. 🔌 Connect to MongoDB');
-    console.log('   2. 👤 Seed admin user');
-    console.log('   3. 📚 Seed sample data (development only)');
-    console.log('   4. 🌐 Start HTTP server');
+    console.log('   2. 🔌 Connect to Redis when required');
+    console.log('   3. 👤 Seed admin user');
+    console.log('   4. 📚 Seed sample data (development only)');
+    console.log('   5. 🌐 Start HTTP server');
     console.log('='.repeat(50));
 
     // Step 1: Connect to database
     await connectDatabase();
 
-    // Step 2: Fix admin password and seed admin user
-    await fixAdminPassword();
+    // Step 2: Require Redis before serving traffic when it is configured or in production.
+    await connectRedis();
+
+    // Step 3: Seed admin user when its credentials are configured
     await seedAdmin();
 
-    // Step 3: Seed sample data (development only)
+    // Step 4: Seed sample data (development only)
     if (process.env.NODE_ENV === 'development') {
       // await seedSampleData();
       console.log('📝 Sample data seeding skipped');
@@ -484,14 +453,9 @@ const startServer = async () => {
       console.log('   GET     /api/status            - API Status');
       console.log('='.repeat(50));
 
-      // Display credentials prominently
-      console.log('\n🔐 LOGIN CREDENTIALS:');
+      // Display sample faculty and student logins
+      console.log('\n🔐 SAMPLE FACULTY & STUDENT LOGINS:');
       console.log('==================');
-      console.log('👤 ADMIN:');
-      console.log('   📧 Email: princegupta09372@gmail.com');
-      console.log('   🔑 Password: Admin123@');
-      console.log('   🆔 Employee ID: SYS-ADMIN-001');
-
       console.log('\n👨‍🏫 FACULTY:');
       console.log('   📧 Email: faculty.cs@example.com');
       console.log('   🔑 Password: Faculty123@');
@@ -511,7 +475,7 @@ const startServer = async () => {
 
       // Security notice
       console.log('🔒 Security Notice:');
-      console.log('   • Change default admin password after first login');
+      console.log('   • Configure administrator credentials using DEFAULT_ADMIN_EMAIL and DEFAULT_ADMIN_PASSWORD');
       console.log('   • Use strong passwords in production');
       console.log('   • Enable Redis for session storage in production');
       console.log('   • Configure proper CORS origins for your domain');
@@ -545,6 +509,8 @@ const setupGracefulShutdown = (server) => {
         await mongoose.connection.close(false);
         console.log('✅ MongoDB connection closed');
       }
+      await closeRedis();
+      console.log('✅ Redis connection closed');
 
       console.log('🎯 Server shutdown completed');
       process.exit(0);

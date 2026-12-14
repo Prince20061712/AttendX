@@ -99,7 +99,7 @@ router.post('/check-face-registration', async (req, res) => {
       });
     }
 
-    const hasFaceRegistered = user.faceData?.isRegistered || false;
+    const hasFaceRegistered = user.faceRegistered === true;
     
     res.json({
       success: true,
@@ -142,7 +142,7 @@ router.post('/check-login-type', async (req, res) => {
     }
     
     const hasPassword = !!user.password;
-    const hasFaceRegistered = user.faceData?.isRegistered || false;
+    const hasFaceRegistered = user.faceRegistered === true;
     
     let loginType = 'unknown';
     if (hasPassword && hasFaceRegistered) {
@@ -169,51 +169,6 @@ router.post('/check-login-type', async (req, res) => {
       loginType: 'unknown',
       hasFaceRegistered: false,
       hasPassword: false
-    });
-  }
-});
-
-// Register face
-router.post('/register-face', async (req, res) => {
-  try {
-    const { userId, faceData } = req.body;
-    
-    if (!userId || !faceData) {
-      return res.status(400).json({
-        success: false,
-        message: 'User ID and face data are required'
-      });
-    }
-
-    const user = await User.findOne({ email: userId.toLowerCase() });
-    
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: 'User not found'
-      });
-    }
-
-    user.faceData = {
-      isRegistered: true,
-      registeredAt: new Date(),
-      faceId: `face_${user._id}_${Date.now()}`,
-      descriptor: faceData
-    };
-
-    await user.save();
-
-    res.json({
-      success: true,
-      message: 'Face registered successfully',
-      faceId: user.faceData.faceId
-    });
-
-  } catch (error) {
-    console.error('❌ Face registration error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Error registering face'
     });
   }
 });

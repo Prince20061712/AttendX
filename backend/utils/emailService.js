@@ -150,6 +150,44 @@ const sendPasswordResetEmail = async (to, name, token) => {
   });
 };
 
+const sendRegistrationInviteEmail = async (to, name, role) => {
+  const inviteUrl = new URL('/register', CLIENT_URL);
+  inviteUrl.searchParams.set('email', to);
+  inviteUrl.searchParams.set('role', role);
+  const safeName = String(name || 'there').replace(/[&<>"']/g, character => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[character]);
+  const safeEmail = String(to).replace(/[&<>"']/g, character => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[character]);
+  const html = baseTemplate(`
+    <div class="body">
+      <h2>You're invited to AttendX</h2>
+      <p>Hi <strong>${safeName}</strong>,</p>
+      <p>An administrator has invited you to register as a <strong>${role}</strong>. Use the institutional email address below to complete your account setup.</p>
+      <div class="info-box"><p>${safeEmail}</p></div>
+      <center><a href="${inviteUrl.toString()}" class="btn">Complete registration</a></center>
+      <p>If you weren't expecting this invitation, you can ignore this email.</p>
+    </div>
+    <div class="footer"><p>© ${new Date().getFullYear()} AttendX. All rights reserved.</p></div>
+  `);
+
+  return getTransporter().sendMail({
+    from: FROM_EMAIL,
+    to,
+    subject: "You're invited to register for AttendX",
+    html
+  });
+};
+
 // ── Send Defaulter Low Attendance Warning Email ──────────────────────────
 const sendDefaulterWarningEmail = async ({ to, studentName, subjectName, percentage, level = 'WARNING', guardianEmail }) => {
   const isCritical = level === 'CRITICAL' || percentage < 60;
@@ -222,6 +260,7 @@ const verifyConnection = async () => {
 module.exports = { 
   sendVerificationEmail, 
   sendPasswordResetEmail, 
+  sendRegistrationInviteEmail,
   sendDefaulterWarningEmail, 
   verifyConnection 
 };

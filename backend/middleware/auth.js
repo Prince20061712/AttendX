@@ -182,28 +182,21 @@ const requireStudent = authorizeRoles('student');
 const requireFacultyOrAdmin = authorizeRoles('faculty', 'admin');
 
 // Token blacklisting function
-const blacklistToken = (token) => {
+const blacklistToken = async (token) => {
   if (!token) return;
-  
-  // Add to in-memory blacklist
+
+  const decoded = jwt.decode(token);
+  const ttlSeconds = decoded && decoded.exp ? Math.max(1, decoded.exp - Math.floor(Date.now() / 1000)) : 86400;
+  await cacheStore.blacklistToken(token, ttlSeconds);
   tokenBlacklist.add(token);
-  
-  // Add to distributed Redis blacklist with TTL
-  try {
-    const decoded = jwt.decode(token);
-    const ttlSeconds = decoded && decoded.exp ? Math.max(1, decoded.exp - Math.floor(Date.now() / 1000)) : 86400;
-    cacheStore.blacklistToken(token, ttlSeconds).catch(() => {});
-    
-    if (decoded && decoded.exp) {
-      const ttl = decoded.exp * 1000 - Date.now();
-      if (ttl > 0) {
-        setTimeout(() => {
-          tokenBlacklist.delete(token);
-        }, ttl);
-      }
+
+  if (decoded && decoded.exp) {
+    const ttl = decoded.exp * 1000 - Date.now();
+    if (ttl > 0) {
+      setTimeout(() => {
+        tokenBlacklist.delete(token);
+      }, ttl);
     }
-  } catch (error) {
-    console.error('Error setting token blacklist TTL:', error);
   }
 };
 

@@ -49,9 +49,8 @@ const config = {
     accountLockoutTime: process.env.ACCOUNT_LOCKOUT_TIME || '15m',
     rateLimitWindowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 900000,
     rateLimitMaxRequests: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 100,
-    defaultUserPassword: process.env.DEFAULT_USER_PASSWORD || 'Welcome@123',
-    defaultAdminEmail: process.env.DEFAULT_ADMIN_EMAIL || 'princegupta09372@gmail.com',
-    defaultAdminPassword: process.env.DEFAULT_ADMIN_PASSWORD || 'Admin123@'
+    defaultAdminEmail: process.env.DEFAULT_ADMIN_EMAIL,
+    defaultAdminPassword: process.env.DEFAULT_ADMIN_PASSWORD
   },
 
   // Application Settings
@@ -94,20 +93,26 @@ const config = {
   }
 };
 
-// Validation for required environment variables
-const requiredEnvVars = ['JWT_SECRET', 'JWT_REFRESH_SECRET'];
-const missingEnvVars = requiredEnvVars.filter(envVar => !process.env[envVar]);
+// JWTs must never be signed or verified with a development fallback secret.
+const requiredJwtEnvVars = ['JWT_SECRET', 'JWT_REFRESH_SECRET'];
+const missingJwtEnvVars = requiredJwtEnvVars.filter(envVar => !process.env[envVar]?.trim());
+
+if (config.env !== 'test' && missingJwtEnvVars.length > 0) {
+  throw new Error(`Missing required environment variables: ${missingJwtEnvVars.join(', ')}`);
+}
+
+const missingEnvVars = [];
 
 if (!process.env.MONGODB_URI && !process.env.MONGODB_LOCAL_URI) {
   missingEnvVars.push('MONGODB_URI or MONGODB_LOCAL_URI');
 }
 
 if (missingEnvVars.length > 0) {
-  console.error('❌ Missing required environment variables:', missingEnvVars);
   if (config.env === 'production') {
+    console.error('❌ Missing required environment variables:', missingEnvVars);
     process.exit(1);
   } else {
-    console.warn('⚠️  Running in development mode with missing environment variables');
+    console.warn(`⚠️  Missing environment variables for ${config.env}:`, missingEnvVars);
   }
 }
 

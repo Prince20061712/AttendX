@@ -475,7 +475,7 @@ describe('AttendX Authentication Quality & Robustness Suite', () => {
     test('should block request with expired token structure', async () => {
       const expiredToken = jwt.sign(
         { userId: adminUser._id, role: 'admin' },
-        process.env.JWT_SECRET || 'fallback_secret_key_development',
+        process.env.JWT_SECRET,
         { expiresIn: '0s' } // Expired instantly
       );
 

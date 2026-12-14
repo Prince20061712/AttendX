@@ -6,8 +6,12 @@ const config = require('../config');
 
 const seedAdminUser = async () => {
   try {
-    const adminEmail = config.security?.defaultAdminEmail || 'princegupta09372@gmail.com';
-    const adminPassword = config.security?.defaultAdminPassword || 'Admin123@';
+    const adminEmail = config.security?.defaultAdminEmail?.trim();
+    const adminPassword = config.security?.defaultAdminPassword;
+
+    if (!adminEmail || !adminPassword?.trim()) {
+      throw new Error('DEFAULT_ADMIN_EMAIL and DEFAULT_ADMIN_PASSWORD are required to seed the system administrator.');
+    }
 
     console.log('🌱 Starting admin user seeding...');
 
@@ -15,7 +19,7 @@ const seedAdminUser = async () => {
     const existingAdmin = await User.findOne({ email: adminEmail, role: 'admin' });
     
     if (existingAdmin) {
-      console.log('✅ Admin user already exists:', adminEmail);
+      console.log('✅ Admin user already exists');
       
       // FIXED: Set the password as PLAIN TEXT - let the User model hash it
       existingAdmin.password = adminPassword; // Plain text - will be hashed by pre-save
@@ -61,7 +65,6 @@ const seedAdminUser = async () => {
     const verifyAdmin = await User.findOne({ email: adminEmail }).select('+password');
     if (verifyAdmin) {
       console.log('🔍 Verifying admin setup:');
-      console.log('📧 Email:', verifyAdmin.email);
       console.log('🔐 Password is hashed:', verifyAdmin.password.startsWith('$2'));
       console.log('🔐 Hash length:', verifyAdmin.password.length);
       
@@ -83,11 +86,7 @@ const seedAdminUser = async () => {
       }
     }
 
-    console.log('\n🔑 Admin Login Credentials:');
-    console.log('📧 Email:', adminEmail);
-    console.log('🔐 Password:', adminPassword);
-    console.log('👤 Role: Admin (System Administrator)');
-    console.log('✅ Admin seeding completed successfully\n');
+    console.log('✅ Admin seeding completed successfully');
 
     return { success: true, email: adminEmail };
   } catch (error) {
@@ -138,7 +137,7 @@ module.exports.seedSampleUsers = async () => {
       faculty.profile.employeeId = faculty.profile.employeeId || 'EMP-1001';
       faculty.profile.department = faculty.profile.department || 'Computer Science';
       await faculty.save();
-      console.log('✅ Faculty credentials updated:', faculty.email, 'id:', faculty._id.toString(), 'password:', facultyPassword);
+      console.log('✅ Faculty credentials updated:', faculty.email, 'id:', faculty._id.toString());
     } else {
       const newFaculty = new User({
         email: facultyEmail,
@@ -156,7 +155,7 @@ module.exports.seedSampleUsers = async () => {
         metadata: { registrationIp: 'system-seed' }
       });
       await newFaculty.save();
-      console.log('✅ Sample faculty user created:', facultyEmail, 'id:', newFaculty._id.toString(), 'password:', facultyPassword);
+      console.log('✅ Sample faculty user created:', facultyEmail, 'id:', newFaculty._id.toString());
     }
 
     // Student
@@ -179,17 +178,13 @@ module.exports.seedSampleUsers = async () => {
         student.profile.branch = branchDoc._id;
       }
       student.profile.semester = student.profile.semester || 1;
+      student.faceDescriptor = undefined;
+      student.faceRegistered = false;
+      student.faceRegistrationDate = undefined;
+      student.faceRegistrationCount = 0;
+      student.faceData = { isRegistered: false };
       await student.save();
-      console.log('✅ Student credentials updated:', student.email, 'id:', student._id.toString(), 'password:', studentPassword);
-      // Add mock face data for development
-      student.faceRegistered = true;
-      student.faceData = { 
-        descriptor: Array(128).fill(0).map(() => Math.random()), // Mock 128-dim descriptor
-        quality: 'HIGH',
-        timestamp: new Date(),
-        registrationId: student._id.toString()
-      };
-      await student.save();
+      console.log('✅ Student credentials updated:', student.email, 'id:', student._id.toString());
     } else {
       const newStudent = new User({
         email: studentEmail,
@@ -199,13 +194,6 @@ module.exports.seedSampleUsers = async () => {
         isActive: true,
         isPending: false,
         isVerified: true,
-        faceRegistered: true, // Mark face as registered
-        faceData: {
-          descriptor: Array(128).fill(0).map(() => Math.random()), // Mock 128-dim descriptor
-          quality: 'HIGH',
-          timestamp: new Date(),
-          registrationId: 'system-seed'
-        },
         profile: {
           fullName: 'Sample Student',
           rollNumber: 'ROLL1001',
@@ -216,7 +204,7 @@ module.exports.seedSampleUsers = async () => {
         metadata: { registrationIp: 'system-seed' }
       });
       await newStudent.save();
-      console.log('✅ Sample student user created:', studentEmail, 'id:', newStudent._id.toString(), 'password:', studentPassword);
+      console.log('✅ Sample student user created:', studentEmail, 'id:', newStudent._id.toString());
     }
 
     console.log('🌱 Sample users seeding completed');
