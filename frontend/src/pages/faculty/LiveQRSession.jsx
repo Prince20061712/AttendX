@@ -55,8 +55,8 @@ export function LiveQRSession() {
         const res = await api.get(`/faculty/sessions/${sessionId}/monitor`);
         if (res.success && res.data) {
           setSession(res.data.session);
-          setAttendeeCount(res.data.stats?.presentCount || 0);
-          setExpectedCount(res.data.stats?.expectedCount || 0);
+          setAttendeeCount(res.data.summary?.present || 0);
+          setExpectedCount(res.data.summary?.expected || 0);
         }
         await fetchQRChallenge();
       } catch (err) {
@@ -82,8 +82,8 @@ export function LiveQRSession() {
       try {
         const res = await api.get(`/faculty/sessions/${sessionId}/monitor`);
         if (res.success && res.data) {
-          setAttendeeCount(res.data.stats?.presentCount || 0);
-          setExpectedCount(res.data.stats?.expectedCount || 0);
+          setAttendeeCount(res.data.summary?.present || 0);
+          setExpectedCount(res.data.summary?.expected || 0);
           if (res.data.session?.status === 'ENDED' || res.data.session?.status === 'FINALIZED') {
             setSession(res.data.session);
           }

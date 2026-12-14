@@ -9,8 +9,6 @@ import {
   Layers, 
   ShieldCheck, 
   Activity, 
-  Server, 
-  Smartphone, 
   FileText, 
   RefreshCw,
   Send,
@@ -24,51 +22,55 @@ import {
 
 export function AdminDashboard() {
   const { user } = useAuth();
-  const [stats, setStats] = useState({
-    totalUsers: 0,
-    totalStudents: 0,
-    totalFaculty: 0,
-    activeSessions: 0,
-    systemUptime: '99.98%'
-  });
+  const [stats, setStats] = useState(null);
+  const [branchStats, setBranchStats] = useState([]);
+  const [weeklyTrend, setWeeklyTrend] = useState([]);
+  const [recentActivities, setRecentActivities] = useState([]);
   const [corrections, setCorrections] = useState([]);
   const [leaves, setLeaves] = useState([]);
   const [loading, setLoading] = useState(true);
   const [dispatching, setDispatching] = useState(false);
+  const [dashboardError, setDashboardError] = useState('');
 
   const fetchAdminStats = async () => {
+    setLoading(true);
+    setDashboardError('');
     try {
       const [dashRes, corrRes, leaveRes] = await Promise.all([
-        api.get('/admin/dashboard').catch(() => ({ data: {} })),
-        api.get('/attendance/corrections?status=PENDING').catch(() => ({ data: [] })),
-        api.get('/leave/requests?status=PENDING').catch(() => ({ data: [] }))
+        api.get('/admin/dashboard'),
+        api.get('/attendance/corrections?status=PENDING'),
+        api.get('/leave/requests?status=PENDING')
       ]);
 
-      if (dashRes.success && dashRes.data) {
-        const dStats = dashRes.data.stats || dashRes.data;
-        setStats({
-          totalUsers: dStats.totalUsers ?? dashRes.data.totalUsers ?? 142,
-          totalStudents: dStats.students ?? dStats.totalStudents ?? 128,
-          totalFaculty: dStats.faculty ?? dStats.totalFaculty ?? 14,
-          activeSessions: dStats.activeSessions ?? dashRes.data.activeSessions ?? 3,
-          systemUptime: '99.98%'
-        });
+      if (!dashRes.success || !dashRes.data?.stats) {
+        throw new Error(dashRes.message || 'Dashboard data is unavailable.');
       }
-      if (corrRes.success && corrRes.data) {
-        setCorrections(corrRes.data);
+      if (!corrRes.success || !leaveRes.success) {
+        throw new Error(corrRes.message || leaveRes.message || 'Unable to load pending requests.');
       }
-      if (leaveRes.success && leaveRes.data) {
-        setLeaves(leaveRes.data);
-      }
+
+      const getList = response => {
+        const list = Array.isArray(response.data) ? response.data : response.data?.data;
+        if (!Array.isArray(list)) {
+          throw new Error('The server returned an invalid dashboard list.');
+        }
+        return list;
+      };
+
+      setStats(dashRes.data.stats);
+      setBranchStats(Array.isArray(dashRes.data.branchStats) ? dashRes.data.branchStats : []);
+      setWeeklyTrend(Array.isArray(dashRes.data.weeklyTrend) ? dashRes.data.weeklyTrend : []);
+      setRecentActivities(Array.isArray(dashRes.data.recentActivities) ? dashRes.data.recentActivities : []);
+      setCorrections(getList(corrRes));
+      setLeaves(getList(leaveRes));
     } catch (err) {
-      console.warn('Fallback admin stats:', err);
-      setStats({
-        totalUsers: 142,
-        totalStudents: 128,
-        totalFaculty: 14,
-        activeSessions: 3,
-        systemUptime: '99.98%'
-      });
+      setStats(null);
+      setBranchStats([]);
+      setWeeklyTrend([]);
+      setRecentActivities([]);
+      setCorrections([]);
+      setLeaves([]);
+      setDashboardError(err.message || 'Unable to load dashboard data.');
     } finally {
       setLoading(false);
     }
@@ -130,24 +132,24 @@ export function AdminDashboard() {
       heroMetrics={[
         {
           label: 'Enrolled Users',
-          value: stats.totalUsers.toString(),
-          sublabel: `${stats.totalStudents} Students • ${stats.totalFaculty} Faculty`,
-          badge: 'RBAC Governed',
+          value: loading ? '…' : String(stats?.totalUsers ?? 0),
+          sublabel: `${stats?.totalStudents ?? 0} Students • ${stats?.totalFaculty ?? 0} Faculty`,
+          badge: 'Active accounts',
           icon: Users
         },
         {
           label: 'Active Broadcasts',
-          value: stats.activeSessions.toString(),
-          sublabel: 'Concurrent lecture halls',
-          badge: 'Live Session Telemetry',
+          value: loading ? '…' : String(stats?.activeSessions ?? 0),
+          sublabel: 'Currently active attendance sessions',
+          badge: 'Live session count',
           icon: Radio
         },
         {
-          label: 'System Availability',
-          value: stats.systemUptime,
-          sublabel: 'Zero downtime SLA',
-          badge: 'High Reliability',
-          icon: Server
+          label: 'Attendance Rate',
+          value: loading ? '…' : `${stats?.attendanceRate ?? 0}%`,
+          sublabel: `${stats?.expectedAttendance ?? 0} expected marks in active sessions`,
+          badge: 'Active sessions',
+          icon: Activity
         }
       ]}
       actions={
@@ -163,40 +165,118 @@ export function AdminDashboard() {
           </button>
           <button
             onClick={fetchAdminStats}
+            disabled={loading}
             className="btn-secondary text-xs flex items-center gap-1.5"
           >
             <RefreshCw className="w-4 h-4" />
-            Refresh Telemetry
+            {loading ? 'Refreshing...' : 'Refresh Telemetry'}
           </button>
         </div>
       }
     >
       <div className="space-y-8">
+        {dashboardError && (
+          <div role="alert" className="rounded-2xl border border-error/30 bg-error-container p-4 text-sm text-on-error-container flex flex-wrap items-center justify-between gap-3">
+            <span>{dashboardError}</span>
+            <button onClick={fetchAdminStats} disabled={loading} className="font-bold underline disabled:opacity-60">
+              Retry
+            </button>
+          </div>
+        )}
+
         {/* Metric Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatDisplay
             label="Enrolled Users"
-            value={stats.totalUsers}
+            value={loading ? '…' : (stats?.totalUsers ?? 0)}
             unit="Accounts"
             icon={Users}
           />
           <StatDisplay
             label="Active Broadcasts"
-            value={stats.activeSessions}
+            value={loading ? '…' : (stats?.activeSessions ?? 0)}
             unit="Rooms"
             icon={Activity}
           />
           <StatDisplay
-            label="Trusted Devices"
-            value={stats.totalStudents}
-            unit="Hardware"
-            icon={Smartphone}
+            label="Attendance Marks Today"
+            value={loading ? '…' : (stats?.todayAttendance ?? 0)}
+            unit="Records"
+            icon={CheckCircle2}
           />
           <StatDisplay
-            label="System Uptime"
-            value={stats.systemUptime}
-            icon={Server}
+            label="Active Branches"
+            value={loading ? '…' : (stats?.totalBranches ?? 0)}
+            unit="Branches"
+            icon={Layers}
           />
+        </div>
+
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <section className="card-white p-6 shadow-card border border-surface-container-high/60">
+            <h3 className="font-bold text-primary">Attendance records this week</h3>
+            <p className="text-xs text-on-surface-variant mt-1">Records by marked date (UTC)</p>
+            {weeklyTrend.length === 0 ? (
+              <p className="mt-6 text-sm text-on-surface-variant">No attendance records for this period.</p>
+            ) : (
+              <div className="mt-5 space-y-3">
+                {weeklyTrend.map(day => {
+                  const peak = Math.max(1, ...weeklyTrend.map(item => item.attendance));
+                  return (
+                    <div key={day.date} className="grid grid-cols-[2.5rem_1fr_2rem] items-center gap-3 text-xs">
+                      <span className="text-on-surface-variant">{day.day}</span>
+                      <div className="h-2 rounded-full bg-surface-container-high overflow-hidden">
+                        <div className="h-full rounded-full bg-primary" style={{ width: `${(day.attendance / peak) * 100}%` }} />
+                      </div>
+                      <span className="text-right font-semibold text-primary">{day.attendance}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          <section className="card-white p-6 shadow-card border border-surface-container-high/60">
+            <h3 className="font-bold text-primary">Branch comparison</h3>
+            <p className="text-xs text-on-surface-variant mt-1">Attendance in currently active sessions</p>
+            {branchStats.length === 0 ? (
+              <p className="mt-6 text-sm text-on-surface-variant">No active branches or session data.</p>
+            ) : (
+              <div className="mt-5 space-y-4">
+                {branchStats.map(branch => (
+                  <div key={branch.code || branch.branch}>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-primary">{branch.branch}</span>
+                      <span className="text-on-surface-variant">{branch.attendancePercentage}% · {branch.studentCount} students</span>
+                    </div>
+                    <div className="mt-2 h-2 rounded-full bg-surface-container-high overflow-hidden">
+                      <div className="h-full rounded-full bg-secondary" style={{ width: `${Math.min(100, branch.attendancePercentage)}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="card-white p-6 shadow-card border border-surface-container-high/60">
+            <h3 className="font-bold text-primary">Recent activity</h3>
+            <p className="text-xs text-on-surface-variant mt-1">Latest audit log entries</p>
+            {recentActivities.length === 0 ? (
+              <p className="mt-6 text-sm text-on-surface-variant">No recent activity has been recorded.</p>
+            ) : (
+              <ul className="mt-4 space-y-3">
+                {recentActivities.map(activity => (
+                  <li key={activity.id} className="border-b border-surface-container-high pb-3 last:border-0">
+                    <p className="text-xs font-semibold text-primary">{activity.action}</p>
+                    <p className="text-xs text-on-surface-variant">{activity.actor} · {activity.entityType || 'System'}</p>
+                    <time className="text-[11px] text-outline" dateTime={activity.time}>
+                      {activity.time ? new Date(activity.time).toLocaleString() : ''}
+                    </time>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </div>
 
         {/* Administration Modules Tray */}
@@ -232,7 +312,7 @@ export function AdminDashboard() {
                 <span className="flex items-center gap-1.5 text-emerald-700">
                   <span className="w-2 h-2 rounded-full bg-emerald-600"></span> Active
                 </span>
-                <span>{stats.totalUsers} Total</span>
+                <span>{loading ? '…' : (stats?.totalUsers ?? 0)} Total</span>
               </div>
             </div>
 
@@ -254,7 +334,7 @@ export function AdminDashboard() {
                 <span className="flex items-center gap-1.5 text-secondary">
                   <span className="w-2 h-2 rounded-full bg-secondary"></span> Synchronized
                 </span>
-                <span>4 Depts</span>
+                <span>{loading ? '…' : (stats?.totalDepartments ?? 0)} Active departments</span>
               </div>
             </div>
 
@@ -273,10 +353,8 @@ export function AdminDashboard() {
                 </p>
               </div>
               <div className="mt-5 pt-3 border-t border-surface-container-high flex justify-between items-center text-xs font-semibold text-primary">
-                <span className="flex items-center gap-1.5 text-emerald-700">
-                  <span className="w-2 h-2 rounded-full bg-emerald-600"></span> L4 Triad
-                </span>
-                <span>0 Breaches</span>
+                <span className="text-on-surface-variant">Latest audit events</span>
+                <span>{recentActivities.length}</span>
               </div>
             </div>
           </div>
@@ -418,19 +496,6 @@ export function AdminDashboard() {
           </div>
         </div>
 
-        {/* Security Posture Summary Bar */}
-        <div className="card-white p-5 shadow-card border border-surface-container-high/60 flex flex-wrap items-center justify-between gap-4 text-xs font-semibold text-primary">
-          <div className="flex items-center gap-2.5">
-            <span className="w-3 h-3 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Anti-Proxy Triad: <strong className="text-primary font-bold">Active & Enforced (Dynamic QR + 128-d Biometrics + GPS Geofence)</strong></span>
-          </div>
-
-          <div className="flex items-center gap-3 text-on-surface-variant">
-            <span>Redis Session Cache: <strong className="text-primary">Online</strong></span>
-            <span>•</span>
-            <span>ACID Transactions: <strong className="text-primary">Replica Set Ready</strong></span>
-          </div>
-        </div>
       </div>
     </ChassisLayout>
   );

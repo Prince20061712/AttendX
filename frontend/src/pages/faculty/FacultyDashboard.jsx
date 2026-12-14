@@ -7,17 +7,16 @@ import { api } from '../../services/api';
 import { 
   Play, 
   QrCode, 
-  Users, 
   Clock, 
   MapPin, 
   BookOpen, 
-  Compass,
-  ArrowRight,
   Plus,
   X,
   Radio,
   Eye
 } from 'lucide-react';
+
+const LOCATION_REQUIRED_MESSAGE = 'Location is required to start a geofenced session. Enable location services and browser permission, then retry.';
 
 export function FacultyDashboard() {
   const { user } = useAuth();
@@ -26,32 +25,73 @@ export function FacultyDashboard() {
   const [subjects, setSubjects] = useState([]);
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [dashboardError, setDashboardError] = useState('');
 
   const [showStartModal, setShowStartModal] = useState(false);
   const [selectedSubject, setSelectedSubject] = useState('');
   const [room, setRoom] = useState('LH-101');
   const [starting, setStarting] = useState(false);
   const [gpsLocation, setGpsLocation] = useState(null);
+  const [gpsStatus, setGpsStatus] = useState('Acquiring location...');
+  const [gpsError, setGpsError] = useState('');
+
+  const requestGpsLocation = () => {
+    setGpsLocation(null);
+    setGpsError('');
+    setGpsStatus('Acquiring location...');
+
+    if (!navigator.geolocation) {
+      setGpsStatus('GPS unavailable');
+      setGpsError('This browser does not support location services. Enable location services in a supported browser to continue.');
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        setGpsLocation({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+        setGpsStatus('Location acquired');
+      },
+      () => {
+        setGpsStatus('Location required');
+        setGpsError(LOCATION_REQUIRED_MESSAGE);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
 
   const fetchFacultyData = async () => {
+    setLoading(true);
+    setDashboardError('');
     try {
       const [subRes, sessRes] = await Promise.all([
-        api.get('/faculty/subjects').catch(() => ({ data: [] })),
-        api.get('/faculty/sessions').catch(() => ({ data: [] }))
+        api.get('/faculty/subjects'),
+        api.get('/faculty/sessions')
       ]);
 
-      if (subRes.success && subRes.data) {
-        setSubjects(subRes.data.subjects || subRes.data || []);
+      if (!subRes.success || !sessRes.success) {
+        throw new Error(subRes.message || sessRes.message || 'Unable to load faculty workspace data.');
       }
-      if (sessRes.success && sessRes.data) {
-        setSessions(sessRes.data.sessions || sessRes.data || []);
+      const assignedSubjects = Array.isArray(subRes.data) ? subRes.data : subRes.data?.subjects;
+      const facultySessions = sessRes.data?.sessions || sessRes.data;
+      if (!Array.isArray(assignedSubjects) || !Array.isArray(facultySessions)) {
+        throw new Error('The server returned invalid faculty workspace data.');
       }
+      setSubjects(assignedSubjects.map(assignment => {
+        const subject = assignment.subject || assignment;
+        const branch = assignment.branch;
+        return {
+          ...assignment,
+          name: subject.name || assignment.subjectName || 'Unnamed subject',
+          code: subject.code || assignment.subjectCode || '—',
+          branch: typeof branch === 'object' ? branch?.name || branch?.code || '—' : branch || '—',
+          semester: assignment.semester || subject.semester || null
+        };
+      }));
+      setSessions(facultySessions);
     } catch (err) {
-      console.warn('Fallback faculty data:', err);
-      setSubjects([
-        { _id: 'sub_1', name: 'Software Engineering', code: 'CS-401', branch: 'CSE', semester: 6 },
-        { _id: 'sub_2', name: 'Cloud Computing & DevOps', code: 'CS-404', branch: 'CSE', semester: 6 }
-      ]);
+      setSubjects([]);
+      setSessions([]);
+      setDashboardError(err.message || 'Unable to load faculty workspace data.');
     } finally {
       setLoading(false);
     }
@@ -59,12 +99,7 @@ export function FacultyDashboard() {
 
   useEffect(() => {
     fetchFacultyData();
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        pos => setGpsLocation({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }),
-        () => setGpsLocation({ latitude: 28.6139, longitude: 77.2090 })
-      );
-    }
+    requestGpsLocation();
   }, []);
 
   const handleStartSession = async (e) => {
@@ -73,13 +108,17 @@ export function FacultyDashboard() {
       alert('Please select a subject to initiate attendance');
       return;
     }
+    if (!gpsLocation) {
+      setGpsError(gpsError || LOCATION_REQUIRED_MESSAGE);
+      return;
+    }
 
     try {
       setStarting(true);
       const payload = {
         subjectId: selectedSubject,
         room: room || 'Classroom',
-        location: gpsLocation || { latitude: 28.6139, longitude: 77.2090 },
+        location: gpsLocation,
         radius: 50
       };
 
@@ -101,33 +140,34 @@ export function FacultyDashboard() {
   return (
     <ChassisLayout
       title={`Faculty Workspace`}
-      subtitle={`Employee ID: ${user?.employeeId || 'FAC-1029'} • Department of Computer Science`}
+      subtitle={user?.employeeId ? `Employee ID: ${user.employeeId}` : 'Attendance and teaching assignments'}
       heroMetrics={[
         {
           label: 'Active Broadcasts',
-          value: activeSessions.length.toString(),
+          value: loading ? '…' : activeSessions.length.toString(),
           sublabel: activeSessions.length > 0 ? 'Live in progress' : 'No active sessions',
           badge: activeSessions.length > 0 ? 'Broadcasting Now' : 'Standby',
           icon: Radio
         },
         {
           label: 'Assigned Courses',
-          value: subjects.length.toString(),
+          value: loading ? '…' : subjects.length.toString(),
           sublabel: 'Curriculum modules',
           badge: 'Verified Allocation',
           icon: BookOpen
         },
         {
-          label: 'Registered Students',
-          value: '142',
-          sublabel: 'Across all active divisions',
-          badge: 'Hardware Attested',
-          icon: Users
+          label: 'Recorded Sessions',
+          value: loading ? '…' : sessions.length.toString(),
+          sublabel: 'Sessions in your attendance history',
+          badge: 'From session records',
+          icon: Clock
         }
       ]}
       actions={
         <button
           onClick={() => setShowStartModal(true)}
+          disabled={loading || subjects.length === 0}
           className="btn-primary text-xs flex items-center gap-2"
         >
           <Play className="w-4 h-4" />
@@ -136,6 +176,15 @@ export function FacultyDashboard() {
       }
     >
       <div className="space-y-8">
+        {dashboardError && (
+          <div role="alert" className="rounded-2xl border border-error/30 bg-error-container p-4 text-sm text-on-error-container flex flex-wrap items-center justify-between gap-3">
+            <span>{dashboardError}</span>
+            <button onClick={fetchFacultyData} disabled={loading} className="font-bold underline disabled:opacity-60">
+              Retry
+            </button>
+          </div>
+        )}
+
         {/* Active Broadcasts Callout Banner */}
         {activeSessions.length > 0 && (
           <div className="card-periwinkle p-6 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-6 shadow-hero">
@@ -179,6 +228,7 @@ export function FacultyDashboard() {
             </div>
             <button
               onClick={() => setShowStartModal(true)}
+              disabled={loading || subjects.length === 0}
               className="btn-secondary text-xs flex items-center gap-1.5"
             >
               <Plus className="w-3.5 h-3.5" /> Start Attendance
@@ -186,7 +236,13 @@ export function FacultyDashboard() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {subjects.map((sub, idx) => (
+            {loading ? (
+              <p className="col-span-full card-white p-8 text-center text-sm text-on-surface-variant">Loading assigned courses…</p>
+            ) : subjects.length === 0 ? (
+              <p className="col-span-full card-white p-8 text-center text-sm text-on-surface-variant">
+                No teaching assignments are available.
+              </p>
+            ) : subjects.map((sub, idx) => (
               <div 
                 key={sub._id || idx}
                 className="card-white p-6 shadow-card border border-surface-container-high/60 flex flex-col justify-between space-y-4 hover:border-primary/40 transition-colors"
@@ -194,10 +250,10 @@ export function FacultyDashboard() {
                 <div>
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-secondary bg-secondary-container px-2.5 py-0.5 rounded-full">
-                      {sub.code || 'CS-401'}
+                      {sub.code}
                     </span>
                     <span className="text-xs font-semibold text-on-surface-variant">
-                      Sem {sub.semester || 6} • {sub.branch || 'CSE'}
+                      {sub.semester ? `Sem ${sub.semester}` : 'Semester not set'} • {sub.branch}
                     </span>
                   </div>
 
@@ -205,13 +261,13 @@ export function FacultyDashboard() {
                     {sub.name}
                   </h4>
                   <p className="text-xs text-on-surface-variant mt-1 leading-relaxed">
-                    Statutory curriculum lecture module with geofenced biometric check-ins.
+                    {sub.academicYear ? `Academic year ${sub.academicYear}` : 'Assigned teaching subject'}
                   </p>
                 </div>
 
                 <div className="pt-4 border-t border-surface-container-high flex items-center justify-between text-xs">
                   <span className="text-on-surface-variant font-medium">
-                    Total Enrollment: <strong className="text-primary">45 Students</strong>
+                    {sub.year ? `Year ${sub.year}` : 'Teaching assignment'}
                   </span>
                   <button
                     onClick={() => {
@@ -289,10 +345,22 @@ export function FacultyDashboard() {
               <div className="bg-surface-container-low p-3.5 rounded-2xl text-xs flex items-center justify-between text-primary font-medium">
                 <div className="flex items-center gap-2">
                   <MapPin className="w-4 h-4 text-emerald-700" />
-                  <span>GPS Anchor: {gpsLocation ? 'Acquired (±10m)' : 'Acquiring...'}</span>
+                  <span>GPS Anchor: {gpsLocation ? 'Acquired' : gpsStatus}</span>
                 </div>
                 <span className="text-[11px] text-secondary font-semibold">Radius: 50m</span>
               </div>
+              {gpsError && (
+                <div role="alert" className="rounded-xl bg-error-container px-3.5 py-3 text-xs text-on-error-container">
+                  <p>{gpsError}</p>
+                  <button
+                    type="button"
+                    onClick={requestGpsLocation}
+                    className="mt-2 font-bold underline"
+                  >
+                    Retry location
+                  </button>
+                </div>
+              )}
 
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-surface-container-high">
                 <button
@@ -304,7 +372,7 @@ export function FacultyDashboard() {
                 </button>
                 <button
                   type="submit"
-                  disabled={starting}
+                  disabled={starting || !gpsLocation}
                   className="btn-primary text-xs"
                 >
                   {starting ? 'Initiating...' : 'Launch Projector QR &rarr;'}

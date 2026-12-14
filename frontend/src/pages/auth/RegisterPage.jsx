@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChassisLayout } from '../../components/common/ChassisLayout';
 import { api } from '../../services/api';
 import { 
@@ -15,11 +15,15 @@ import {
 
 export function RegisterPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const invitedEmail = searchParams.get('email') || '';
+  const requestedRole = searchParams.get('role');
+  const invitedRole = ['student', 'faculty'].includes(requestedRole) ? requestedRole : '';
 
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(invitedEmail);
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState('student');
+  const [role, setRole] = useState(invitedRole === 'faculty' ? 'faculty' : 'student');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
@@ -108,6 +112,7 @@ export function RegisterPage() {
                 <div className="grid grid-cols-2 gap-2 bg-surface-container-low p-1 rounded-full border border-surface-container-high">
                   <button
                     type="button"
+                    disabled={Boolean(invitedRole)}
                     onClick={() => setRole('student')}
                     className={`py-1.5 px-3 rounded-full text-xs font-semibold transition-all ${
                       role === 'student'
@@ -119,6 +124,7 @@ export function RegisterPage() {
                   </button>
                   <button
                     type="button"
+                    disabled={Boolean(invitedRole)}
                     onClick={() => setRole('faculty')}
                     className={`py-1.5 px-3 rounded-full text-xs font-semibold transition-all ${
                       role === 'faculty'
@@ -156,6 +162,7 @@ export function RegisterPage() {
                   <input
                     type="email"
                     required
+                    readOnly={Boolean(invitedEmail)}
                     placeholder="name@university.edu"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}

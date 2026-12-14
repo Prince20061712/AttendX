@@ -7,18 +7,26 @@ import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
+import { EmailVerificationPage } from './pages/auth/EmailVerificationPage';
+import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
+import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
 
 // Admin
-import { AdminDashboard } from './pages/admin/AdminDashboard';
+import { AdminConsole } from './pages/admin/AdminConsole';
 
 // Faculty
 import { FacultyDashboard } from './pages/faculty/FacultyDashboard';
+import { FacultySessionHistory } from './pages/faculty/FacultySessionHistory';
+import { FacultySettings } from './pages/faculty/FacultySettings';
 import { LiveQRSession } from './pages/faculty/LiveQRSession';
 import { LiveMonitoring } from './pages/faculty/LiveMonitoring';
 
 // Student
 import { StudentDashboard } from './pages/student/StudentDashboard';
 import { AttendanceScanner } from './pages/student/AttendanceScanner';
+import { FaceEnrollment } from './pages/student/FaceEnrollment';
+import { StudentAttendanceHistory } from './pages/student/AttendanceHistory';
+import { StudentProfile } from './pages/student/StudentProfile';
 
 export function App() {
   return (
@@ -28,13 +36,16 @@ export function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/verify-email/:token" element={<EmailVerificationPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
 
         {/* Admin Protected Routes */}
         <Route
           path="/admin/*"
           element={
             <ProtectedRoute allowedRoles={['admin']}>
-              <AdminDashboard />
+              <AdminConsole />
             </ProtectedRoute>
           }
         />
@@ -53,6 +64,22 @@ export function App() {
           element={
             <ProtectedRoute allowedRoles={['faculty']}>
               <FacultyDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/faculty/history"
+          element={
+            <ProtectedRoute allowedRoles={['faculty']}>
+              <FacultySessionHistory />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/faculty/settings"
+          element={
+            <ProtectedRoute allowedRoles={['faculty']}>
+              <FacultySettings />
             </ProtectedRoute>
           }
         />
@@ -87,6 +114,30 @@ export function App() {
           element={
             <ProtectedRoute allowedRoles={['student']}>
               <AttendanceScanner />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/student/face-enroll"
+          element={
+            <ProtectedRoute allowedRoles={['student']}>
+              <FaceEnrollment />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/student/attendance-history"
+          element={
+            <ProtectedRoute allowedRoles={['student']}>
+              <StudentAttendanceHistory />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/student/profile"
+          element={
+            <ProtectedRoute allowedRoles={['student']}>
+              <StudentProfile />
             </ProtectedRoute>
           }
         />

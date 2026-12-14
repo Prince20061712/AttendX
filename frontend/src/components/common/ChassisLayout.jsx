@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { getOrCreateDeviceFingerprint } from '../../services/api';
 import { 
   Fingerprint, 
   LayoutGrid, 
@@ -8,13 +9,12 @@ import {
   QrCode, 
   ClipboardCheck, 
   ShieldCheck, 
-  Bell, 
   Search, 
   LogOut, 
   User, 
   CheckCircle2, 
   Layers, 
-  Compass, 
+  Activity,
   Menu, 
   X,
   FileText
@@ -32,6 +32,17 @@ export function ChassisLayout({
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const userName = user?.profile?.fullName || user?.name || user?.email;
+  const userIdentifier = user?.profile?.rollNumber || user?.rollNumber
+    || user?.profile?.employeeId || user?.employeeId;
+  const affiliation = user?.profile?.department?.name || user?.profile?.department
+    || user?.department?.name || user?.department
+    || user?.profile?.branch?.name || user?.profile?.branch
+    || user?.branch?.name || user?.branch;
+  const identityDetails = [userIdentifier, affiliation]
+    .filter(value => typeof value === 'string' && value && !/^[a-f\d]{24}$/i.test(value))
+    .join(' • ');
+  const deviceFingerprint = getOrCreateDeviceFingerprint();
 
   const handleLogout = async () => {
     await logout();
@@ -51,26 +62,30 @@ export function ChassisLayout({
       return [
         { label: 'Overview', path: '/student', icon: LayoutGrid },
         { label: 'Biometric Scanner', path: '/student/scan', icon: QrCode },
-        { label: 'Course Ledger', path: '/student#ledger', icon: ClipboardCheck },
-        { label: 'Notifications', path: '/student#alerts', icon: Bell },
+        { label: 'Attendance History', path: '/student/attendance-history', icon: FileText },
+        { label: 'Face Enrollment', path: '/student/face-enroll', icon: Fingerprint },
+        { label: 'Profile & Devices', path: '/student/profile', icon: User },
       ];
     }
 
     if (user?.role === 'faculty') {
       return [
         { label: 'Overview', path: '/faculty', icon: LayoutGrid },
-        { label: 'Teaching Schedule', path: '/faculty', icon: Calendar },
         { label: 'Active Sessions', path: '/faculty/sessions', icon: QrCode },
-        { label: 'Roster Monitoring', path: '/faculty', icon: ClipboardCheck },
+        { label: 'Session History', path: '/faculty/history', icon: FileText },
+        { label: 'Profile & Password', path: '/faculty/settings', icon: User },
       ];
     }
 
     // Admin / Dean
     return [
       { label: 'Overview', path: '/admin', icon: LayoutGrid },
-      { label: 'Governance', path: '/admin', icon: ShieldCheck },
-      { label: 'Academic Hierarchy', path: '/admin', icon: Layers },
-      { label: 'Audit Ledger', path: '/admin', icon: FileText },
+      { label: 'Users & Whitelist', path: '/admin/users', icon: User },
+      { label: 'Academic Structure', path: '/admin/academic', icon: Layers },
+      { label: 'Teaching Assignments', path: '/admin/assignments', icon: Calendar },
+      { label: 'Student Enrollments', path: '/admin/enrollments', icon: ClipboardCheck },
+      { label: 'Defaulters & Reports', path: '/admin/reports', icon: Activity },
+      { label: 'Security & Audit', path: '/admin/security', icon: ShieldCheck },
     ];
   };
 
@@ -104,7 +119,8 @@ export function ChassisLayout({
           <nav className="flex flex-col gap-1 px-3 mt-5">
             {navLinks.map((link) => {
               const Icon = link.icon;
-              const isActive = location.pathname === link.path;
+              const isActive = location.pathname === link.path
+                || (!['/admin', '/faculty'].includes(link.path) && location.pathname.startsWith(`${link.path}/`));
 
               return (
                 <Link
@@ -131,8 +147,8 @@ export function ChassisLayout({
             <div className="flex items-center gap-2.5">
               <CheckCircle2 className="w-5 h-5 text-secondary-fixed shrink-0" />
               <div>
-                <p className="text-xs font-bold text-on-primary">Node Active</p>
-                <p className="text-[10px] text-on-primary-container">RFID/FaceSync 4.2</p>
+                <p className="text-xs font-bold text-on-primary">AttendX client</p>
+                <p className="text-[10px] text-on-primary-container">Institutional portal</p>
               </div>
             </div>
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
@@ -164,7 +180,7 @@ export function ChassisLayout({
 
             <div className="flex flex-col">
               <span className="text-lg sm:text-xl font-bold text-primary tracking-tight">
-                {title ? `${title}` : `Hello, ${user?.name || 'Alexander'}! 👋`}
+                {title ? `${title}` : `Hello, ${userName || 'there'}! 👋`}
               </span>
               <span className="text-xs text-on-surface-variant hidden sm:inline-block">
                 {subtitle || "Ready to review today's attendance logs and campus sessions."}
@@ -195,7 +211,7 @@ export function ChassisLayout({
                     <LogOut className="w-4 h-4" />
                   </button>
                   <div className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center font-bold text-xs shadow-sm">
-                    {user?.name ? user.name[0].toUpperCase() : 'U'}
+                    {userName ? userName[0].toUpperCase() : 'U'}
                   </div>
                 </>
               ) : (
@@ -214,24 +230,19 @@ export function ChassisLayout({
         <main className="w-full pt-24 px-4 sm:px-8 pb-16 flex flex-col flex-1">
           {/* Context Subhead & Status Chip */}
           <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-6 gap-3">
-            <div>
+            {user && <div>
               <p className="text-xs sm:text-sm text-on-surface-variant flex flex-wrap items-center gap-2">
-                <span className="font-semibold text-primary">{user?.name || 'Alexander Vance'}</span>
-                <span className="w-1.5 h-1.5 rounded-full bg-outline-variant"></span>
-                <span className="text-secondary font-medium">
-                  {user?.rollNumber || user?.employeeId || 'CS-2023-0492'} • {user?.department || user?.branch || 'Semester 6'}
-                </span>
-                <span className="w-1.5 h-1.5 rounded-full bg-outline-variant"></span>
+                <span className="font-semibold text-primary">{userName}</span>
+                {identityDetails && <span className="text-secondary font-medium">{identityDetails}</span>}
                 <span className="text-[11px] font-semibold text-on-surface-variant bg-surface-container-high px-2.5 py-0.5 rounded-full">
-                  Enclave 78:4F:43:89:BC
+                  Device fingerprint: {deviceFingerprint}
                 </span>
               </p>
-            </div>
-
+            </div>}
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-container text-on-secondary-fixed text-xs font-semibold">
                 <span className="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
-                Beacon Sync Synchronized
+                Device fingerprint generated
               </span>
             </div>
           </div>

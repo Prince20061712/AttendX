@@ -7,8 +7,6 @@ import {
   Lock, 
   Mail, 
   Smartphone, 
-  ShieldCheck, 
-  Key, 
   AlertCircle,
   Fingerprint,
   ArrowRight
@@ -55,34 +53,21 @@ export function LoginPage() {
     }
   };
 
-  const fillCredentials = (role) => {
-    if (role === 'admin') {
-      setEmail('admin@attendx.com');
-      setPassword('Admin@123456');
-    } else if (role === 'faculty') {
-      setEmail('faculty@attendx.com');
-      setPassword('Faculty@123456');
-    } else {
-      setEmail('student@attendx.com');
-      setPassword('Student@123456');
-    }
-  };
-
   return (
     <ChassisLayout
       title="Operator Sign In"
-      subtitle="Access your institutional role portal with single-device hardware trust binding."
+      subtitle="Access your institutional role portal with your registered credentials."
     >
       <div className="max-w-md mx-auto space-y-6">
         {/* Hardware Device Trust Status Chip */}
         <div className="bg-surface-container-lowest p-4 rounded-2xl shadow-card border border-surface-container-high/60 flex items-center justify-between text-xs">
           <div className="flex items-center gap-2 text-on-surface-variant font-medium">
             <Smartphone className="w-4 h-4 text-primary" />
-            <span>Hardware ID: <span className="font-mono text-primary font-bold">{fingerprint}</span></span>
+            <span>Device fingerprint: <span className="font-mono text-primary font-bold">{fingerprint}</span></span>
           </div>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-fixed text-[11px] font-semibold">
             <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
-            Bound
+            Local
           </span>
         </div>
 
@@ -140,6 +125,12 @@ export function LoginPage() {
               </div>
             </div>
 
+            <div className="text-right">
+              <Link to="/forgot-password" className="text-xs font-bold text-primary underline">
+                Forgot password?
+              </Link>
+            </div>
+
             <button
               type="submit"
               disabled={loading}
@@ -155,35 +146,6 @@ export function LoginPage() {
             </button>
           </form>
 
-          {/* Quick Demo Role Autofill */}
-          <div className="pt-4 border-t border-surface-container-high space-y-2">
-            <span className="text-[11px] font-semibold text-outline uppercase tracking-wider block text-center">
-              Quick Role Simulation
-            </span>
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => fillCredentials('student')}
-                className="btn-ghost text-[11px] py-1.5 px-2"
-              >
-                Student
-              </button>
-              <button
-                type="button"
-                onClick={() => fillCredentials('faculty')}
-                className="btn-ghost text-[11px] py-1.5 px-2"
-              >
-                Faculty
-              </button>
-              <button
-                type="button"
-                onClick={() => fillCredentials('admin')}
-                className="btn-ghost text-[11px] py-1.5 px-2"
-              >
-                Dean Admin
-              </button>
-            </div>
-          </div>
         </div>
 
         <div className="text-center text-xs text-on-surface-variant font-medium">

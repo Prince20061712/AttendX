@@ -30,6 +30,8 @@ export function LiveMonitoring() {
   const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
   const [finalizing, setFinalizing] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [monitoringError, setMonitoringError] = useState(null);
 
   // Correction Request Modal
   const [showCorrectionModal, setShowCorrectionModal] = useState(false);
@@ -40,19 +42,40 @@ export function LiveMonitoring() {
 
   const fetchRosterData = async () => {
     try {
-      const res = await api.get(`/faculty/sessions/${sessionId}/monitor`);
-      if (res.success && res.data) {
-        setSession(res.data.session);
-        setStats({
-          totalExpected: res.data.stats?.expectedCount || 0,
-          presentCount: res.data.stats?.presentCount || 0,
-          absentCount: res.data.stats?.absentCount || 0,
-          attendanceRate: res.data.stats?.attendancePercentage || 0
-        });
-        setRoster(res.data.attendanceRecords || res.data.roster || []);
+      const [summaryRes, firstRosterRes] = await Promise.all([
+        api.get(`/faculty/sessions/${sessionId}/monitor`),
+        api.get(`/faculty/sessions/${sessionId}/students?page=1&limit=100`)
+      ]);
+
+      if (!summaryRes.success || !summaryRes.data?.summary || !firstRosterRes.success || !firstRosterRes.data) {
+        throw new Error('The monitoring response was incomplete.');
       }
+
+      const summary = summaryRes.data.summary;
+      const rosterData = firstRosterRes.data;
+      const students = rosterData.students || [];
+      const totalPages = Number(rosterData.pagination?.pages) || 1;
+
+      for (let page = 2; page <= totalPages; page += 1) {
+        const pageRes = await api.get(`/faculty/sessions/${sessionId}/students?page=${page}&limit=100`);
+        if (!pageRes.success || !pageRes.data) {
+          throw new Error('Unable to load the complete student roster.');
+        }
+        students.push(...(pageRes.data.students || []));
+      }
+
+      setSession(summaryRes.data.session);
+      setStats({
+        totalExpected: summary.expected,
+        presentCount: summary.present,
+        absentCount: summary.absent,
+        attendanceRate: summary.attendancePercentage
+      });
+      setRoster(students);
+      setMonitoringError(null);
     } catch (err) {
       console.error('Failed to load roster:', err);
+      setMonitoringError(err.message || 'Failed to load live attendance data.');
     } finally {
       setLoading(false);
     }
@@ -82,8 +105,37 @@ export function LiveMonitoring() {
     }
   };
 
-  const handleExportCSV = () => {
-    window.open(`/api/v1/faculty/sessions/${sessionId}/export?token=${localStorage.getItem('attendx_token')}`, '_blank');
+  const handleExportCSV = async () => {
+    const token = localStorage.getItem('attendx_token');
+    if (!token) {
+      setMonitoringError('You must be signed in to export attendance.');
+      return;
+    }
+
+    try {
+      setExporting(true);
+      const response = await fetch(`/api/v1/faculty/sessions/${sessionId}/export`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || errorData.error?.message || `CSV export failed (${response.status}).`);
+      }
+
+      const objectUrl = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = `attendance_${sessionId}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+    } catch (err) {
+      alert(err.message || 'Failed to export attendance.');
+    } finally {
+      setExporting(false);
+    }
   };
 
   const handleCorrectionSubmit = async (e) => {
@@ -116,7 +168,7 @@ export function LiveMonitoring() {
 
   const filteredRoster = roster.filter(record => {
     const student = record.student || record;
-    const name = student.name || student.profile?.fullName || '';
+    const name = student.name || student.fullName || student.profile?.fullName || '';
     const roll = student.rollNumber || student.profile?.rollNumber || '';
     const matchesSearch = name.toLowerCase().includes(searchTerm.toLowerCase()) || 
                           roll.toLowerCase().includes(searchTerm.toLowerCase());
@@ -152,6 +204,12 @@ export function LiveMonitoring() {
       }
     >
       <div className="space-y-8">
+        {monitoringError && (
+          <div role="alert" className="rounded-2xl bg-error-container px-4 py-3 text-sm text-on-error-container">
+            {monitoringError}
+          </div>
+        )}
+
         {/* Metric Cushions */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatDisplay
@@ -219,10 +277,11 @@ export function LiveMonitoring() {
           <div className="flex items-center gap-2">
             <button
               onClick={handleExportCSV}
+              disabled={exporting}
               className="btn-secondary text-xs flex items-center gap-1.5"
             >
               <Download className="w-4 h-4" />
-              Export CSV
+              {exporting ? 'Exporting...' : 'Export CSV'}
             </button>
             {session?.status !== 'FINALIZED' && (
               <button
@@ -276,7 +335,7 @@ export function LiveMonitoring() {
                     return (
                       <tr key={record._id || idx} className="hover:bg-surface-container-low transition-colors">
                         <td className="py-3.5 pr-4">
-                          <strong className="text-primary">{student.name || student.profile?.fullName || 'Student'}</strong>
+                          <strong className="text-primary">{student.name || student.fullName || student.profile?.fullName || 'Student'}</strong>
                         </td>
                         <td className="py-3.5 pr-4 text-xs font-mono text-on-surface-variant">
                           {student.rollNumber || student.profile?.rollNumber || 'N/A'}
@@ -339,7 +398,7 @@ export function LiveMonitoring() {
 
             <form onSubmit={handleCorrectionSubmit} className="space-y-4">
               <div className="bg-surface-container-low p-3.5 rounded-2xl text-xs space-y-1">
-                <div>Student: <strong className="text-primary">{selectedStudentRecord?.student?.name || selectedStudentRecord?.name || 'Selected Student'}</strong></div>
+                <div>Student: <strong className="text-primary">{selectedStudentRecord?.student?.name || selectedStudentRecord?.student?.fullName || selectedStudentRecord?.name || selectedStudentRecord?.fullName || 'Selected Student'}</strong></div>
                 <div>Roll Number: <strong className="text-secondary">{selectedStudentRecord?.student?.rollNumber || selectedStudentRecord?.rollNumber || 'N/A'}</strong></div>
               </div>
 
