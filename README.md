@@ -1,270 +1,130 @@
-# AttendX – Smart Attendance Management System
+# AttendX — Anti-Proxy Smart Attendance System
 
-AttendX is a secure, modern, and anti-proxy attendance tracking system designed for educational institutions. It utilizes dynamically-generated, geofenced QR codes coupled with dual-phase facial recognition to verify and record student attendance in real time..
+**AttendX** is a full-stack, multi-role campus attendance platform engineered to eliminate proxy attendance through a **4-layer verification pipeline**: rotating cryptographic QR tokens, Haversine GPS geofencing, browser-side 128D biometric face verification with blink liveness detection, and device fingerprinting—backed by atomic MongoDB transactions and audit logging.
 
 ---
 
-## Features
+## Key Engineering Highlights
 
-### 👥 Multi-Role System
-* **Admin Dashboard:** Control system access, manage users (students, faculty), add subjects, branches, and departments, assign subjects to faculty, and download full attendance reports.
-* **Faculty Dashboard:** Select a subject, generate secure geofenced QR codes, view real-time class analytics, and mark attendance manually in case of student technical issues.
-* **Student Portal:** Complete biometric face registration, view overall attendance stats per subject, scan dynamically generated QR codes, and trigger face scans to mark attendance.
+### 4-Layer Anti-Proxy Verification Engine
+1. **Rotating Cryptographic QR Challenges:** Faculty sessions broadcast short-lived, JWT-signed QR challenges (`QRChallenge`) that reject expired, tampered, or stale tokens (`qrVerificationService.js`).
+2. **GPS Geofencing:** Student coordinates are validated against the classroom anchor using the Haversine formula within a configurable radius (`geolocation.js`, `attendanceRecordingService.js`).
+3. **Browser-Side Biometric Face Verification & Liveness:** Powered by `@vladmandic/face-api` (`ssdMobilenetv1`, `faceLandmark68Net`, `faceRecognitionNet`) running in the browser. Enrollment averages 5 live samples after an Eye Aspect Ratio (EAR) blink liveness check (`FaceCapture.jsx`), and attendance marking compares 128D Euclidean descriptors on the backend without uploading raw camera frames.
+4. **Device Trust & Immutable Audit Trail:** Validates `X-Device-Fingerprint` against approved `trustedDevices`, enforces database-level duplicate protection (`11000` unique index) inside replica-set MongoDB transactions, and logs anomalies (`AuditLog`).
 
-### 🔐 Secure Authentication & Security
-* **JWT-Based Session Tokens:** Stateless authentication with JWT tokens sent in the `Authorization: Bearer` header.
-* **Two-Step Registration Workflow:** Pre-registration whitelist managed by admins. Users can only register if their email has been whitelisted.
-* **Account Lockout Protection:** Automatically locks user accounts for 30 minutes after 5 consecutive failed login attempts.
-* **Secure Cryptographic Hashing:** Passwords hashed with bcrypt (salt round: 12) before being saved.
+### Multi-Role Architecture
+* **Admin Console:** Real-time attendance aggregations, user & whitelist management, department/branch/subject CRUD, teaching assignments, student enrollments, leave & correction approvals, defaulter detection with automated warning emails, and audit logs.
+* **Faculty Workspace:** Live session broadcasting with rotating QR projector view, real-time paginated attendance monitoring, session finalization (auto-marking absentees), CSV export, and session history.
+* **Student Portal:** Biometric face enrollment, live camera QR scanner (`html5-qrcode`) + biometric/GPS check-in, subject-wise attendance analytics, session-by-session history, leave applications, and correction disputes.
 
-### 📸 Anti-Proxy Attendance Verification
-* **Geofencing Verification:** Calculated using the Haversine formula on the backend. The student's device location must match the faculty's location within the session's radius (e.g. 50 meters).
-* **Biometric Face Verification:** Powered by `face-api.js` on the frontend and TensorFlow-backed `@vladmandic/face-api` on the backend. Compares a 128-float facial vector against the registered student model.
-* **One-Time Expiry QRs:** QR codes expire after a faculty-defined duration (e.g., 15 minutes) and are encrypted with a signed session payload to prevent code-sharing or reuse.
+### Security & Infrastructure
+* **Auth & Session Hardening:** Stateless JWT access/refresh tokens, Redis-backed distributed token blacklisting (`config/redis.js`), bcrypt password hashing (12 rounds), account lockout on failed attempts, and email verification / password recovery flows.
+* **Production Container Stack:** `docker-compose.yml` orchestrates a MongoDB 7 single-node replica set (`rs0` for multi-document transactions), `redis:7-alpine`, the Express API container, and an Nginx-served React/Vite SPA with `/api` reverse proxying.
 
 ---
 
 ## Tech Stack
 
-* **Frontend:** HTML5, CSS3, Tailwind CSS (Vite & React planned for future frontend updates)
-* **Backend:** Node.js, Express.js (v4/5)
-* **Database:** MongoDB (via Mongoose ODM)
-* **Caching:** Redis (caching and token blacklist)
-* **AI/Computer Vision:** TensorFlow.js, `@vladmandic/face-api`
-* **Mailing:** Nodemailer (Gmail SMTP integration)
-* **Testing:** Jest, Supertest
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | React 18, Vite, Tailwind CSS, React Router v6, `html5-qrcode`, `qrcode.react`, `@vladmandic/face-api` |
+| **Backend** | Node.js, Express, Mongoose, JSON Web Tokens (`jsonwebtoken`), `bcryptjs`, `express-validator`, `nodemailer` |
+| **Database & Cache** | MongoDB 7 (Replica Set for transactions), Redis 7 (token blacklist & distributed cache) |
+| **Security Middleware** | `helmet`, `cors`, `express-rate-limit`, `express-mongo-sanitize`, `hpp`, `compression` |
+| **Testing & DevOps** | Jest, Supertest, `mongodb-memory-server`, Docker, Docker Compose, Nginx |
 
 ---
 
-## Project Folder Structure
+## Repository Structure
 
-AttendX follows a modern monorepo architecture separating the backend REST API from the frontend prototype views.
-
-```
+```text
 AttendX/
-├── .github/
-│   └── workflows/             # CI/CD pipelines
 ├── backend/
-│   ├── config/                # DB connections and environment settings
-│   ├── controllers/           # HTTP Request handlers
-│   ├── middlewares/           # Auth guards, security filters, error handlers
-│   ├── models/                # MongoDB (Mongoose) schemas
-│   ├── routes/                # Endpoint router files
-│   ├── services/              # Pure business logic (future architecture layer)
-│   ├── repositories/          # Data Access Layer (future database abstraction)
-│   ├── validators/            # express-validator logic
-│   ├── utils/                 # Geolocation, email, QR, and face engines
-│   ├── scripts/               # One-off admin tools (seedAdmin.js, reset.js)
-│   ├── tests/                 # Unit and integration test suites
-│   ├── app.js                 # Express app bootstrap
-│   └── server.js              # Server entry point
+│   ├── config/                # Database, Redis cacheStore, and validated env config
+│   ├── controllers/           # Auth, Admin, Faculty, Student, Face, Leave, Correction, Reports
+│   ├── middleware/            # JWT auth, role guards, validation, error handling
+│   ├── models/                # Mongoose schemas (User, Attendance, AttendanceSession, AuditLog, etc.)
+│   ├── routes/                # Versioned REST API routers (/api/v1/*)
+│   ├── services/              # QR generation/rotation/verification, recording, monitoring, finalization
+│   ├── scripts/               # Admin seeding and database utilities
+│   ├── tests/                 # Integration test suites (Jest + Supertest)
+│   ├── utils/                 # Geolocation, email templates, QR & descriptor validation
+│   ├── app.js                 # Express app & middleware pipeline
+│   ├── server.js              # Server entrypoint & readiness lifecycle
+│   └── Dockerfile             # Production API container
 ├── frontend/
-│   ├── admin/                 # Administrator HTML pages
-│   ├── assets/                # Global CSS templates and JS script files
-│   ├── auth/                  # Register, login, and verification pages
-│   ├── faculty/               # Faculty management pages
-│   ├── student/               # Student portals and webcam scanner pages
-│   ├── index.html             # UI Portal landing page
-│   └── tailwind.config.js     # Tailwind CSS source mapping config
-├── docs/                      # Technical architecture, layout diagrams, API specs, and ERDs
-│   ├── SYSTEM_ARCHITECTURE.md # Full end-to-end system architecture specification
-│   ├── API.md                 # REST API endpoints & payload specifications
-│   └── ERD.md                 # Entity-Relationship diagram & schema definitions
-├── docker/                    # Deployment Dockerfiles
-├── scripts/                   # Workspace-level CLI scripts (install_deps.sh, run_dev.sh)
-└── docker-compose.yml         # Container Orchestration
+│   ├── public/models/         # Pre-trained face-api weights (SSD MobileNetV1, Landmarks, Recognition)
+│   ├── src/
+│   │   ├── components/        # ChassisLayout, ProtectedRoute, StatDisplay, FaceCapture
+│   │   ├── context/           # AuthContext
+│   │   ├── pages/             # Admin, Faculty, Student, and Auth views
+│   │   └── services/          # API client & device fingerprinting
+│   ├── nginx.conf             # Production SPA routing & /api reverse proxy
+│   └── Dockerfile             # Multi-stage Vite build + Nginx runtime
+├── docs/
+│   ├── SYSTEM_ARCHITECTURE.md # End-to-end architecture, threat model, and sequence diagrams
+│   ├── API.md                 # REST API endpoints and payload specifications
+│   └── ERD.md                 # Entity-Relationship diagram and schema design
+├── scripts/                   # Local dev helper scripts
+├── docker-compose.yml         # Full-stack orchestration (MongoDB rs0, Redis, API, Web)
+├── .env.example               # Docker Compose environment template
+└── LICENSE                    # Proprietary — All Rights Reserved
 ```
 
 ---
 
-## Architecture & System Documentation
+## Architecture Documentation
 
-Comprehensive architecture, schema definitions, and API specifications are maintained in the [`docs/`](file:///Users/princegupta/Desktop/AttendX/docs) directory:
-* **[System Architecture Specification](file:///Users/princegupta/Desktop/AttendX/docs/SYSTEM_ARCHITECTURE.md):** Complete end-to-end multi-tier system architecture, anti-proxy triad verification engine, dynamic QR rotation state machine, sequence diagrams, threat models, and deployment topologies.
-* **[Production Readiness Master Phases](file:///Users/princegupta/Desktop/AttendX/Phase.md):** 5-phase actionable roadmap detailing biometrics completion, geofencing, Redis distributed state, React SPA migration, and production DevOps.
-* **[Sprint Milestone Tracker](file:///Users/princegupta/Desktop/AttendX/Sprints.md):** 8-sprint module tracking document with acceptance criteria and execution flow diagrams.
-* **[Entity-Relationship Diagram (ERD)](file:///Users/princegupta/Desktop/AttendX/docs/ERD.md):** Detailed Mongoose entity relationships, foreign key mappings, and schema definitions.
-* **[REST API Documentation](file:///Users/princegupta/Desktop/AttendX/docs/API.md):** Complete endpoint specifications, headers, request/response formats, and status codes.
+* [System Architecture Specification](docs/SYSTEM_ARCHITECTURE.md)
+* [Entity-Relationship Diagram (ERD)](docs/ERD.md)
+* [REST API Reference](docs/API.md)
 
 ---
 
-## Installation & Local Setup
+## Running the Project
 
-### Prerequisites
-* Node.js (v18 or higher recommended)
-* MongoDB (v4.4 or higher installed locally or Atlas connection string)
-* Redis (optional, required if `REDIS_ENABLED=true` in environment configuration)
+### Option 1: Docker Compose (Recommended Full Stack)
 
-### Step 1: Clone and Set Up Workspace
-```bash
-git clone https://github.com/your-username/AttendX.git
-cd AttendX
-```
+1. Copy the root environment template and fill in strong secrets (`JWT_SECRET`, `JWT_REFRESH_SECRET`, `DEFAULT_ADMIN_EMAIL`, `DEFAULT_ADMIN_PASSWORD`):
+   ```bash
+   cp .env.example .env
+   ```
+2. Build and start MongoDB (replica set `rs0`), Redis, the backend API, and the Nginx frontend:
+   ```bash
+   docker compose up --build
+   ```
+3. Access the application at `http://localhost:3000` (API health/readiness at `http://localhost:5001/api/health` and `/api/ready`).
 
-### Step 2: Install All Dependencies
-Run the workspace-level install script to automatically fetch packages for both frontend and backend:
-```bash
-./scripts/install_deps.sh
-```
+### Option 2: Local Development
 
----
+1. **Install dependencies:**
+   ```bash
+   ./scripts/install_deps.sh
+   ```
+2. **Configure environment:**
+   ```bash
+   cp backend/.env.example backend/.env
+   # Populate JWT_SECRET, JWT_REFRESH_SECRET, MONGODB_URI, DEFAULT_ADMIN_EMAIL, DEFAULT_ADMIN_PASSWORD
+   ```
+3. **Start backend and frontend:**
+   ```bash
+   # Terminal 1 (Backend on port 5001)
+   cd backend && npm run dev
 
-## Configuration & Environment Variables
-
-Create a `.env` file inside the `backend/` directory based on the `.env.example` template:
-
-```env
-# Server Configuration
-NODE_ENV=development
-PORT=5001
-HOST=0.0.0.0
-CLIENT_URL=http://localhost:3000
-
-# Database Configuration
-MONGODB_URI=mongodb://127.0.0.1:27017/smart-attendance
-
-# JWT Authentication
-JWT_SECRET=your-super-secret-jwt-key-here
-JWT_EXPIRES_IN=7d
-
-# Redis (Caching)
-REDIS_ENABLED=false
-REDIS_URL=redis://localhost:6379
-
-# Email Service (Nodemailer SMTP)
-EMAIL_USER=your-smtp-email@gmail.com
-EMAIL_PASSWORD=your-smtp-app-password
-EMAIL_HOST=smtp.gmail.com
-EMAIL_PORT=587
-
-# Biometric / Face Recognition Service API (Optional external sync)
-FACE_API_URL=https://your-face-api.com
-FACE_API_KEY=your-face-api-key
-```
-
-Make sure MongoDB and Redis (if enabled) are running on your machine:
-* **MongoDB (macOS Homebrew):** `brew services start mongodb-community`
-* **MongoDB (Manual launchctl):** `launchctl kickstart -k gui/$(id -u)/com.mongodb.community`
-* **Redis (macOS Homebrew):** `brew services start redis` or run `redis-server` directly
+   # Terminal 2 (Frontend on port 3000)
+   cd frontend && npm run dev
+   ```
+4. **Run backend tests & frontend production build:**
+   ```bash
+   cd backend && npm test -- --runInBand --forceExit
+   cd frontend && npm run build
+   ```
 
 ---
 
-## Development Scripts
+## License — All Rights Reserved
 
-AttendX includes a set of developer shell scripts located in the `scripts/` directory to simplify the setup and execution process.
+**Copyright (c) 2026 Prince Gupta. All rights reserved.**
 
-- `./scripts/install_deps.sh`  
-  Installs all project dependencies for both backend and frontend without starting servers or running tests.
-- `./scripts/run_backend.sh`  
-  Starts ONLY the backend server, installing Node dependencies automatically if missing.
-- `./scripts/run_frontend.sh`  
-  Starts the frontend application using a local server and displays the URL.
-- `./scripts/run_dev.sh`  
-  Developer convenience script that starts both backend and frontend processes in parallel.
-- `./scripts/test.sh`  
-  Runs the complete automated integration suite and displays a summary of passed/failed tests and execution time.
-- `./scripts/clean.sh`  
-  Developer cleanup script that removes `node_modules`, `coverage`, `dist`, `build`, and temporary files.
-
-## Running the Application
-
-To start the full development environment (backend and frontend together):
-```bash
-./scripts/run_dev.sh
-```
-
-- **Frontend URL:** `http://localhost:3000`
-- **Backend URL:** `http://localhost:5001` (or whatever is in `.env`)
-- **API Base URL:** `http://localhost:5001/api`
-
-### API Routing during Development
-
-AttendX uses a transparent proxy for API requests in the local environment. When you run `./scripts/run_frontend.sh`, `http-server` is configured to proxy all unrecognized requests directly to the backend. This means any fetch call made to `/api/*` on the frontend (e.g. `POST /api/auth/login`) is seamlessly forwarded to the Express server, avoiding 404 errors and bypassing CORS configuration issues.
-
----
-
-## Core System Flows
-
-### Dynamic QR Attendance Flow
-```
-[ Faculty Screen ]                   [ Student Device ]
-1. Generates QR  -------------->  2. Scans QR
-                                   3. Captures GPS coords
-                                   4. Captures live face image
-                                   5. Submits Payload to Backend 
-                                                |
-                                                v
-                                    [ Backend Validation ]
-                                    a. Checks Geofence (Haversine)
-                                    b. Checks QR Expiration
-                                    c. Compares Face Embeddings
-                                                |
-                                                v
-                                    [ Attendance Recorded ]
-```
-
----
-
-## API Specification Overview
-
-All endpoints require JWT authorization in the header except auth endpoints:
-`Authorization: Bearer <token>`
-
-* **Authentication:**
-  * `POST /api/v1/auth/register` - Create user account
-  * `POST /api/v1/auth/login` - Validate credentials and return JWT
-  * `POST /api/v1/auth/logout` - Blacklist active token
-* **Admin Routes:**
-  * `GET /api/v1/admin/dashboard` - Stats summaries
-  * `GET /api/v1/admin/users` - User profiles list
-  * `POST /api/v1/admin/users` - Whitelist email address
-  * `GET /api/v1/admin/assignments` - Search, filter, and paginate academic assignments
-  * `GET /api/v1/admin/assignments/:id` - View detailed assignment information
-  * `POST /api/v1/admin/assignments` - Create new academic assignment mapping
-  * `PUT /api/v1/admin/assignments/:id` - Update assignment mapping config
-  * `PATCH /api/v1/admin/assignments/:id/deactivate` - Soft-deactivate teaching assignment
-  * `PATCH /api/v1/admin/assignments/:id/reactivate` - Reactivate teaching assignment
-* **Faculty Routes:**
-  * `GET /api/v1/faculty/subjects` - List assigned classes
-  * `POST /api/v1/faculty/attendance` - Manual attendance override
-* **Student Routes:**
-  * `GET /api/v1/student/attendance` - Fetch user's percentage values
-  * `POST /api/v1/student/face-auth` - Compare and register biometrics
-
----
-
-## Testing Suite
-
-The backend contains tests running on Jest and Supertest.
-To run the automated tests, navigate to the backend directory and execute:
-```bash
-cd backend
-npm run test
-```
-
----
-
-## Screenshots Placeholder
-*(Add user interface snapshots here when React frontend is fully implemented)*
-
----
-
-## Deployment & Production
-
-To run the application inside Docker containers:
-```bash
-docker-compose up --build -d
-```
-This boots up the Node server container along with MongoDB and Redis processes mapped to the ports.
-
----
-
-## Roadmap & Version History
-* **v1.0.0 (Initial Release):** Static HTML/CSS mockups completed. Base Express server with geolocation, database connections, and face recognition middleware operational.
-* **v2.0.0 (Current Goals):** Re-structure layout for layered services, merge configurations, clean scripts, integrate full test suites, migrate static HTML components to React components.
-
----
-
-## License & Contributors
-* Project License: MIT
-* Contributors: Prince Gupta, and the AttendX Dev Team.
+This repository is published strictly for **portfolio showcase and read-only inspection**.  
+No permission is granted to use, copy, fork, modify, redistribute, or incorporate any part of this codebase into personal, academic, or commercial projects. See [LICENSE](LICENSE) for full terms.
