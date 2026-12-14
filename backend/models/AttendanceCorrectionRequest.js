@@ -21,7 +21,7 @@ const attendanceCorrectionRequestSchema = new mongoose.Schema({
   },
   targetStatus: {
     type: String,
-    enum: ['PRESENT', 'ABSENT', 'LATE'],
+    enum: ['PRESENT', 'ABSENT', 'EXCUSED', 'LATE'],
     required: true
   },
   reason: {

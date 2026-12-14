@@ -10,25 +10,28 @@ const User = require('../models/User');
 exports.submitCorrectionRequest = async (req, res) => {
   try {
     const { sessionId, studentId, targetStatus, reason } = req.body;
+    const isStudent = req.user.role === 'student';
+    const requestedStudentId = isStudent ? req.user._id : studentId;
+    const normalizedReason = typeof reason === 'string' ? reason.trim() : '';
 
-    if (!sessionId || !studentId || !targetStatus || !reason) {
+    if (!sessionId || !requestedStudentId || !targetStatus || !normalizedReason) {
       return res.status(400).json({
         success: false,
-        message: 'sessionId, studentId, targetStatus, and reason are required'
+        message: 'sessionId, targetStatus, and reason are required'
       });
     }
 
-    if (reason.trim().length < 5) {
+    if (normalizedReason.length < 5) {
       return res.status(400).json({
         success: false,
         message: 'Reason must be at least 5 characters long'
       });
     }
 
-    if (!['PRESENT', 'ABSENT', 'LATE'].includes(targetStatus)) {
+    if (!['PRESENT', 'ABSENT', 'EXCUSED', 'LATE'].includes(targetStatus)) {
       return res.status(400).json({
         success: false,
-        message: 'targetStatus must be PRESENT, ABSENT, or LATE'
+        message: 'targetStatus must be PRESENT, ABSENT, EXCUSED, or LATE'
       });
     }
 
@@ -40,15 +43,37 @@ exports.submitCorrectionRequest = async (req, res) => {
       });
     }
 
-    // Verify requesting user is faculty of the session or an admin
-    if (req.user.role !== 'admin' && session.faculty.toString() !== req.user._id.toString()) {
+    if (isStudent) {
+      if (!['ENDED', 'FINALIZED'].includes(session.status)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Corrections can only be requested for completed attendance sessions'
+        });
+      }
+
+      const enrollment = await StudentEnrollment.findOne({
+        student: req.user._id,
+        academicYear: session.academicYear,
+        branch: session.branch,
+        department: session.department,
+        semester: session.semester
+      });
+      if (!enrollment
+        || (session.division && enrollment.division && session.division !== enrollment.division)
+        || (session.batch && enrollment.batch && session.batch !== enrollment.batch)) {
+        return res.status(403).json({
+          success: false,
+          message: 'You are not enrolled in this attendance session'
+        });
+      }
+    } else if (req.user.role !== 'admin' && session.faculty.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         success: false,
         message: 'You are not authorized to request corrections for this session'
       });
     }
 
-    const student = await User.findById(studentId);
+    const student = await User.findById(requestedStudentId);
     if (!student || student.role !== 'student') {
       return res.status(404).json({
         success: false,
@@ -56,12 +81,38 @@ exports.submitCorrectionRequest = async (req, res) => {
       });
     }
 
+    const existingRequest = await AttendanceCorrectionRequest.findOne({
+      session: sessionId,
+      student: requestedStudentId,
+      status: 'PENDING'
+    });
+    if (existingRequest) {
+      return res.status(409).json({
+        success: false,
+        message: 'A pending correction request already exists for this session'
+      });
+    }
+
+    if (isStudent) {
+      const currentAttendance = await Attendance.findOne({
+        attendanceSession: sessionId,
+        student: requestedStudentId
+      });
+      if ((!currentAttendance && targetStatus === 'ABSENT')
+        || (currentAttendance && currentAttendance.status === targetStatus)) {
+        return res.status(400).json({
+          success: false,
+          message: 'The requested status does not change this attendance record'
+        });
+      }
+    }
+
     const correction = await AttendanceCorrectionRequest.create({
       session: sessionId,
-      student: studentId,
+      student: requestedStudentId,
       requestedBy: req.user._id,
       targetStatus,
-      reason
+      reason: normalizedReason
     });
 
     return res.status(201).json({
@@ -93,13 +144,17 @@ exports.getCorrections = async (req, res) => {
 
     if (status) filter.status = status.toUpperCase();
     if (sessionId) filter.session = sessionId;
-    if (studentId) filter.student = studentId;
+    if (studentId && req.user.role !== 'student') filter.student = studentId;
 
     const corrections = await AttendanceCorrectionRequest.find(filter)
-      .populate('session', 'room startTime status subject')
-      .populate('student', 'name email rollNumber')
-      .populate('requestedBy', 'name email role')
-      .populate('reviewedBy', 'name email')
+      .populate({
+        path: 'session',
+        select: 'room startedAt endedAt status subject',
+        populate: { path: 'subject', select: 'name code' }
+      })
+      .populate('student', 'profile.fullName profile.rollNumber email')
+      .populate('requestedBy', 'profile.fullName email role')
+      .populate('reviewedBy', 'profile.fullName email')
       .sort({ createdAt: -1 });
 
     return res.json({

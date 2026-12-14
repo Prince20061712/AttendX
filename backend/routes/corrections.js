@@ -5,8 +5,8 @@ const { authenticate, requireRole, requireAdmin } = require('../middleware/auth'
 
 router.use(authenticate);
 
-// Faculty & Admin can submit correction requests
-router.post('/', requireRole('faculty', 'admin'), correctionController.submitCorrectionRequest);
+// Students can request corrections to their own records; faculty/admin may request for a student.
+router.post('/', requireRole('student', 'faculty', 'admin'), correctionController.submitCorrectionRequest);
 
 // Faculty sees own, Admin sees all
 router.get('/', correctionController.getCorrections);

@@ -95,6 +95,7 @@ exports.getProfile = async (req, res) => {
         department: faculty.profile.department,
         employeeId: faculty.facultyId,
         designation: faculty.profile.designation,
+        address: faculty.profile.address,
         profileImage: faculty.profile.profileImage,
         createdDate: faculty.createdAt,
         lastLogin: faculty.lastLogin
@@ -310,6 +311,7 @@ exports.getSubjects = async (req, res) => {
       isActive: true
     })
     .populate('subject', 'name code credits description year semester branch')
+    .populate('branch', 'name code')
     .populate('faculty', 'profile.fullName email')
     .sort({ academicYear: -1, year: 1, semester: 1 });
 

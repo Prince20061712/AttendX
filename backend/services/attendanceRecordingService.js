@@ -94,10 +94,17 @@ class AttendanceRecordingService {
         ? studentDoc.faceDescriptor
         : studentDoc?.faceData?.descriptor;
 
-      if (storedDescriptor && storedDescriptor.length > 0) {
-        const candidateDescriptor = options.faceDescriptor;
+      if (studentDoc?.faceRegistered || storedDescriptor?.length) {
+        if (!storedDescriptor?.length) {
+          return {
+            success: false,
+            code: 'FACE_ENROLLMENT_REQUIRED',
+            message: 'Register your face before marking attendance.'
+          };
+        }
 
-        if (!candidateDescriptor || !Array.isArray(candidateDescriptor) || candidateDescriptor.length === 0) {
+        const candidateDescriptor = options.faceDescriptor;
+        if (!candidateDescriptor) {
           return {
             success: false,
             code: 'FACE_VERIFICATION_REQUIRED',
@@ -107,18 +114,18 @@ class AttendanceRecordingService {
 
         const FaceRecognitionService = require('../utils/faceRecognition');
         const comparison = await FaceRecognitionService.compareFaces(candidateDescriptor, storedDescriptor, {
-          threshold: 0.65,
+          threshold: 0.6,
           algorithm: 'EUCLIDEAN'
         });
 
-        if (!comparison.match) {
+        if (!comparison.success || !comparison.match) {
           await AuditLog.create({
             action: 'face_verification_failed',
             performedBy: studentId,
             targetUser: studentId,
             reason: `Facial descriptor mismatch during attendance marking (similarity: ${comparison.similarity}).`,
             metadata: new Map([
-              ['similarity', comparison.similarity.toString()],
+              ['similarity', String(comparison.similarity ?? 0)],
               ['sessionId', session._id.toString()]
             ])
           });
@@ -131,6 +138,13 @@ class AttendanceRecordingService {
           };
         }
 
+        if (options.livenessVerified !== true) {
+          return {
+            success: false,
+            code: 'LIVENESS_VERIFICATION_REQUIRED',
+            message: 'Complete the live face challenge before marking attendance.'
+          };
+        }
         isFaceVerified = true;
       }
 
@@ -196,7 +210,7 @@ class AttendanceRecordingService {
             qr: true,
             face: isFaceVerified,
             gps: isGpsVerified,
-            liveness: !!options.livenessVerified
+            liveness: isFaceVerified && options.livenessVerified === true
           }
         });
 

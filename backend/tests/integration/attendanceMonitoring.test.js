@@ -219,4 +219,52 @@ describe('Attendance Monitoring Integration', () => {
       expect(res.body.data[0].status).toBe('PRESENT');
     });
   });
+
+  describe('GET /api/v1/faculty/sessions/:id/export', () => {
+    it('exports attendance rows and neutralizes spreadsheet formulas', async () => {
+      try {
+        await User.updateOne(
+          { _id: studentUser1._id },
+          { $set: { 'profile.fullName': '=HYPERLINK("x")' } }
+        );
+
+        const res = await request(app)
+          .get(`/api/v1/faculty/sessions/${activeSessionId}/export`)
+          .set('Authorization', `Bearer ${facultyToken}`);
+
+        expect(res.status).toBe(200);
+        expect(res.headers['content-type']).toMatch(/text\/csv/);
+        expect(res.text).toContain('"R001"');
+        expect(res.text).toContain(`"'=HYPERLINK(""x"")"`);
+      } finally {
+        await User.updateOne(
+          { _id: studentUser1._id },
+          { $set: { 'profile.fullName': 'Alice Student' } }
+        );
+      }
+    });
+
+    it('rejects faculty who do not own the session', async () => {
+      await User.create({
+        email: 'other_fac_mon@test.com',
+        password: 'Password123!',
+        role: 'faculty',
+        profile: { fullName: 'Other Faculty', employeeId: 'FAC002', facultyId: 'FAC002' },
+        isEmailVerified: true,
+        accountStatus: 'active',
+        isPending: false,
+        isWhitelisted: true
+      });
+      const login = await request(app)
+        .post('/api/auth/login')
+        .send({ email: 'other_fac_mon@test.com', password: 'Password123!' });
+
+      const res = await request(app)
+        .get(`/api/v1/faculty/sessions/${activeSessionId}/export`)
+        .set('Authorization', `Bearer ${login.body.token}`);
+
+      expect(login.body.token).toBeDefined();
+      expect(res.status).toBe(403);
+    });
+  });
 });

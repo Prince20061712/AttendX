@@ -4,6 +4,13 @@ const router = express.Router();
 const facultyController = require('../controllers/facultyController');
 const attendanceSessionController = require('../controllers/attendanceSessionController');
 const { authenticate, requireRole } = require('../middleware/auth');
+const AttendanceMonitoringService = require('../services/attendanceMonitoringService');
+
+const escapeCsvCell = value => {
+  const text = value == null ? '' : String(value);
+  const safeText = /^[\s]*[=+\-@]/.test(text) ? `'${text}` : text;
+  return `"${safeText.replace(/"/g, '""')}"`;
+};
 
 // Apply authentication and role check to all faculty routes
 router.use(authenticate);
@@ -71,31 +78,36 @@ router.get('/attendance/class/:sessionId', facultyController.getClassAttendance)
 router.post('/students/manual-attendance', facultyController.addStudentManualAttendance);
 
 // Attendance CSV Export
-router.get('/sessions/:id/export', async (req, res) => {
+router.get('/sessions/:id/export', async (req, res, next) => {
   try {
     const AttendanceRecord = require('../models/Attendance');
-    const AttendanceSession = require('../models/AttendanceSession');
-    const session = await AttendanceSession.findById(req.params.id).populate('subject', 'name code');
-    const records = await AttendanceRecord.find({ session: req.params.id })
+    const session = await AttendanceMonitoringService._authorizeSession(req.params.id, req.user);
+    const records = await AttendanceRecord.find({ attendanceSession: session._id })
       .populate('student', 'profile.fullName email profile.rollNumber rollNumber')
       .sort({ markedAt: 1 });
 
-    let csv = 'Roll Number,Student Name,Email,Status,Verified At,Confidence\n';
-    records.forEach(r => {
-      const roll = r.student?.profile?.rollNumber || r.student?.rollNumber || 'N/A';
-      const name = r.student?.profile?.fullName || r.student?.name || 'Student';
-      const email = r.student?.email || '';
-      const status = r.status;
-      const verifiedAt = r.markedAt ? new Date(r.markedAt).toISOString() : '';
-      const conf = r.confidence ? `${(r.confidence * 100).toFixed(1)}%` : 'Verified';
-      csv += `"${roll}","${name}","${email}","${status}","${verifiedAt}","${conf}"\n`;
-    });
+    const rows = [
+      ['Roll Number', 'Student Name', 'Email', 'Status', 'Verified At', 'Confidence'],
+      ...records.map(r => {
+        const roll = r.student?.profile?.rollNumber || r.student?.rollNumber || 'N/A';
+        const name = r.student?.profile?.fullName || r.student?.name || 'Student';
+        const email = r.student?.email || '';
+        const status = r.status;
+        const verifiedAt = r.markedAt ? new Date(r.markedAt).toISOString() : '';
+        const conf = r.confidence ? `${(r.confidence * 100).toFixed(1)}%` : 'Verified';
+        return [roll, name, email, status, verifiedAt, conf];
+      })
+    ];
+    const csv = rows.map(row => row.map(escapeCsvCell).join(',')).join('\r\n') + '\r\n';
 
     res.setHeader('Content-Type', 'text/csv');
-    res.setHeader('Content-Disposition', `attachment; filename=attendance_${req.params.id}.csv`);
+    res.setHeader('Content-Disposition', `attachment; filename=attendance_${session._id}.csv`);
     return res.status(200).send(csv);
   } catch (err) {
-    res.status(500).send(`Error exporting CSV: ${err.message}`);
+    if (err.statusCode) {
+      return res.status(err.statusCode).json({ success: false, message: err.message });
+    }
+    return next(err);
   }
 });
 

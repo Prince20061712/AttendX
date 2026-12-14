@@ -107,6 +107,11 @@ describe('Student Enrollment API', () => {
       expect(res.status).toBe(201);
       expect(res.body.success).toBe(true);
       expect(res.body.data.student.toString()).toBe(studentUser._id.toString());
+
+      const updatedStudent = await User.findById(studentUser._id);
+      expect(String(updatedStudent.profile.branch)).toBe(String(branchId));
+      expect(updatedStudent.profile.department).toBe('Computer Science & Engineering');
+      expect(updatedStudent.profile.semester).toBe(1);
     });
 
     it('should prevent duplicate active enrollments in the same academic year', async () => {

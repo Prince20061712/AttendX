@@ -1,7 +1,40 @@
 const StudentEnrollment = require('../models/StudentEnrollment');
 const User = require('../models/User');
+const Department = require('../models/Department');
+const Branch = require('../models/Branch');
 const AuditLog = require('../models/AuditLog');
 const mongoose = require('mongoose');
+
+async function syncStudentProfile(studentId) {
+  const [student, enrollment] = await Promise.all([
+    User.findById(studentId),
+    StudentEnrollment.findOne({ student: studentId, status: 'ACTIVE' }).sort({ academicYear: -1, updatedAt: -1 })
+  ]);
+  if (!student) {
+    throw new Error('Enrollment academic references are invalid');
+  }
+
+  if (!enrollment) {
+    student.profile.branch = undefined;
+    student.profile.department = 'General';
+    student.profile.semester = 1;
+    await student.save({ validateBeforeSave: false });
+    return;
+  }
+
+  const [department, branch] = await Promise.all([
+    Department.findById(enrollment.department),
+    Branch.findById(enrollment.branch)
+  ]);
+  if (!department || !branch || String(branch.department) !== String(department._id)) {
+    throw new Error('Enrollment academic references are invalid');
+  }
+
+  student.profile.branch = branch._id;
+  student.profile.department = department.name;
+  student.profile.semester = enrollment.semester;
+  await student.save({ validateBeforeSave: false });
+}
 
 // Get enrollments with pagination and filters
 exports.getEnrollments = async (req, res) => {
@@ -84,6 +117,15 @@ exports.createEnrollment = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid or inactive student' });
     }
 
+    const [departmentDoc, branchDoc] = await Promise.all([
+      Department.findById(department),
+      Branch.findById(branch)
+    ]);
+    if (!departmentDoc?.isActive || !branchDoc?.isActive
+      || String(branchDoc.department) !== String(departmentDoc._id)) {
+      return res.status(400).json({ success: false, message: 'Select an active branch belonging to the selected department' });
+    }
+
     // Check if active enrollment exists for this academic year
     const existing = await StudentEnrollment.findOne({
       student,
@@ -107,6 +149,7 @@ exports.createEnrollment = async (req, res) => {
     });
 
     await enrollment.save();
+    await syncStudentProfile(enrollment.student);
 
     await AuditLog.create({
       action: 'enrollment_created',
@@ -163,6 +206,17 @@ exports.updateEnrollment = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Enrollment not found' });
     }
 
+    const nextDepartment = department || enrollment.department;
+    const nextBranch = branch || enrollment.branch;
+    const [departmentDoc, branchDoc] = await Promise.all([
+      Department.findById(nextDepartment),
+      Branch.findById(nextBranch)
+    ]);
+    if (!departmentDoc?.isActive || !branchDoc?.isActive
+      || String(branchDoc.department) !== String(departmentDoc._id)) {
+      return res.status(400).json({ success: false, message: 'Select an active branch belonging to the selected department' });
+    }
+
     if (department) enrollment.department = department;
     if (branch) enrollment.branch = branch;
     if (semester) enrollment.semester = semester;
@@ -172,6 +226,7 @@ exports.updateEnrollment = async (req, res) => {
     
     enrollment.updatedBy = req.user.id;
     await enrollment.save();
+    if (enrollment.status === 'ACTIVE') await syncStudentProfile(enrollment.student);
 
     await AuditLog.create({
       action: 'enrollment_updated',
@@ -212,6 +267,7 @@ exports.deactivateEnrollment = async (req, res) => {
     enrollment.status = 'INACTIVE';
     enrollment.updatedBy = req.user.id;
     await enrollment.save();
+    await syncStudentProfile(enrollment.student);
 
     await AuditLog.create({
       action: 'enrollment_deactivated',
@@ -242,6 +298,15 @@ exports.reactivateEnrollment = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Already active' });
     }
 
+    const [departmentDoc, branchDoc] = await Promise.all([
+      Department.findById(enrollment.department),
+      Branch.findById(enrollment.branch)
+    ]);
+    if (!departmentDoc?.isActive || !branchDoc?.isActive
+      || String(branchDoc.department) !== String(departmentDoc._id)) {
+      return res.status(400).json({ success: false, message: 'The enrollment references an inactive or mismatched academic structure' });
+    }
+
     // Check for existing active enrollment in the same academic year
     const existing = await StudentEnrollment.findOne({
       student: enrollment.student,
@@ -256,6 +321,7 @@ exports.reactivateEnrollment = async (req, res) => {
     enrollment.status = 'ACTIVE';
     enrollment.updatedBy = req.user.id;
     await enrollment.save();
+    await syncStudentProfile(enrollment.student);
 
     await AuditLog.create({
       action: 'enrollment_reactivated',

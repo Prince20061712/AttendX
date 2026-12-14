@@ -3,6 +3,9 @@ const User = require('../models/User');
 const TeachingAssignment = require('../models/TeachingAssignment');
 const AuditLog = require('../models/AuditLog');
 const bcrypt = require('bcryptjs');
+const Attendance = require('../models/Attendance');
+const AttendanceSession = require('../models/AttendanceSession');
+const StudentEnrollment = require('../models/StudentEnrollment');
 
 exports.getDashboardData = async (req, res) => {
   try {
@@ -115,7 +118,7 @@ exports.getProfile = async (req, res) => {
 
     const student = await User.findById(studentId)
       .populate('profile.branch', 'name')
-      .select('profile email academicInfo createdAt lastLogin');
+      .select('profile email academicInfo createdAt lastLogin faceRegistered trustedDevices');
 
     if (!student) {
       return res.status(404).json({
@@ -141,7 +144,16 @@ exports.getProfile = async (req, res) => {
         rollNumber: student.profile?.rollNumber,
         profileImage: student.profile?.profileImage,
         createdDate: student.createdAt,
-        lastLogin: student.lastLogin
+        lastLogin: student.lastLogin,
+        faceRegistered: student.faceRegistered === true,
+        trustedDevices: (student.trustedDevices || [])
+          .filter(device => device.isApproved)
+          .map(device => ({
+            deviceName: device.deviceName,
+            fingerprintSuffix: device.fingerprint?.slice(-6) || '',
+            firstSeenAt: device.firstSeenAt,
+            lastUsedAt: device.lastUsedAt
+          }))
       }
     });
 
@@ -150,6 +162,116 @@ exports.getProfile = async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Error fetching profile data'
+    });
+  }
+};
+
+exports.getAttendanceHistory = async (req, res) => {
+  try {
+    const studentId = req.user._id;
+    const requestedStatus = req.query.status?.toUpperCase();
+    const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 500);
+    const allowedStatuses = ['PRESENT', 'ABSENT', 'EXCUSED'];
+    if (requestedStatus && requestedStatus !== 'ALL' && !allowedStatuses.includes(requestedStatus)) {
+      return res.status(400).json({
+        success: false,
+        message: 'status must be PRESENT, ABSENT, or EXCUSED'
+      });
+    }
+
+    const [enrollments, attendanceRecords] = await Promise.all([
+      StudentEnrollment.find({ student: studentId })
+        .select('branch department semester academicYear division batch'),
+      Attendance.find({ student: studentId })
+        .populate('attendanceSession', 'startedAt endedAt status location')
+        .populate('subject', 'name code')
+        .populate('faculty', 'profile.fullName')
+        .sort({ markedAt: -1 })
+    ]);
+
+    const enrollmentScopes = enrollments.map(enrollment => ({
+      branch: enrollment.branch,
+      department: enrollment.department,
+      semester: enrollment.semester,
+      academicYear: enrollment.academicYear
+    }));
+    const finalizedSessions = enrollmentScopes.length
+      ? await AttendanceSession.find({
+        status: 'FINALIZED',
+        $or: enrollmentScopes
+      })
+        .populate('subject', 'name code')
+        .populate('faculty', 'profile.fullName')
+        .sort({ startedAt: -1 })
+      : [];
+
+    const historyBySession = new Map();
+    attendanceRecords.forEach(record => {
+      const session = record.attendanceSession;
+      if (!session) return;
+      const sessionId = session._id.toString();
+      historyBySession.set(sessionId, {
+        id: record._id.toString(),
+        sessionId,
+        subject: record.subject ? { name: record.subject.name, code: record.subject.code } : null,
+        facultyName: record.faculty?.profile?.fullName || '—',
+        sessionDate: session.startedAt || record.markedAt,
+        markedAt: record.markedAt,
+        sessionStatus: session.status,
+        room: session.location?.room || '',
+        status: record.status,
+        source: record.source,
+        verificationMethod: record.verificationMethod
+      });
+    });
+
+    finalizedSessions.forEach(session => {
+      const matchesEnrollment = enrollments.some(enrollment => (
+        enrollment.branch.toString() === session.branch.toString()
+        && enrollment.department.toString() === session.department.toString()
+        && enrollment.semester === session.semester
+        && enrollment.academicYear === session.academicYear
+        && (!session.division || !enrollment.division || session.division === enrollment.division)
+        && (!session.batch || !enrollment.batch || session.batch === enrollment.batch)
+      ));
+      if (!matchesEnrollment) return;
+
+      const sessionId = session._id.toString();
+      if (!historyBySession.has(sessionId)) {
+        historyBySession.set(sessionId, {
+          id: sessionId,
+          sessionId,
+          subject: session.subject ? { name: session.subject.name, code: session.subject.code } : null,
+          facultyName: session.faculty?.profile?.fullName || '—',
+          sessionDate: session.startedAt || session.createdAt,
+          markedAt: null,
+          sessionStatus: session.status,
+          room: session.location?.room || '',
+          status: 'ABSENT',
+          source: null,
+          verificationMethod: { qr: false, face: false, gps: false, liveness: false }
+        });
+      }
+    });
+
+    const allRecords = Array.from(historyBySession.values())
+      .filter(record => !requestedStatus || requestedStatus === 'ALL' || record.status === requestedStatus)
+      .sort((left, right) => new Date(right.sessionDate || 0) - new Date(left.sessionDate || 0));
+
+    res.json({
+      success: true,
+      data: allRecords.slice(0, limit),
+      pagination: {
+        limit,
+        total: allRecords.length,
+        hasMore: allRecords.length > limit
+      }
+    });
+  } catch (error) {
+    console.error('Get student attendance history error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching attendance history'
     });
   }
 };

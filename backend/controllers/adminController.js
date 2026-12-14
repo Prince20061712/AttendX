@@ -3,88 +3,236 @@ const Subject = require('../models/Subject');
 const Branch = require('../models/Branch');
 const Department = require('../models/Department');
 const Attendance = require('../models/Attendance');
+const AttendanceSession = require('../models/AttendanceSession');
+const StudentEnrollment = require('../models/StudentEnrollment');
+const AuditLog = require('../models/AuditLog');
+const FaceRecognitionService = require('../utils/faceRecognition');
 const mongoose = require('mongoose');
 
-// Helper function to get date range
 function getDateRange(period) {
   const now = new Date();
   const start = new Date();
 
   switch (period) {
     case 'today':
-      start.setHours(0, 0, 0, 0);
+      start.setUTCHours(0, 0, 0, 0);
       break;
     case 'week':
-      start.setDate(now.getDate() - 7);
+      start.setUTCHours(0, 0, 0, 0);
+      start.setUTCDate(start.getUTCDate() - 6);
       break;
     case 'month':
-      start.setMonth(now.getMonth() - 1);
+      start.setUTCMonth(start.getUTCMonth() - 1);
       break;
     case 'year':
-      start.setFullYear(now.getFullYear() - 1);
+      start.setUTCFullYear(start.getUTCFullYear() - 1);
       break;
     default:
-      start.setDate(now.getDate() - 7);
+      start.setUTCHours(0, 0, 0, 0);
+      start.setUTCDate(start.getUTCDate() - 6);
   }
 
   return { start, end: now };
 }
 
-// Face comparison function (placeholder)
-const compareFaces = async (inputFace, storedFace) => {
-  try {
-    if (!inputFace || !storedFace) return false;
-    // Mock implementation
-    const similarity = Math.random() * 0.5 + 0.5;
-    return similarity >= 0.8;
-  } catch (error) {
-    console.error('Face comparison error:', error);
-    return false;
+function getAttendancePercentage(present, expected) {
+  return expected > 0 ? Math.round((present / expected) * 10000) / 100 : 0;
+}
+
+async function getActiveSessionAttendance(sessions) {
+  if (sessions.length === 0) {
+    return { expected: 0, present: 0, byBranch: new Map() };
   }
-};
+
+  const [enrollmentGroups, attendanceGroups] = await Promise.all([
+    StudentEnrollment.aggregate([
+      { $match: { status: 'ACTIVE' } },
+      {
+        $group: {
+          _id: {
+            branch: '$branch',
+            semester: '$semester',
+            academicYear: '$academicYear',
+            division: '$division'
+          },
+          expected: { $sum: 1 }
+        }
+      }
+    ]),
+    Attendance.aggregate([
+      {
+        $match: {
+          attendanceSession: { $in: sessions.map(session => session._id) },
+          status: 'PRESENT'
+        }
+      },
+      { $group: { _id: '$attendanceSession', present: { $sum: 1 } } }
+    ])
+  ]);
+
+  const attendanceBySession = new Map(
+    attendanceGroups.map(group => [String(group._id), group.present])
+  );
+  const byBranch = new Map();
+  let expected = 0;
+  let present = 0;
+
+  for (const session of sessions) {
+    const sessionExpected = enrollmentGroups.reduce((count, group) => {
+      const matchesSession = String(group._id.branch) === String(session.branch)
+        && group._id.semester === session.semester
+        && group._id.academicYear === session.academicYear
+        && (!session.division || group._id.division === session.division);
+      return matchesSession ? count + group.expected : count;
+    }, 0);
+    const sessionPresent = attendanceBySession.get(String(session._id)) || 0;
+    const branchId = String(session.branch);
+    const branchSummary = byBranch.get(branchId) || { expected: 0, present: 0 };
+
+    expected += sessionExpected;
+    present += sessionPresent;
+    branchSummary.expected += sessionExpected;
+    branchSummary.present += sessionPresent;
+    byBranch.set(branchId, branchSummary);
+  }
+
+  return { expected, present, byBranch };
+}
 
 // ==================== DASHBOARD & STATS ====================
 
 // Get dashboard data
 exports.getDashboardData = async (req, res) => {
   try {
-    const { period = 'week' } = req.query;
+    const now = new Date();
+    const todayStart = new Date(now);
+    todayStart.setUTCHours(0, 0, 0, 0);
+    const tomorrowStart = new Date(todayStart);
+    tomorrowStart.setUTCDate(tomorrowStart.getUTCDate() + 1);
+    const weeklyStart = new Date(todayStart);
+    weeklyStart.setUTCDate(weeklyStart.getUTCDate() - 6);
 
-    const totalStudents = await User.countDocuments({ role: 'student', isActive: true });
-    const totalFaculty = await User.countDocuments({ role: 'faculty', isActive: true });
-    const totalSubjects = await Subject.countDocuments({ isActive: true });
-
-    // Mock attendance data for now (replace with actual aggregation)
-    const dashboardStats = {
+    const [
+      totalUsers,
       totalStudents,
       totalFaculty,
       totalSubjects,
-      todayAttendance: 142, // Mock 
-      attendanceRate: 89,   // Mock
-      overview: {
-        totalStudents,
-        totalFaculty,
-        totalSubjects,
-        todayPresent: 142,
-        todayTotal: totalStudents,
-        averageAttendance: 89
-      },
-      branchStats: [
-        { branch: 'Computer Science', studentCount: 65, percentage: 92 },
-        { branch: 'Data Science', studentCount: 38, percentage: 88 }
-      ],
-      weeklyTrend: [
-        { day: 'Mon', attendance: 85 },
-        { day: 'Tue', attendance: 88 }
-      ],
-      recentActivities: [
-        { time: '2 hours ago', message: 'New student registered' }
-      ]
+      totalDepartments,
+      totalBranches,
+      todayAttendance,
+      activeSessions,
+      activeEnrollmentsByBranch,
+      branches,
+      weeklyAttendance,
+      activityLogs
+    ] = await Promise.all([
+      User.countDocuments({ isActive: true }),
+      User.countDocuments({ role: 'student', isActive: true }),
+      User.countDocuments({ role: 'faculty', isActive: true }),
+      Subject.countDocuments({ isActive: true }),
+      Department.countDocuments({ isActive: true }),
+      Branch.countDocuments({ isActive: true }),
+      Attendance.countDocuments({
+        markedAt: { $gte: todayStart, $lt: tomorrowStart }
+      }),
+      AttendanceSession.find({ status: 'ACTIVE' })
+        .select('branch semester academicYear division')
+        .lean(),
+      StudentEnrollment.aggregate([
+        { $match: { status: 'ACTIVE' } },
+        { $group: { _id: '$branch', students: { $addToSet: '$student' } } },
+        { $project: { studentCount: { $size: '$students' } } }
+      ]),
+      Branch.find({ isActive: true }).select('name code').sort({ name: 1 }).lean(),
+      Attendance.aggregate([
+        {
+          $match: {
+            markedAt: { $gte: weeklyStart, $lt: tomorrowStart }
+          }
+        },
+        {
+          $group: {
+            _id: {
+              $dateToString: {
+                format: '%Y-%m-%d',
+                date: '$markedAt',
+                timezone: 'UTC'
+              }
+            },
+            attendance: { $sum: 1 }
+          }
+        }
+      ]),
+      AuditLog.find({})
+        .sort({ createdAt: -1 })
+        .limit(8)
+        .populate('performedBy', 'profile.fullName email')
+        .lean()
+    ]);
+
+    const activeSessionAttendance = await getActiveSessionAttendance(activeSessions);
+    const enrollmentCountByBranch = new Map(
+      activeEnrollmentsByBranch.map(item => [String(item._id), item.studentCount])
+    );
+    const branchStats = branches.map(branch => {
+      const attendance = activeSessionAttendance.byBranch.get(String(branch._id)) || {
+        expected: 0,
+        present: 0
+      };
+      return {
+        branch: branch.name,
+        code: branch.code,
+        studentCount: enrollmentCountByBranch.get(String(branch._id)) || 0,
+        attendancePercentage: getAttendancePercentage(attendance.present, attendance.expected)
+      };
+    });
+
+    const attendanceByDay = new Map(
+      weeklyAttendance.map(item => [item._id, item.attendance])
+    );
+    const weeklyTrend = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(weeklyStart);
+      date.setUTCDate(date.getUTCDate() + index);
+      const dateKey = date.toISOString().slice(0, 10);
+      return {
+        date: dateKey,
+        day: date.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }),
+        attendance: attendanceByDay.get(dateKey) || 0
+      };
+    });
+
+    const recentActivities = activityLogs.map(activity => {
+      const actor = activity.performedBy?.profile?.fullName
+        || activity.performedBy?.email
+        || 'Unknown user';
+      return {
+        id: activity._id,
+        action: activity.action,
+        actor,
+        entityType: activity.entityType || null,
+        time: activity.createdAt
+      };
+    });
+
+    const stats = {
+      totalUsers,
+      totalStudents,
+      totalFaculty,
+      totalSubjects,
+      totalDepartments,
+      totalBranches,
+      activeSessions: activeSessions.length,
+      todayAttendance,
+      expectedAttendance: activeSessionAttendance.expected,
+      attendanceRate: getAttendancePercentage(
+        activeSessionAttendance.present,
+        activeSessionAttendance.expected
+      )
     };
 
     res.json({
       success: true,
-      data: dashboardStats
+      data: { stats, branchStats, weeklyTrend, recentActivities }
     });
 
   } catch (error) {
@@ -100,14 +248,73 @@ exports.getDashboardData = async (req, res) => {
 exports.getAnalytics = async (req, res) => {
   try {
     const { period = 'month' } = req.query;
-    const dateRange = getDateRange(period);
+    const { start, end } = getDateRange(period);
+    const match = { markedAt: { $gte: start, $lte: end } };
 
-    // Mock analytics for now
+    const [trendGroups, branchGroups] = await Promise.all([
+      Attendance.aggregate([
+        { $match: match },
+        {
+          $group: {
+            _id: {
+              $dateToString: {
+                format: '%Y-%m-%d',
+                date: '$markedAt',
+                timezone: 'UTC'
+              }
+            },
+            total: { $sum: 1 },
+            present: {
+              $sum: { $cond: [{ $eq: ['$status', 'PRESENT'] }, 1, 0] }
+            }
+          }
+        },
+        { $sort: { _id: 1 } }
+      ]),
+      Attendance.aggregate([
+        { $match: match },
+        {
+          $group: {
+            _id: '$branch',
+            total: { $sum: 1 },
+            present: {
+              $sum: { $cond: [{ $eq: ['$status', 'PRESENT'] }, 1, 0] }
+            }
+          }
+        },
+        {
+          $lookup: {
+            from: Branch.collection.name,
+            localField: '_id',
+            foreignField: '_id',
+            as: 'branchInfo'
+          }
+        },
+        { $unwind: { path: '$branchInfo', preserveNullAndEmptyArrays: true } }
+      ])
+    ]);
+
+    const attendanceTrend = trendGroups.map(group => ({
+      date: group._id,
+      day: new Date(`${group._id}T00:00:00.000Z`)
+        .toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }),
+      total: group.total,
+      present: group.present,
+      attendancePercentage: getAttendancePercentage(group.present, group.total)
+    }));
+    const branchComparison = branchGroups.map(group => ({
+      branchId: group._id,
+      branch: group.branchInfo?.name || 'Unknown',
+      total: group.total,
+      present: group.present,
+      attendancePercentage: getAttendancePercentage(group.present, group.total)
+    }));
+
     res.json({
       success: true,
       data: {
-        attendanceTrend: [],
-        branchComparison: [],
+        attendanceTrend,
+        branchComparison,
         period
       }
     });
@@ -611,15 +818,27 @@ exports.registerFace = async (req, res) => {
     const { faceData, userId } = req.body;
     if (!faceData || !userId) return res.status(400).json({ success: false, message: 'Missing data' });
 
+    const validation = FaceRecognitionService.validateFaceData(faceData);
+    if (!validation.valid) {
+      return res.status(400).json({ success: false, message: validation.error });
+    }
+
     const user = await User.findById(userId);
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
     if (user.role !== 'student') return res.status(403).json({ success: false, message: 'Students only' });
 
+    const wasRegistered = user.faceRegistered;
     user.faceDescriptor = faceData;
     user.faceRegistered = true;
+    user.faceRegistrationDate = new Date();
+    if (wasRegistered) user.faceRegistrationCount = (user.faceRegistrationCount || 0) + 1;
     await user.save();
 
-    res.json({ success: true, message: 'Face registered' });
+    res.json({
+      success: true,
+      message: 'Face registered',
+      data: { faceRegistered: true, registrationDate: user.faceRegistrationDate }
+    });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Face registration error' });
   }
@@ -635,8 +854,11 @@ exports.verifyFace = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Face verification failed' });
     }
 
-    const isMatch = await compareFaces(faceData, user.faceDescriptor);
-    if (isMatch) {
+    const comparison = await FaceRecognitionService.compareFaces(faceData, user.faceDescriptor, {
+      threshold: 0.6,
+      algorithm: 'EUCLIDEAN'
+    });
+    if (comparison.success && comparison.match) {
       res.json({ success: true, message: 'Verified', data: { userId: user._id } });
     } else {
       res.status(401).json({ success: false, message: 'Verification failed' });

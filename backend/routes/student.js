@@ -46,4 +46,7 @@ router.get('/faculty', studentController.getFaculty);
 // @access  Private (Student)
 router.get('/enrollment', studentController.getEnrollment);
 
+// ==================== ATTENDANCE HISTORY ====================
+router.get('/attendance/history', studentController.getAttendanceHistory);
+
 module.exports = router;

@@ -13,6 +13,7 @@ const { getMongoUri } = require('../../utils/mongoUri');
 jest.mock('../../utils/emailService', () => ({
   sendVerificationEmail: jest.fn().mockResolvedValue(true),
   sendPasswordResetEmail: jest.fn().mockResolvedValue(true),
+  sendRegistrationInviteEmail: jest.fn().mockResolvedValue(true),
   verifyConnection: jest.fn().mockResolvedValue(true)
 }));
 
@@ -399,6 +400,71 @@ describe('AttendX Admin Account Lifecycle Management Integration Suite', () => {
       expect(lockLog.targetUser.toString()).toBe(studentUser._id.toString());
       expect(lockLog.reason).toBe('Spamming actions');
       expect(lockLog.metadata.get('lockDurationMinutes')).toBe(10);
+    });
+  });
+
+  describe('Security console APIs', () => {
+    it('sends a registration invitation only for whitelisted accounts', async () => {
+      const { sendRegistrationInviteEmail } = require('../../utils/emailService');
+      const invitee = await User.create({
+        email: 'invited-student@lifecycle.test',
+        role: 'student',
+        isWhitelisted: true,
+        isPending: true,
+        isActive: true,
+        profile: { fullName: 'Invited Student' }
+      });
+      const response = await request(app)
+        .post(`/api/v1/admin/users/${invitee._id}/invite`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+
+      expect(response.body.success).toBe(true);
+      expect(sendRegistrationInviteEmail).toHaveBeenCalledWith(
+        invitee.email,
+        invitee.profile.fullName,
+        'student'
+      );
+      await User.deleteOne({ _id: invitee._id });
+    });
+
+    it('lists audit events and allows admins to revoke a trusted device without exposing its fingerprint', async () => {
+      const student = await User.findById(studentUser._id);
+      student.trustedDevices = [{
+        fingerprint: 'private-device-fingerprint-123456',
+        deviceName: 'Test laptop',
+        isApproved: true
+      }];
+      await student.save({ validateBeforeSave: false });
+
+      const auditResponse = await request(app)
+        .get('/api/v1/admin/audit-logs?limit=10')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      expect(Array.isArray(auditResponse.body.data)).toBe(true);
+
+      const devicesResponse = await request(app)
+        .get('/api/v1/admin/trusted-devices')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      const device = devicesResponse.body.data.find(item => item.userId === String(studentUser._id));
+      expect(device).toBeDefined();
+      expect(device.fingerprintSuffix).toBe('123456');
+      expect(device.fingerprint).toBeUndefined();
+
+      await request(app)
+        .patch(`/api/v1/admin/trusted-devices/${studentUser._id}/${device.deviceId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ isApproved: false })
+        .expect(200);
+
+      const updatedStudent = await User.findById(studentUser._id);
+      expect(updatedStudent.trustedDevices[0].isApproved).toBe(false);
+      await expect(AuditLog.exists({
+        action: 'trusted_device_revoked',
+        targetUser: studentUser._id,
+        performedBy: adminUser._id
+      })).resolves.toBeTruthy();
     });
   });
 

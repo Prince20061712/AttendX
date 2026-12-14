@@ -92,4 +92,14 @@ describe('Faculty Dashboard Integration', () => {
     expect(stats.attendancePercentage).toBe(0);
     expect(stats.qrSessions).toBe(0);
   });
+
+  it('should return branch details for assigned subjects', async () => {
+    const res = await request(server)
+      .get('/api/v1/faculty/subjects')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    expect(res.body.data).toHaveLength(1);
+    expect(res.body.data[0].branch).toMatchObject({ name: 'CSE', code: 'CSE' });
+  });
 });

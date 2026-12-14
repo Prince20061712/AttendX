@@ -237,9 +237,9 @@ describe('Attendance Recording API', () => {
     });
 
     it('should verify facial biometrics if student has enrolled face descriptor', async () => {
-      const enrolledDescriptor = Array(128).fill(0.25);
-      const matchingDescriptor = Array(128).fill(0.26); // Close Euclidean distance
-      const mismatchDescriptor = Array(128).fill(-0.80); // Far Euclidean distance
+      const enrolledDescriptor = Array.from({ length: 128 }, (_, index) => Math.sin(index * 0.17) * 0.12);
+      const matchingDescriptor = enrolledDescriptor.map(value => value + 0.01);
+      const mismatchDescriptor = Array.from({ length: 128 }, (_, index) => Math.cos(index * 0.13) * 0.5);
 
       await User.findByIdAndUpdate(studentUser._id, {
         faceDescriptor: enrolledDescriptor,
@@ -259,7 +259,19 @@ describe('Attendance Recording API', () => {
       expect(failRes.body.success).toBe(false);
       expect(failRes.body.code).toEqual('FACE_VERIFICATION_FAILED');
 
-      // 2. Matching face should succeed
+      // A matching descriptor still needs the active liveness challenge.
+      const livenessRes = await request(app)
+        .post('/api/v1/student/attendance/mark')
+        .set('Authorization', `Bearer ${studentToken}`)
+        .send({
+          token: qrToken,
+          faceDescriptor: matchingDescriptor
+        });
+
+      expect(livenessRes.statusCode).toEqual(400);
+      expect(livenessRes.body.code).toEqual('LIVENESS_VERIFICATION_REQUIRED');
+
+      // 3. Matching face and completed liveness challenge should succeed
       const passRes = await request(app)
         .post('/api/v1/student/attendance/mark')
         .set('Authorization', `Bearer ${studentToken}`)

@@ -10,82 +10,14 @@ const adminController = require('../controllers/adminController');
 const adminEnrollmentController = require('../controllers/adminEnrollmentController');
 const mongoose = require('mongoose');
 const { authenticate, requireAdmin } = require('../middleware/auth');
+const { sendRegistrationInviteEmail } = require('../utils/emailService');
 
 // Apply authentication and admin role check to all routes (fail-closed)
 router.use(authenticate);
 router.use(requireAdmin);
 
 // ==================== ADMIN DASHBOARD ====================
-router.get('/dashboard', async (req, res) => {
-  try {
-    // Get comprehensive dashboard statistics
-    const [
-      totalUsers,
-      activeUsers,
-      pendingUsers,
-      students,
-      faculty,
-      admins,
-      recentRegistrations,
-      faceRegisteredUsers,
-      lockedAccounts
-    ] = await Promise.all([
-      User.countDocuments({ isWhitelisted: true }),
-      User.countDocuments({ isWhitelisted: true, isActive: true }),
-      User.countDocuments({ isPending: true }),
-      User.countDocuments({ role: 'student', isWhitelisted: true }),
-      User.countDocuments({ role: 'faculty', isWhitelisted: true }),
-      User.countDocuments({ role: 'admin', isWhitelisted: true }),
-      User.countDocuments({
-        isWhitelisted: true,
-        createdAt: { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) }
-      }),
-      User.countDocuments({ faceRegistered: true }),
-      User.countDocuments({
-        accountLockedUntil: { $gt: new Date() }
-      })
-    ]);
-
-    // Get recent activity
-    const recentActivity = await User.find({
-      isWhitelisted: true
-    })
-      .select('email role profile.fullName lastLogin createdAt')
-      .sort({ lastLogin: -1, createdAt: -1 })
-      .limit(5);
-
-    res.json({
-      success: true,
-      data: {
-        stats: {
-          totalUsers,
-          activeUsers,
-          pendingApprovals: pendingUsers,
-          students,
-          faculty,
-          admins,
-          recentRegistrations,
-          faceRegisteredUsers,
-          lockedAccounts
-        },
-        recentActivity,
-        user: {
-          id: req.user._id,
-          email: req.user.email,
-          name: req.user.profile?.fullName,
-          role: req.user.role
-        },
-        serverTime: new Date().toISOString()
-      }
-    });
-  } catch (error) {
-    console.error('Dashboard error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Error fetching dashboard data'
-    });
-  }
-});
+router.get('/dashboard', adminController.getDashboardData);
 
 // ==================== ADMIN PROFILE ====================
 router.get('/profile', async (req, res) => {
@@ -170,6 +102,30 @@ router.put('/profile', async (req, res) => {
 // Create new user (enhanced with role-based password handling)
 // Create new user (enhanced with role-based password handling)
 router.post('/users', adminController.addUser);
+
+router.post('/users/:userId/invite', async (req, res) => {
+  try {
+    const user = await User.findById(req.params.userId);
+    if (!user || !user.isWhitelisted) {
+      return res.status(404).json({ success: false, message: 'Whitelisted user not found' });
+    }
+    if (!['student', 'faculty'].includes(user.role)) {
+      return res.status(400).json({ success: false, message: 'Only student and faculty accounts can be invited' });
+    }
+    if (!user.isPending) {
+      return res.status(400).json({ success: false, message: 'This account is no longer awaiting registration approval' });
+    }
+    if (user.metadata?.registrationCompleted) {
+      return res.status(400).json({ success: false, message: 'This account has already completed registration' });
+    }
+
+    await sendRegistrationInviteEmail(user.email, user.profile?.fullName, user.role);
+    return res.json({ success: true, message: `Registration invitation sent to ${user.email}` });
+  } catch (error) {
+    console.error('Send registration invitation error:', error);
+    return res.status(502).json({ success: false, message: 'Unable to send registration invitation' });
+  }
+});
 
 // Get all users with pagination and filtering
 router.get('/users', async (req, res) => {
@@ -307,7 +263,7 @@ router.get('/users', async (req, res) => {
 
     // Query Database with projection, batch-populating references, and lean mode
     const users = await User.find(query)
-      .select('email role isActive isWhitelisted isPending profile lastLogin createdAt faceRegistered accountLockedUntil')
+      .select('email role isActive isWhitelisted isPending profile lastLogin createdAt faceRegistered accountLockedUntil metadata.registrationCompleted')
       .populate('profile.branch', 'name code')
       .sort(sortParams)
       .limit(parsedLimit)
@@ -2900,5 +2856,104 @@ router.get('/enrollments/:id', adminEnrollmentController.getEnrollment);
 router.patch('/enrollments/:id', adminEnrollmentController.updateEnrollment);
 router.patch('/enrollments/:id/deactivate', adminEnrollmentController.deactivateEnrollment);
 router.patch('/enrollments/:id/reactivate', adminEnrollmentController.reactivateEnrollment);
+
+router.get('/audit-logs', async (req, res) => {
+  try {
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 50));
+    const filter = {};
+    if (typeof req.query.action === 'string' && req.query.action.trim()) {
+      filter.action = req.query.action.trim();
+    }
+
+    const [logs, total] = await Promise.all([
+      AuditLog.find(filter)
+        .populate('performedBy', 'email profile.fullName')
+        .populate('targetUser', 'email profile.fullName')
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      AuditLog.countDocuments(filter)
+    ]);
+
+    return res.json({
+      success: true,
+      data: logs,
+      pagination: { page, limit, total, pages: Math.ceil(total / limit) }
+    });
+  } catch (error) {
+    console.error('Get audit logs error:', error);
+    return res.status(500).json({ success: false, message: 'Error fetching audit logs' });
+  }
+});
+
+router.get('/trusted-devices', async (req, res) => {
+  try {
+    const users = await User.find({
+      role: 'student',
+      'trustedDevices.0': { $exists: true }
+    })
+      .select('email profile.fullName trustedDevices')
+      .limit(500)
+      .lean();
+
+    const devices = users.flatMap(user => (user.trustedDevices || []).map(device => ({
+      userId: String(user._id),
+      userName: user.profile?.fullName || user.email,
+      email: user.email,
+      deviceId: String(device._id),
+      deviceName: device.deviceName || 'Authorized device',
+      fingerprintSuffix: device.fingerprint?.slice(-6) || '',
+      firstSeenAt: device.firstSeenAt,
+      lastUsedAt: device.lastUsedAt,
+      isApproved: device.isApproved === true
+    })));
+
+    return res.json({ success: true, data: devices });
+  } catch (error) {
+    console.error('Get trusted devices error:', error);
+    return res.status(500).json({ success: false, message: 'Error fetching trusted devices' });
+  }
+});
+
+router.patch('/trusted-devices/:userId/:deviceId', async (req, res) => {
+  try {
+    const { userId, deviceId } = req.params;
+    const { isApproved } = req.body;
+    if (typeof isApproved !== 'boolean'
+      || !mongoose.Types.ObjectId.isValid(userId)
+      || !mongoose.Types.ObjectId.isValid(deviceId)) {
+      return res.status(400).json({ success: false, message: 'A valid device approval status is required' });
+    }
+
+    const user = await User.findOne({ _id: userId, role: 'student' });
+    const device = user?.trustedDevices.id(deviceId);
+    if (!device) {
+      return res.status(404).json({ success: false, message: 'Trusted device not found' });
+    }
+
+    device.isApproved = isApproved;
+    await user.save({ validateBeforeSave: false });
+    await AuditLog.create({
+      action: isApproved ? 'trusted_device_approved' : 'trusted_device_revoked',
+      performedBy: req.user._id,
+      targetUser: user._id,
+      reason: `Admin ${isApproved ? 'approved' : 'revoked'} a trusted device`,
+      details: { deviceName: device.deviceName, fingerprintSuffix: device.fingerprint?.slice(-6) || '' },
+      ipAddress: req.ip,
+      userAgent: req.get('user-agent')
+    });
+
+    return res.json({
+      success: true,
+      message: `Device ${isApproved ? 'approved' : 'revoked'} successfully`,
+      data: { userId: String(user._id), deviceId: String(device._id), isApproved: device.isApproved }
+    });
+  } catch (error) {
+    console.error('Update trusted device error:', error);
+    return res.status(500).json({ success: false, message: 'Error updating trusted device' });
+  }
+});
 
 module.exports = router;
