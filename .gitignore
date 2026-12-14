@@ -2,3 +2,7 @@ node_modules
 frontend/dist
 dist
 .DS_Store
+*.log
+*.patch
+backend/.env
+.env
