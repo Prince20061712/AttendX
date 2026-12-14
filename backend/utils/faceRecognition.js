@@ -15,36 +15,23 @@ class FaceRecognitionService {
     };
   }
 
-  // Extract face descriptors from image data
+  // Face inference runs in the browser; this accepts only precomputed descriptors.
   static async extractFaceDescriptor(imageData, options = {}) {
     try {
-      const {
-        quality = 'HIGH',
-        enableLogging = true,
-        maxAttempts = 3
-      } = options;
+      const { enableLogging = true } = options;
 
       if (enableLogging) {
-        console.log('🎭 Extracting face descriptor...', {
-          quality,
-          dataType: typeof imageData,
-          dataLength: imageData?.length || 'unknown'
-        });
+        console.log('Validating client-generated face descriptor');
       }
 
-      // TODO: Integrate with actual face recognition libraries:
-      // - FaceAPI.js (TensorFlow.js)
-      // - OpenCV.js
-      // - Cloud services (AWS Rekognition, Azure Face API, Google Vision)
-      
-      // For now, return mock descriptor with quality-based variation
-      const descriptor = this.generateMockDescriptor(quality);
-      
+      const validation = this.validateFaceData(imageData);
+      if (!validation.valid) {
+        throw new Error(validation.error);
+      }
+
+      const descriptor = imageData.map(value => Number(value));
       if (enableLogging) {
-        console.log('✅ Face descriptor extracted:', {
-          dimensions: descriptor.length,
-          quality
-        });
+        console.log('Face descriptor validated', { dimensions: descriptor.length });
       }
 
       return descriptor;
@@ -59,7 +46,7 @@ class FaceRecognitionService {
     try {
       const {
         validateInput = true,
-        normalize = true,
+        normalize = false,
         qualityCheck = true,
         enableLogging = true
       } = options;
@@ -135,30 +122,34 @@ class FaceRecognitionService {
         throw new Error('Invalid face descriptors provided');
       }
 
-      let similarity, distance;
+      let similarity;
+      let distance;
+      let match;
       
       // Use different similarity algorithms
       switch (algorithm.toUpperCase()) {
         case 'COSINE':
           similarity = this.calculateCosineSimilarity(descriptor1, descriptor2);
           distance = 1 - similarity;
+          match = similarity >= threshold;
           break;
         case 'MANHATTAN':
           distance = this.calculateManhattanDistance(descriptor1, descriptor2);
           similarity = 1 / (1 + distance);
+          match = distance <= threshold;
           break;
         case 'EUCLIDEAN':
         default:
           distance = this.calculateDistance(descriptor1, descriptor2);
-          similarity = this.convertDistanceToSimilarity(distance, descriptor1.length);
+          similarity = Math.max(0, 1 - distance);
+          match = distance <= threshold;
           break;
       }
 
       const confidence = similarity;
-      const isMatch = confidence >= threshold;
 
       const result = {
-        match: isMatch,
+        match,
         similarity: Math.round(similarity * 100) / 100,
         confidence: Math.round(confidence * 100) / 100,
         distance: Math.round(distance * 100) / 100,
@@ -169,7 +160,15 @@ class FaceRecognitionService {
 
       // Add detailed analysis if requested
       if (returnDetailedAnalysis) {
-        result.analysis = this.analyzeComparison(descriptor1, descriptor2, similarity, threshold);
+        result.analysis = this.analyzeComparison(
+          descriptor1,
+          descriptor2,
+          similarity,
+          distance,
+          threshold,
+          algorithm,
+          match
+        );
       }
 
       if (enableLogging) {
@@ -258,7 +257,7 @@ class FaceRecognitionService {
         match: comparison.match,
         message: isVerified 
           ? 'Face verified successfully' 
-          : `Face verification failed - confidence ${comparison.confidence} below threshold ${threshold}`,
+          : `Face verification failed - distance ${comparison.distance} exceeds threshold ${threshold}`,
         fallbackAvailable: !isVerified && fallbackToManual,
         timestamp: new Date().toISOString()
       };
@@ -278,10 +277,7 @@ class FaceRecognitionService {
 
   // Multiple similarity calculation methods
   static calculateSimilarity(desc1, desc2) {
-    return this.convertDistanceToSimilarity(
-      this.calculateDistance(desc1, desc2),
-      desc1.length
-    );
+    return Math.max(0, 1 - this.calculateDistance(desc1, desc2));
   }
 
   static calculateCosineSimilarity(desc1, desc2) {
@@ -327,88 +323,43 @@ class FaceRecognitionService {
     return Math.sqrt(sum);
   }
 
-  // Convert distance to similarity score (0-1)
-  static convertDistanceToSimilarity(distance, descriptorLength) {
-    const maxPossibleDistance = Math.sqrt(descriptorLength * 4); // Assuming values between -1 and 1
-    const normalizedDistance = distance / maxPossibleDistance;
-    return Math.max(0, 1 - normalizedDistance);
-  }
-
-  // Generate mock face descriptor with quality levels
-  static generateMockDescriptor(quality = 'HIGH') {
-    const dimensions = {
-      HIGH: 128,
-      MEDIUM: 64,
-      LOW: 32,
-      POOR: 16
-    }[quality] || 128;
-
-    const descriptor = [];
-    for (let i = 0; i < dimensions; i++) {
-      // Add some realistic variation based on quality
-      const baseValue = Math.random() * 2 - 1;
-      const noise = (1 - dimensions / 128) * 0.5; // More noise for lower quality
-      const value = baseValue + (Math.random() - 0.5) * noise;
-      descriptor.push(value);
-    }
-    
-    return descriptor;
-  }
-
   // Enhanced face data validation
   static validateFaceData(faceData) {
     if (!faceData || !Array.isArray(faceData)) {
-      return { valid: false, error: 'Invalid face data format - expected array' };
-    }
-    
-    if (faceData.length === 0) {
-      return { valid: false, error: 'Face descriptor array is empty' };
+      return { valid: false, error: 'Face descriptor must be an array' };
     }
 
-    // Check for valid numerical values and detect anomalies
-    let validValues = 0;
+    if (faceData.length !== 128) {
+      return { valid: false, error: 'Face descriptor must contain exactly 128 values' };
+    }
+
+    let min = Infinity;
+    let max = -Infinity;
     let sum = 0;
-    const anomalies = [];
+    let sumSquares = 0;
 
     for (let i = 0; i < faceData.length; i++) {
       const value = faceData[i];
-      
-      if (typeof value !== 'number' || isNaN(value)) {
-        anomalies.push(`Non-numeric value at index ${i}`);
-        continue;
+      if (typeof value !== 'number' || !Number.isFinite(value)) {
+        return { valid: false, error: `Face descriptor value at index ${i} is not finite` };
       }
-
-      if (!isFinite(value)) {
-        anomalies.push(`Infinite value at index ${i}`);
-        continue;
-      }
-
-      // Check for reasonable range (typical face descriptor values)
       if (Math.abs(value) > 10) {
-        anomalies.push(`Value out of range at index ${i}: ${value}`);
+        return { valid: false, error: `Face descriptor value at index ${i} is out of range` };
       }
 
-      validValues++;
+      min = Math.min(min, value);
+      max = Math.max(max, value);
       sum += value;
+      sumSquares += value * value;
     }
 
-    const validityRatio = validValues / faceData.length;
-    
-    if (validityRatio < 0.9) {
-      return { 
-        valid: false, 
-        error: `Too many invalid values: ${(1 - validityRatio) * 100}% invalid`,
-        anomalies 
-      };
+    const mean = sum / faceData.length;
+    const variance = sumSquares / faceData.length - mean * mean;
+    if (sumSquares < 1e-8 || max - min < 1e-6 || variance < 1e-8) {
+      return { valid: false, error: 'Face descriptor is degenerate' };
     }
 
-    return { 
-      valid: true, 
-      dimensions: faceData.length,
-      validityRatio,
-      hasAnomalies: anomalies.length > 0,
-      anomalies: anomalies.length > 0 ? anomalies : undefined
-    };
+    return { valid: true, dimensions: faceData.length, variance };
   }
 
   // Assess descriptor quality
@@ -420,48 +371,26 @@ class FaceRecognitionService {
     const mean = descriptor.reduce((sum, val) => sum + val, 0) / descriptor.length;
     const variance = descriptor.reduce((sum, val) => sum + Math.pow(val - mean, 2), 0) / descriptor.length;
 
-    if (descriptor.length >= 128 && variance > 0.1) return 'HIGH';
-    if (descriptor.length >= 64 && variance > 0.05) return 'MEDIUM';
-    if (descriptor.length >= 32) return 'LOW';
+    if (descriptor.length === 128 && variance > 0.0001) return 'HIGH';
+    if (descriptor.length === 128) return 'MEDIUM';
     return 'POOR';
   }
 
   // Analyze comparison results
-  static analyzeComparison(desc1, desc2, similarity, threshold) {
+  static analyzeComparison(desc1, desc2, similarity, distance, threshold, algorithm, match) {
     const quality1 = this.assessDescriptorQuality(desc1);
     const quality2 = this.assessDescriptorQuality(desc2);
-    
+    const usesSimilarity = algorithm.toUpperCase() === 'COSINE';
+    const metric = usesSimilarity ? similarity : distance;
+    const margin = Math.abs(metric - threshold);
+
     return {
       quality1,
       quality2,
       dimensionMatch: desc1.length === desc2.length,
-      confidenceLevel: similarity >= threshold + 0.1 ? 'HIGH' : 
-                      similarity >= threshold ? 'MEDIUM' : 'LOW',
-      recommendation: similarity >= threshold ? 
-        'MATCH_CONFIRMED' : 
-        similarity >= threshold - 0.1 ? 
-          'REVIEW_RECOMMENDED' : 'NO_MATCH'
+      confidenceLevel: match && margin > 0.1 ? 'HIGH' : match ? 'MEDIUM' : 'LOW',
+      recommendation: match ? 'MATCH_CONFIRMED' : 'NO_MATCH'
     };
-  }
-
-  // Generate consistent mock descriptor for testing
-  static generateConsistentMockDescriptor(seed = 'default', dimensions = 128) {
-    // Simple hash function for consistent generation
-    const hash = seed.split('').reduce((a, b) => {
-      a = ((a << 5) - a) + b.charCodeAt(0);
-      return a & a;
-    }, 0);
-    
-    const descriptor = [];
-    let currentSeed = Math.abs(hash);
-    
-    for (let i = 0; i < dimensions; i++) {
-      currentSeed = (currentSeed * 9301 + 49297) % 233280;
-      const randomValue = currentSeed / 233280;
-      descriptor.push(randomValue * 2 - 1);
-    }
-    
-    return descriptor;
   }
 
   // Normalize descriptor to unit length
@@ -524,10 +453,6 @@ const faceRecognitionService = {
   validateFaceData: FaceRecognitionService.validateFaceData.bind(FaceRecognitionService),
   normalizeDescriptor: FaceRecognitionService.normalizeDescriptor.bind(FaceRecognitionService),
   assessDescriptorQuality: FaceRecognitionService.assessDescriptorQuality.bind(FaceRecognitionService),
-  
-  // Mock data generation
-  generateMockDescriptor: FaceRecognitionService.generateMockDescriptor.bind(FaceRecognitionService),
-  generateConsistentMockDescriptor: FaceRecognitionService.generateConsistentMockDescriptor.bind(FaceRecognitionService),
   
   // Batch operations
   batchVerifyFaces: FaceRecognitionService.batchVerifyFaces.bind(FaceRecognitionService),
