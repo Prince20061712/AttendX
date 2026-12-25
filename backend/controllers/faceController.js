@@ -177,6 +177,7 @@ exports.registerFace = async (req, res) => {
     const userId = req.user?._id;
     const faceInput = req.body.faceData;
     const livenessVerified = req.body.livenessVerified;
+    const consentVerified = req.body.consentVerified;
     
     if (!userId || !faceInput) {
       return res.status(400).json({
@@ -189,6 +190,13 @@ exports.registerFace = async (req, res) => {
         success: false,
         code: 'LIVENESS_VERIFICATION_REQUIRED',
         message: 'Complete the live face challenge before registering your face.'
+      });
+    }
+    if (consentVerified !== true) {
+      return res.status(400).json({
+        success: false,
+        code: 'BIOMETRIC_CONSENT_REQUIRED',
+        message: 'Explicit consent is required before registering a facial biometric descriptor.'
       });
     }
     const validation = FaceRecognitionService.validateFaceData(faceInput);

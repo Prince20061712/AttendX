@@ -10,6 +10,7 @@ export function FaceEnrollment() {
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [consentVerified, setConsentVerified] = useState(false);
   const [registered, setRegistered] = useState(Boolean(user?.faceRegistered));
 
   const handleCapture = useCallback(async ({ descriptor, livenessVerified }) => {
@@ -19,7 +20,8 @@ export function FaceEnrollment() {
     try {
       const response = await api.post('/auth/register-face', {
         faceData: descriptor,
-        livenessVerified
+        livenessVerified,
+        consentVerified
       });
       if (!response.success) {
         throw new Error(response.message || 'Face enrollment was not accepted.');
@@ -34,7 +36,7 @@ export function FaceEnrollment() {
     } finally {
       setSaving(false);
     }
-  }, [setUser, user]);
+  }, [consentVerified, setUser, user]);
 
   return (
     <ChassisLayout
@@ -60,6 +62,18 @@ export function FaceEnrollment() {
                 Allow camera access, keep only your face in view, and blink once. Five live samples are
                 averaged in this browser; raw camera frames are not uploaded.
               </p>
+              <label className="mt-4 flex items-start gap-3 rounded-xl border border-surface-container-high p-3 text-sm text-on-surface">
+                <input
+                  type="checkbox"
+                  checked={consentVerified}
+                  onChange={(event) => setConsentVerified(event.target.checked)}
+                  className="mt-0.5"
+                />
+                <span>
+                  I consent to AttendX storing my facial descriptor for attendance verification.
+                  I understand that camera frames are processed locally and are not uploaded.
+                </span>
+              </label>
             </div>
 
             {error && (
@@ -68,7 +82,7 @@ export function FaceEnrollment() {
               </div>
             )}
 
-            <FaceCapture disabled={saving} onComplete={handleCapture} />
+            <FaceCapture disabled={saving || !consentVerified} onComplete={handleCapture} />
 
             {saving && (
               <p role="status" className="text-sm text-on-surface-variant">

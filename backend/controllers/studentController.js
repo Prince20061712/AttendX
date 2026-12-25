@@ -112,6 +112,46 @@ exports.getDashboardData = async (req, res) => {
   }
 };
 
+exports.deleteFaceEnrollment = async (req, res) => {
+  try {
+    const studentId = req.user.id || req.user._id;
+    const student = await User.findById(studentId);
+    if (!student) {
+      return res.status(404).json({ success: false, message: 'Student not found' });
+    }
+
+    student.faceDescriptor = undefined;
+    student.faceRegistered = false;
+    student.faceRegistrationDate = undefined;
+    student.faceRegistrationCount = 0;
+    student.faceData = {
+      isRegistered: false,
+      registeredAt: undefined,
+      faceId: undefined,
+      descriptor: undefined,
+      lastUpdated: new Date()
+    };
+    student.faceConsent = {
+      given: false,
+      givenAt: student.faceConsent?.givenAt,
+      withdrawnAt: new Date()
+    };
+    await student.save();
+
+    res.json({
+      success: true,
+      message: 'Face enrollment deleted successfully',
+      data: { faceRegistered: false }
+    });
+  } catch (error) {
+    console.error('❌ Face enrollment deletion error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Unable to delete face enrollment'
+    });
+  }
+};
+
 exports.getProfile = async (req, res) => {
   try {
     const studentId = req.user.id || req.user._id;

@@ -833,7 +833,7 @@ exports.register = async (req, res) => {
 // Face Registration endpoint
 exports.registerFace = async (req, res) => {
   try {
-    const { faceData, livenessVerified } = req.body;
+    const { faceData, livenessVerified, consentVerified } = req.body;
     const userId = req.user._id;
 
     console.log('📸 Face registration attempt for user:', userId);
@@ -850,6 +850,13 @@ exports.registerFace = async (req, res) => {
         success: false,
         code: 'LIVENESS_VERIFICATION_REQUIRED',
         message: 'Complete the live face challenge before registering your face.'
+      });
+    }
+    if (consentVerified !== true) {
+      return res.status(400).json({
+        success: false,
+        code: 'BIOMETRIC_CONSENT_REQUIRED',
+        message: 'Explicit consent is required before registering a facial biometric descriptor.'
       });
     }
 
@@ -882,6 +889,11 @@ exports.registerFace = async (req, res) => {
     user.faceDescriptor = faceData;
     user.faceRegistered = true;
     user.faceRegistrationDate = new Date();
+    user.faceConsent = {
+      given: true,
+      givenAt: new Date(),
+      withdrawnAt: undefined
+    };
     if (wasRegistered) user.faceRegistrationCount = (user.faceRegistrationCount || 0) + 1;
 
     await user.save();

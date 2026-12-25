@@ -203,6 +203,14 @@ const userSchema = new mongoose.Schema({
     type: Number,
     default: 0
   },
+  faceConsent: {
+    given: {
+      type: Boolean,
+      default: false
+    },
+    givenAt: Date,
+    withdrawnAt: Date
+  },
   faceData: {
     isRegistered: {
       type: Boolean,

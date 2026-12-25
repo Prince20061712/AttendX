@@ -23,6 +23,7 @@ router.get('/profile', studentController.getProfile);
 // @desc    Update student's profile (name, phone, profile image)
 // @access  Private (Student)
 router.put('/profile', studentController.updateProfile);
+router.delete('/face-enrollment', studentController.deleteFaceEnrollment);
 
 // @route   PUT /api/v1/student/password
 // @desc    Update student's password

@@ -8,6 +8,7 @@ export function StudentProfile() {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [deletingFace, setDeletingFace] = useState(false);
 
   const fetchProfile = useCallback(async () => {
     setLoading(true);
@@ -25,6 +26,25 @@ export function StudentProfile() {
       setLoading(false);
     }
   }, []);
+
+  const deleteFaceEnrollment = useCallback(async () => {
+    if (!window.confirm('Delete your stored facial descriptor? You will need to enroll again before using face attendance.')) {
+      return;
+    }
+    setDeletingFace(true);
+    setError('');
+    try {
+      const response = await api.delete('/student/face-enrollment');
+      if (!response.success) {
+        throw new Error(response.message || 'Unable to delete face enrollment.');
+      }
+      await fetchProfile();
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to delete face enrollment.');
+    } finally {
+      setDeletingFace(false);
+    }
+  }, [fetchProfile]);
 
   useEffect(() => {
     fetchProfile();
@@ -91,10 +111,20 @@ export function StudentProfile() {
                   </div>
                 </div>
                 {profile.faceRegistered ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-800">
-                    <CheckCircle2 className="h-4 w-4" />
-                    Registered
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-800">
+                      <CheckCircle2 className="h-4 w-4" />
+                      Registered
+                    </span>
+                    <button
+                      type="button"
+                      onClick={deleteFaceEnrollment}
+                      disabled={deletingFace}
+                      className="btn-ghost text-xs text-error disabled:opacity-60"
+                    >
+                      {deletingFace ? 'Deleting…' : 'Delete'}
+                    </button>
+                  </div>
                 ) : (
                   <Link to="/student/face-enroll" className="btn-primary text-xs">Enroll face</Link>
                 )}
