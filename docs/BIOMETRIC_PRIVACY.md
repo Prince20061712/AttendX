@@ -8,7 +8,7 @@ The system also records face registration status and registration timestamps. It
 
 ## Consent
 
-Face enrollment must display a consent statement and require the student to accept it before enrollment starts. Consent is time-stamped in the student record and can be withdrawn by deleting the face enrollment.
+Face enrollment must display a consent statement and require the student to accept it before enrollment starts. Consent is time-stamped in the student record and can be withdrawn by deleting the face enrollment. The deletion endpoint clears current and legacy descriptor fields, marks consent as withdrawn with a timestamp, and leaves historical attendance records unchanged.
 
 Deployment administrators must perform their own legal, institutional, and accessibility review. Consent should be freely given and should not be presented as the only available attendance method unless that is institutionally and legally permitted.
 
@@ -24,15 +24,15 @@ Blink liveness and Euclidean matching reduce some spoofing risks but do not prov
 
 ## Retention and deletion
 
-The descriptor remains enrolled until:
+The descriptor remains enrolled until the earliest of:
 
 - the student deletes face enrollment from **Student profile & devices**;
-- an authorized administrator deletes or resets the user account under institutional policy;
-- the institution applies an approved retention/deletion schedule.
+- the configured retention period expires (`FACE_DESCRIPTOR_RETENTION_DAYS`, default 365 days after enrollment);
+- an authorized administrator deletes or resets the user account under institutional policy.
 
-Deletion removes both descriptor fields, face-registration flags, and related registration metadata. Historical attendance records are separate records and are not altered by biometric deletion.
+The backend runs the retention cleanup at startup and every 24 hours. Expiration clears both descriptor fields and registration metadata and records consent withdrawal. Historical attendance records are separate records and are not altered by biometric deletion.
 
-Deployments should define a retention period appropriate to institutional policy and applicable law, including a process for account closure.
+The default is a project-level baseline, not a legal recommendation. Deployments must configure a period appropriate to institutional policy and applicable law. Backups and external copies are subject to the deployment's own backup-expiration process.
 
 ## Security limitations
 
@@ -52,6 +52,7 @@ Administrators should:
 - keep TLS enabled at public endpoints;
 - use strong secrets and rotate them when compromised;
 - retain only approved synthetic data in repositories and test suites;
+- configure `FACE_DESCRIPTOR_RETENTION_DAYS` to the institution's approved retention period;
 - maintain an incident-response and data-deletion procedure;
 - obtain legal/institutional privacy review before production use.
 

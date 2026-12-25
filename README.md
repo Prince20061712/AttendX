@@ -1,8 +1,10 @@
 # AttendX
 
+[![Node CI](https://github.com/Prince20061712/AttendX/actions/workflows/node-ci.yml/badge.svg)](https://github.com/Prince20061712/AttendX/actions/workflows/node-ci.yml)
+
 AttendX is a full-stack campus attendance platform that combines rotating QR challenges, GPS geofencing, browser-side facial descriptors, device trust, role-based access, and MongoDB audit trails.
 
-> **Biometric notice:** Enrolling a face requires explicit consent. Camera frames are processed in the browser; only the 128-value facial descriptor is sent to the backend. A student can delete the stored descriptor from the student profile. See [Biometric Data and Privacy](docs/BIOMETRIC_PRIVACY.md).
+> **Biometric notice:** Enrolling a face requires explicit consent. Camera frames are processed in the browser; only the 128-value facial descriptor is sent to the backend. A student can withdraw consent and delete the stored descriptor from the student profile. Descriptors are also automatically deleted after the configured retention period (365 days by default). See [Biometric Data and Privacy](docs/BIOMETRIC_PRIVACY.md).
 
 ## Features
 
@@ -34,15 +36,17 @@ Detailed specifications:
 
 ## Screenshots
 
-Capture screenshots from a local demo and place them in `docs/screenshots/`, then add links here. Suggested captures:
+These supplied screenshots show the sign-in screen and all three role dashboards. They are illustrative UI captures, not a hosted demo.
 
-1. Landing and login
-2. Student face enrollment consent flow
-3. Faculty live QR session
-4. Student attendance scanner
-5. Admin attendance overview
+| Sign in | Administrator dashboard |
+| --- | --- |
+| ![AttendX sign-in page](docs/screenshots/sign-in.png) | ![AttendX administrator dashboard](docs/screenshots/admin-dashboard.png) |
 
-Do not publish screenshots containing real student names, biometric images, QR credentials, or location data.
+| Faculty dashboard | Student dashboard |
+| --- | --- |
+| ![AttendX faculty dashboard](docs/screenshots/faculty-dashboard.png) | ![AttendX student dashboard](docs/screenshots/student-dashboard.png) |
+
+The provided screenshots do not include the live QR attendance screen. Add a capture from a synthetic-data session before claiming that workflow is visually demonstrated. Do not publish screenshots containing real student names, biometric images, QR credentials, or location data.
 
 ## Quick demo
 
@@ -64,7 +68,7 @@ Stop the stack:
 docker compose down
 ```
 
-For a clean database demo, use only synthetic accounts and synthetic face samples.
+For a clean database demo, use only synthetic accounts and synthetic face samples. There is no hosted live demo at this time.
 
 ### Local development
 
@@ -78,9 +82,13 @@ cp backend/.env.example backend/.env
 Run verification:
 
 ```bash
-cd backend && npm test -- --runInBand --forceExit
-cd frontend && npm run build
+npm --prefix backend test -- --runInBand --coverage
+npm --prefix frontend run build
 ```
+
+GitHub Actions runs backend tests with coverage and a frontend production build on pushes to `main` and pull requests. The backend coverage summary appears in workflow logs; the detailed HTML report is downloadable from the `backend-coverage` workflow artifact. Coverage is not currently published to a third-party service.
+
+Current local backend baseline: **234 tests passed**; statements **52.40%**, branches **43.83%**, functions **46.01%**, and lines **53.53%**. The workflow report is the source of truth for each commit.
 
 ## Configuration
 
@@ -96,13 +104,14 @@ Required for normal secure startup:
 
 Optional:
 
+- `FACE_DESCRIPTOR_RETENTION_DAYS` (positive integer; defaults to 365 days)
 - Redis settings
 - SMTP settings
 - `CLIENT_URL`
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Please use the issue and pull request templates under `.github/`.
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [good first contribution tasks](docs/GOOD_FIRST_ISSUES.md). Please use the issue and pull request templates under `.github/`.
 
 ## Security
 

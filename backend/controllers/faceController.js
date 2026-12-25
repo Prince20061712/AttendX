@@ -35,7 +35,13 @@ class FaceRecognition {
       const wasRegistered = user.faceRegistered;
       user.faceDescriptor = descriptor;
       user.faceRegistered = true;
-      user.faceRegistrationDate = new Date();
+      const registeredAt = new Date();
+      user.faceRegistrationDate = registeredAt;
+      user.faceConsent = {
+        given: true,
+        givenAt: registeredAt,
+        withdrawnAt: undefined
+      };
       if (wasRegistered) user.faceRegistrationCount = (user.faceRegistrationCount || 0) + 1;
 
       await user.save();

@@ -7,6 +7,7 @@ const config = require('./config');
 const app = require('./app');
 const { getMongoUri } = require('./utils/mongoUri');
 const { connectRedis, closeRedis } = require('./config/redis');
+const { purgeExpiredFaceDescriptors } = require('./services/faceDataRetentionService');
 
 // ==================== DATABASE CONNECTION ====================
 const MONGODB_URI = getMongoUri();
@@ -391,18 +392,36 @@ const startServer = async () => {
     // Step 2: Require Redis before serving traffic when it is configured or in production.
     await connectRedis();
 
-    // Step 3: Seed admin user when its credentials are configured
+    // Step 3: Apply biometric retention policy before serving requests.
+    const expiredDescriptors = await purgeExpiredFaceDescriptors();
+    if (expiredDescriptors > 0) {
+      console.info(`🧹 Deleted ${expiredDescriptors} expired face descriptor(s)`);
+    }
+
+    // Step 4: Seed admin user when its credentials are configured
     await seedAdmin();
 
-    // Step 4: Seed sample data (development only)
+    // Step 5: Seed sample data (development only)
     if (process.env.NODE_ENV === 'development') {
       // await seedSampleData();
       console.log('📝 Sample data seeding skipped');
     }
 
-    // Step 4: Start server
+    // Step 6: Start server
     const PORT = process.env.PORT || 5001;
     const HOST = process.env.HOST || '0.0.0.0';
+
+    const retentionInterval = setInterval(async () => {
+      try {
+        const deleted = await purgeExpiredFaceDescriptors();
+        if (deleted > 0) {
+          console.info(`🧹 Deleted ${deleted} expired face descriptor(s)`);
+        }
+      } catch (error) {
+        console.error('❌ Face descriptor retention cleanup failed:', error);
+      }
+    }, 24 * 60 * 60 * 1000);
+    retentionInterval.unref();
 
     const server = app.listen(PORT, HOST, () => {
       console.log('\n' + '='.repeat(50));

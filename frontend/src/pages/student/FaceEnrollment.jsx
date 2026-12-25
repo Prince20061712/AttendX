@@ -71,7 +71,9 @@ export function FaceEnrollment() {
                 />
                 <span>
                   I consent to AttendX storing my facial descriptor for attendance verification.
-                  I understand that camera frames are processed locally and are not uploaded.
+                  I understand camera frames are processed locally and are not uploaded, my descriptor
+                  is retained for up to 365 days by default, and I can withdraw consent and delete it
+                  from Profile &amp; Devices.
                 </span>
               </label>
             </div>

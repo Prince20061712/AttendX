@@ -39,7 +39,8 @@ const config = {
     similarityThreshold: parseFloat(process.env.FACE_SIMILARITY_THRESHOLD) || 0.7,
     maxVerificationAttempts: parseInt(process.env.MAX_FACE_VERIFICATION_ATTEMPTS) || 50,
     descriptorLength: parseInt(process.env.FACE_DESCRIPTOR_LENGTH) || 128,
-    registrationTimeout: parseInt(process.env.FACE_REGISTRATION_TIMEOUT) || 30000
+    registrationTimeout: parseInt(process.env.FACE_REGISTRATION_TIMEOUT) || 30000,
+    descriptorRetentionDays: Number(process.env.FACE_DESCRIPTOR_RETENTION_DAYS || 365)
   },
 
   // Security Configuration
@@ -92,6 +93,11 @@ const config = {
     maxAge: parseInt(process.env.CORS_MAX_AGE) || 86400
   }
 };
+
+if (!Number.isInteger(config.faceRecognition.descriptorRetentionDays)
+  || config.faceRecognition.descriptorRetentionDays <= 0) {
+  throw new Error('FACE_DESCRIPTOR_RETENTION_DAYS must be a positive integer');
+}
 
 // JWTs must never be signed or verified with a development fallback secret.
 const requiredJwtEnvVars = ['JWT_SECRET', 'JWT_REFRESH_SECRET'];

@@ -64,6 +64,7 @@ services:
       MONGODB_URI: mongodb://mongo:27017/smart-attendance?replicaSet=rs0
       REDIS_ENABLED: "true"
       REDIS_URL: redis://redis:6379
+      FACE_DESCRIPTOR_RETENTION_DAYS: ${FACE_DESCRIPTOR_RETENTION_DAYS:-365}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (see .env.example)}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET in .env (see .env.example)}
       DEFAULT_ADMIN_EMAIL: ${DEFAULT_ADMIN_EMAIL:?Set DEFAULT_ADMIN_EMAIL in .env (see .env.example)}

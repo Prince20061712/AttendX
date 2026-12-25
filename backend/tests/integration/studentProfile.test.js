@@ -4,6 +4,8 @@ const { app } = require('../../server');
 const User = require('../../models/User');
 const { getMongoUri } = require('../../utils/mongoUri');
 const bcrypt = require('bcryptjs');
+const config = require('../../config');
+const { purgeExpiredFaceDescriptors } = require('../../services/faceDataRetentionService');
 
 describe('Student Profile Integration', () => {
   let server;
@@ -75,5 +77,83 @@ describe('Student Profile Integration', () => {
     const updated = await User.findById(studentId).select('+password');
     const isMatch = await bcrypt.compare('NewPass@123', updated.password);
     expect(isMatch).toBe(true);
+  });
+
+  it('should withdraw consent and delete both face descriptor fields', async () => {
+    const descriptor = Array.from({ length: 128 }, (_, index) => Math.sin(index + 1));
+    await User.findByIdAndUpdate(studentId, {
+      faceDescriptor: descriptor,
+      faceRegistered: true,
+      faceRegistrationDate: new Date(),
+      faceData: {
+        isRegistered: true,
+        registeredAt: new Date(),
+        descriptor
+      },
+      faceConsent: { given: true, givenAt: new Date() }
+    });
+
+    const response = await request(server)
+      .delete('/api/v1/student/face-enrollment')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const updated = await User.findById(studentId)
+      .select('+faceDescriptor +faceData.descriptor');
+
+    expect(response.body.data.faceRegistered).toBe(false);
+    expect(updated.faceDescriptor).toHaveLength(0);
+    expect(updated.faceData.descriptor).toHaveLength(0);
+    expect(updated.faceRegistered).toBe(false);
+    expect(updated.faceConsent.given).toBe(false);
+    expect(updated.faceConsent.withdrawnAt).toBeInstanceOf(Date);
+  });
+
+  it('should require explicit consent before face enrollment', async () => {
+    const descriptor = Array.from({ length: 128 }, (_, index) => Math.sin(index + 1));
+    const response = await request(server)
+      .post('/api/auth/register-face')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ faceData: descriptor, livenessVerified: true })
+      .expect(400);
+
+    expect(response.body.code).toBe('BIOMETRIC_CONSENT_REQUIRED');
+    const student = await User.findById(studentId).select('+faceDescriptor');
+    expect(student.faceRegistered).toBe(false);
+    expect(student.faceDescriptor).toHaveLength(0);
+  });
+
+  it('should automatically delete descriptors past the configured retention period', async () => {
+    const descriptor = Array.from({ length: 128 }, (_, index) => Math.sin(index + 1));
+    const expiresAt = new Date(Date.now() - (config.faceRecognition.descriptorRetentionDays + 1) * 86400000);
+    const expiredStudent = await User.create({
+      email: 'expired-face@example.com',
+      role: 'student',
+      isActive: true,
+      isPending: false,
+      faceDescriptor: descriptor,
+      faceRegistered: false,
+      faceRegistrationDate: expiresAt,
+      faceData: {
+        isRegistered: false,
+        descriptor
+      },
+      faceConsent: { given: true, givenAt: new Date() }
+    });
+    await User.findByIdAndUpdate(expiredStudent._id, {
+      faceRegistered: true,
+      faceRegistrationDate: expiresAt,
+      'faceData.isRegistered': true,
+      'faceData.registeredAt': expiresAt
+    });
+
+    expect(await purgeExpiredFaceDescriptors()).toBe(1);
+
+    const updated = await User.findById(expiredStudent._id)
+      .select('+faceDescriptor +faceData.descriptor');
+    expect(updated.faceDescriptor).toHaveLength(0);
+    expect(updated.faceData.descriptor).toHaveLength(0);
+    expect(updated.faceRegistered).toBe(false);
+    expect(updated.faceConsent.given).toBe(false);
+    expect(updated.faceConsent.withdrawnAt).toBeInstanceOf(Date);
   });
 });
